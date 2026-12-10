@@ -1,0 +1,344 @@
+import { useEffect, useState } from 'react'
+import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
+import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/engine'
+import { TEMPLATES } from '../lib/store'
+import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
+import { CategorySelect, Empty, Field, Modal, Pill, money, num, useApp } from '../ui'
+import { TaskForm } from './Tasks'
+
+const TYPE_ICON: Record<AssetType, string> = { vehicle: '🏍', appliance: '🔌', electronics: '💻', property: '🏠', machine: '⚙', other: '📦' }
+
+export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose: () => void; onSaved?: (id: string) => void }) {
+  const { update, toast } = useApp()
+  const [a, setA] = useState<Asset>(asset ?? { id: uid(), name: '', type: 'vehicle', categoryId: 'vehicle', readings: [], createdAt: today(), meterUnit: 'km' })
+  const [tpl, setTpl] = useState<string>('')
+  const [start, setStart] = useState('')
+  const [lastService, setLastService] = useState(today())
+  const set = (p: Partial<Asset>) => setA((x) => ({ ...x, ...p }))
+
+  const save = () => {
+    if (!a.name.trim()) return
+    const startReading = num(start)
+    update((d) => {
+      const out = { ...a, name: a.name.trim() }
+      if (!asset && out.meterUnit && startReading !== undefined) out.readings = [{ id: uid(), date: today(), value: startReading }]
+      const i = d.assets.findIndex((x) => x.id === a.id)
+      if (i >= 0) d.assets[i] = out
+      else d.assets.unshift(out)
+      const t = TEMPLATES.find((x) => x.id === tpl)
+      if (!asset && t) {
+        for (const it of t.items) {
+          d.schedules.push({
+            id: uid(), assetId: a.id, title: it.title, timeEvery: it.timeEvery, timeUnit: it.timeUnit,
+            meterEvery: out.meterUnit ? it.meterEvery : undefined, baselineDate: lastService,
+            baselineReading: out.meterUnit ? startReading : undefined, reminderDays: 7,
+            reminderUnits: it.meterEvery ? Math.round(it.meterEvery * 0.1) : undefined, records: [],
+          })
+        }
+      }
+    })
+    toast(asset ? 'Asset saved' : 'Asset added')
+    onSaved?.(a.id)
+    onClose()
+  }
+
+  return (
+    <Modal title={asset ? 'Edit asset' : 'New asset'} onClose={onClose}
+      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!a.name.trim()} onClick={save}>Save</button></>}>
+      {!asset && (
+        <Field label="Start from a template (adds maintenance schedules)">
+          <select value={tpl} onChange={(e) => {
+            const t = TEMPLATES.find((x) => x.id === e.target.value)
+            setTpl(e.target.value)
+            if (t) set({ type: t.assetType, meterUnit: t.meterUnit, categoryId: t.assetType === 'vehicle' ? 'vehicle' : 'home', name: a.name || t.label })
+          }}>
+            <option value="">No template</option>
+            {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}: {t.items.map((i) => i.title).join(', ')}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Name"><input value={a.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. My Splendor bike" /></Field>
+      <div className="grid2">
+        <Field label="Type">
+          <select value={a.type} onChange={(e) => set({ type: e.target.value as AssetType })}>
+            {Object.keys(TYPE_ICON).map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}
+          </select>
+        </Field>
+        <Field label="Category"><CategorySelect value={a.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
+        <Field label="Meter (for usage-based service)">
+          <select value={a.meterUnit ?? ''} onChange={(e) => set({ meterUnit: (e.target.value || undefined) as MeterUnit | undefined })}>
+            <option value="">No meter</option><option value="km">Kilometres</option><option value="mi">Miles</option><option value="hours">Engine hours</option><option value="litres">Litres</option><option value="cycles">Cycles</option>
+          </select>
+        </Field>
+        {!asset && a.meterUnit && <Field label={`Current reading (${a.meterUnit})`}><input inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}
+        {!asset && tpl && <Field label="Last serviced on" hint="Schedules count from this date"><input type="date" value={lastService} max={today()} onChange={(e) => setLastService(e.target.value)} /></Field>}
+        <Field label="Make"><input value={a.make ?? ''} onChange={(e) => set({ make: e.target.value || undefined })} /></Field>
+        <Field label="Model"><input value={a.model ?? ''} onChange={(e) => set({ model: e.target.value || undefined })} /></Field>
+        <Field label="Registration / serial no."><input value={a.identifier ?? ''} onChange={(e) => set({ identifier: e.target.value || undefined })} /></Field>
+        <Field label="Purchase date"><input type="date" value={a.purchaseDate ?? ''} onChange={(e) => set({ purchaseDate: e.target.value || undefined })} /></Field>
+        <Field label="Purchase price"><input inputMode="decimal" value={a.purchasePrice ?? ''} onChange={(e) => set({ purchasePrice: num(e.target.value) })} /></Field>
+        <Field label="Warranty ends"><input type="date" value={a.warrantyUntil ?? ''} onChange={(e) => set({ warrantyUntil: e.target.value || undefined })} /></Field>
+      </div>
+      <Field label="Notes"><textarea rows={2} value={a.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+    </Modal>
+  )
+}
+
+export function ReadingModal({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+  const { update, toast } = useApp()
+  const [date, setDate] = useState(today())
+  const [val, setVal] = useState('')
+  const [warn, setWarn] = useState<string | null>(null)
+  const save = (force = false) => {
+    const v = num(val)
+    if (v === undefined) return
+    const chk = checkReading(asset, date, v)
+    if (!chk.ok && !force) { setWarn(chk.message); return }
+    const reset = !chk.ok && chk.reason === 'lower'
+    update((d) => { d.assets.find((x) => x.id === asset.id)!.readings.push({ id: uid(), date, value: v, reset }) })
+    toast('Reading saved')
+    onClose()
+  }
+  return (
+    <Modal title={`Log reading: ${asset.name}`} onClose={onClose}
+      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
+        {warn ? <button className="btn primary" onClick={() => save(true)}>Yes, save it</button> : <button className="btn primary" onClick={() => save()}>Save</button>}</>}>
+      <div className="grid2">
+        <Field label={`Reading (${asset.meterUnit})`} hint={latestReading(asset) ? `Last: ${latestReading(asset)!.value} on ${nice(latestReading(asset)!.date)}` : undefined}>
+          <input inputMode="numeric" value={val} onChange={(e) => { setVal(e.target.value); setWarn(null) }} />
+        </Field>
+        <Field label="Date"><input type="date" value={date} max={today()} onChange={(e) => { setDate(e.target.value); setWarn(null) }} /></Field>
+      </div>
+      {warn && <p className="warn">{warn}</p>}
+    </Modal>
+  )
+}
+
+export function ScheduleForm({ assetId, schedule, onClose }: { assetId: string; schedule?: Schedule; onClose: () => void }) {
+  const { state, update, toast } = useApp()
+  const asset = state.assets.find((a) => a.id === assetId)
+  const [s, setS] = useState<Schedule>(schedule ?? {
+    id: uid(), assetId, title: '', baselineDate: today(), baselineReading: latestReading(asset)?.value, reminderDays: 7, records: [],
+    timeEvery: 6, timeUnit: 'month', meterEvery: asset?.meterUnit ? 3000 : undefined,
+  })
+  const set = (p: Partial<Schedule>) => setS((x) => ({ ...x, ...p }))
+  const ok = s.title.trim() && (s.timeEvery || s.meterEvery)
+  return (
+    <Modal title={schedule ? 'Edit maintenance schedule' : 'New maintenance schedule'} onClose={onClose}
+      footer={<>
+        {schedule && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this schedule and its service history?')) { update((d) => { d.schedules = d.schedules.filter((x) => x.id !== s.id) }); onClose() } }}>Delete</button>}
+        <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={!ok} onClick={() => {
+          update((d) => { const i = d.schedules.findIndex((x) => x.id === s.id); if (i >= 0) d.schedules[i] = s; else d.schedules.push(s) })
+          toast('Schedule saved'); onClose()
+        }}>Save</button></>}>
+      <Field label="Service name"><input value={s.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Engine oil change" /></Field>
+      <p className="hint">Set one or both. The service is due at whichever comes first.</p>
+      <div className="repeat-box">
+        <span>Every</span>
+        <input className="w-num" type="number" min={0} value={s.timeEvery ?? ''} onChange={(e) => set({ timeEvery: num(e.target.value) || undefined })} placeholder="—" />
+        <select value={s.timeUnit ?? 'month'} onChange={(e) => set({ timeUnit: e.target.value as Unit })}>
+          <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
+        </select>
+      </div>
+      {asset?.meterUnit && (
+        <div className="repeat-box">
+          <span>or every</span>
+          <input className="w-num wide" type="number" min={0} value={s.meterEvery ?? ''} onChange={(e) => set({ meterEvery: num(e.target.value) || undefined })} placeholder="—" />
+          <span>{asset.meterUnit}</span>
+        </div>
+      )}
+      <div className="grid2">
+        <Field label="Last done on"><input type="date" value={s.baselineDate} onChange={(e) => set({ baselineDate: e.target.value })} /></Field>
+        {asset?.meterUnit && <Field label={`Reading then (${asset.meterUnit})`}><input inputMode="numeric" value={s.baselineReading ?? ''} onChange={(e) => set({ baselineReading: num(e.target.value) })} /></Field>}
+        <Field label="Remind days before"><input type="number" min={0} value={s.reminderDays} onChange={(e) => set({ reminderDays: Number(e.target.value) || 0 })} /></Field>
+        {asset?.meterUnit && <Field label={`Remind when ${asset.meterUnit} left`}><input type="number" min={0} value={s.reminderUnits ?? ''} onChange={(e) => set({ reminderUnits: num(e.target.value) })} /></Field>}
+      </div>
+    </Modal>
+  )
+}
+
+export function RecordServiceModal({ scheduleId, onClose }: { scheduleId: string; onClose: () => void }) {
+  const { state, update, toast } = useApp()
+  const s = state.schedules.find((x) => x.id === scheduleId)!
+  const asset = state.assets.find((a) => a.id === s.assetId)
+  const [date, setDate] = useState(today())
+  const [reading, setReading] = useState(String(latestReading(asset)?.value ?? ''))
+  const [cost, setCost] = useState('')
+  const [provider, setProvider] = useState(s.records[0]?.provider ?? '')
+  const [notes, setNotes] = useState('')
+  const save = () => {
+    const r = num(reading)
+    update((d) => {
+      d.schedules.find((x) => x.id === s.id)!.records.unshift({ id: uid(), date, reading: r, cost: num(cost), provider: provider || undefined, notes: notes || undefined })
+      d.schedules.find((x) => x.id === s.id)!.snoozedUntil = undefined
+      const a = d.assets.find((x) => x.id === s.assetId)
+      if (a?.meterUnit && r !== undefined && (latestReading(a)?.value ?? -1) < r) a.readings.push({ id: uid(), date, value: r })
+    })
+    toast('Service recorded. Next due recalculated.')
+    onClose()
+  }
+  return (
+    <Modal title={`Record service: ${s.title}`} onClose={onClose}
+      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
+      <div className="grid2">
+        <Field label="Date"><input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Field>
+        {asset?.meterUnit && <Field label={`Reading (${asset.meterUnit})`}><input inputMode="numeric" value={reading} onChange={(e) => setReading(e.target.value)} /></Field>}
+        <Field label="Cost"><input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" /></Field>
+        <Field label="Service provider"><input value={provider} onChange={(e) => setProvider(e.target.value)} placeholder="Garage or technician" /></Field>
+      </div>
+      <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+    </Modal>
+  )
+}
+
+function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
+  const { state, update, toast } = useApp()
+  const [modal, setModal] = useState<null | 'edit' | 'reading' | 'schedule' | 'task' | { schedule: Schedule } | { record: string }>(null)
+  const ref = today()
+  const cur = state.settings.currency
+  const schedules = state.schedules.filter((s) => s.assetId === asset.id)
+  const tasks = state.tasks.filter((t) => t.assetId === asset.id && t.status === 'active')
+  const records = schedules.flatMap((s) => s.records.map((r) => ({ ...r, title: s.title }))).sort((a, b) => (a.date < b.date ? 1 : -1))
+  const serviceCost = records.reduce((s, r) => s + (r.cost ?? 0), 0)
+  const taskCost = state.tasks.filter((t) => t.assetId === asset.id).flatMap((t) => t.history).reduce((s, c) => s + (c.cost ?? 0), 0)
+  const rate = dailyUsage(asset, ref)
+  const lr = latestReading(asset)
+
+  return (
+    <div className="page">
+      <button className="btn ghost back" onClick={onBack}>← All assets</button>
+      <div className="card detail-head">
+        <div>
+          <h2>{TYPE_ICON[asset.type]} {asset.name}</h2>
+          <p className="muted">{[asset.make, asset.model, asset.identifier].filter(Boolean).join(' · ') || asset.type}</p>
+          <dl className="facts">
+            {asset.meterUnit && <><dt>Meter</dt><dd>{lr ? `${lr.value.toLocaleString('en-IN')} ${asset.meterUnit} (${relative(lr.date, ref)})` : 'No reading yet'}</dd></>}
+            {rate && <><dt>Average use</dt><dd>{rate.toFixed(1)} {asset.meterUnit}/day</dd></>}
+            {asset.purchaseDate && <><dt>Bought</dt><dd>{nice(asset.purchaseDate, true)}{asset.purchasePrice ? ` · ${money(asset.purchasePrice, cur)}` : ''}</dd></>}
+            {asset.warrantyUntil && <><dt>Warranty</dt><dd>{asset.warrantyUntil < ref ? 'Ended' : 'Until'} {nice(asset.warrantyUntil, true)}</dd></>}
+            <dt>Spent on upkeep</dt><dd>{money(serviceCost + taskCost, cur)}</dd>
+          </dl>
+        </div>
+        <div className="head-actions">
+          {asset.meterUnit && <button className="btn primary" onClick={() => setModal('reading')}>Log reading</button>}
+          <button className="btn ghost" onClick={() => setModal('schedule')}>+ Schedule</button>
+          <button className="btn ghost" onClick={() => setModal('task')}>+ Task</button>
+          <button className="btn ghost" onClick={() => setModal('edit')}>Edit</button>
+          <button className="btn danger ghost" onClick={() => {
+            if (!confirm(`Delete ${asset.name} with its schedules and history?`)) return
+            update((d) => { d.assets = d.assets.filter((a) => a.id !== asset.id); d.schedules = d.schedules.filter((s) => s.assetId !== asset.id); d.tasks.forEach((t) => { if (t.assetId === asset.id) t.assetId = undefined }) })
+            toast('Asset deleted'); onBack()
+          }}>Delete</button>
+        </div>
+      </div>
+
+      <h2 className="section-title">Maintenance</h2>
+      {schedules.length === 0 ? <Empty title="No schedules"><p>Add one, like "Engine oil every 3,000 km or 6 months".</p></Empty> : (
+        <ul className="list">
+          {schedules.map((s) => {
+            const m = maintInfo(s, asset, ref)
+            const rule = [s.meterEvery && asset.meterUnit ? `${s.meterEvery.toLocaleString('en-IN')} ${asset.meterUnit}` : null, s.timeEvery && s.timeUnit ? unitLabel(s.timeEvery, s.timeUnit) : null].filter(Boolean).join(' or ')
+            return (
+              <li key={s.id} className={`row row-${m.status}`}>
+                <span className="row-icon" aria-hidden>🔧</span>
+                <button className="row-main linklike" onClick={() => setModal({ schedule: s })}>
+                  <span className="row-title">{s.title}</span>
+                  <span className="row-sub">Every {rule} · last {nice(m.lastDate)}{m.lastReading !== undefined && asset.meterUnit ? ` at ${m.lastReading.toLocaleString('en-IN')}` : ''}</span>
+                  <span className="row-sub strong">
+                    Next: {[m.dueReading !== null ? `${m.dueReading.toLocaleString('en-IN')} ${asset.meterUnit}` : null, m.dueDate ? nice(m.dueDate, true) : null].filter(Boolean).join(' or ')}
+                    {m.remainingUnits !== null ? ` · ${m.remainingUnits >= 0 ? `${Math.round(m.remainingUnits).toLocaleString('en-IN')} ${asset.meterUnit} left` : `${Math.abs(Math.round(m.remainingUnits))} ${asset.meterUnit} over`}` : ''}
+                    {m.estDate ? ` · est. ${nice(m.estDate)}` : m.dueReading !== null && !rate ? ' · log readings to estimate a date' : ''}
+                  </span>
+                </button>
+                <Pill status={m.status} />
+                <span className="row-actions"><button className="btn primary sm" onClick={() => setModal({ record: s.id })}>Record service</button></span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {tasks.length > 0 && <>
+        <h2 className="section-title">Tasks</h2>
+        <ul className="list">{tasks.map((t) => <li key={t.id} className="row"><span className="row-icon">✓</span><span className="row-main"><span className="row-title">{t.title}</span><span className="row-sub">Due {nice(t.dueDate)}</span></span></li>)}</ul>
+      </>}
+
+      <h2 className="section-title">Service history</h2>
+      {records.length === 0 ? <p className="muted">No services recorded yet.</p> : (
+        <table className="table">
+          <thead><tr><th>Date</th><th>Service</th><th>Reading</th><th>Cost</th><th>Provider</th></tr></thead>
+          <tbody>{records.map((r) => <tr key={r.id}><td>{nice(r.date, true)}</td><td>{r.title}{r.notes ? <span className="muted"> · {r.notes}</span> : null}</td><td>{r.reading?.toLocaleString('en-IN') ?? '—'}</td><td>{money(r.cost, cur)}</td><td>{r.provider ?? '—'}</td></tr>)}</tbody>
+        </table>
+      )}
+
+      {asset.meterUnit && asset.readings.length > 0 && <>
+        <h2 className="section-title">Readings</h2>
+        <table className="table">
+          <thead><tr><th>Date</th><th>Reading ({asset.meterUnit})</th><th></th></tr></thead>
+          <tbody>{[...asset.readings].sort((a, b) => (a.date < b.date ? 1 : -1)).map((r) => (
+            <tr key={r.id}><td>{nice(r.date, true)}</td><td>{r.value.toLocaleString('en-IN')}{r.reset ? ' (meter reset)' : ''}</td>
+              <td><button className="btn ghost sm" onClick={() => update((d) => { const a = d.assets.find((x) => x.id === asset.id)!; a.readings = a.readings.filter((x) => x.id !== r.id) })}>Remove</button></td></tr>
+          ))}</tbody>
+        </table>
+      </>}
+
+      {modal === 'edit' && <AssetForm asset={asset} onClose={() => setModal(null)} />}
+      {modal === 'reading' && <ReadingModal asset={asset} onClose={() => setModal(null)} />}
+      {modal === 'schedule' && <ScheduleForm assetId={asset.id} onClose={() => setModal(null)} />}
+      {modal === 'task' && <TaskForm presetAssetId={asset.id} onClose={() => setModal(null)} />}
+      {modal && typeof modal === 'object' && 'schedule' in modal && <ScheduleForm assetId={asset.id} schedule={modal.schedule} onClose={() => setModal(null)} />}
+      {modal && typeof modal === 'object' && 'record' in modal && <RecordServiceModal scheduleId={modal.record} onClose={() => setModal(null)} />}
+    </div>
+  )
+}
+
+export default function Assets() {
+  const { state, focus } = useApp()
+  const [sel, setSel] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [reading, setReading] = useState<Asset | null>(null)
+  const ref = today()
+
+  useEffect(() => {
+    if (focus && state.assets.some((a) => a.id === focus)) setSel(focus)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus])
+
+  const selected = state.assets.find((a) => a.id === sel)
+  if (selected) return <AssetDetail asset={selected} onBack={() => setSel(null)} />
+
+  return (
+    <div className="page">
+      <div className="toolbar"><span className="spacer" /><button className="btn primary" onClick={() => setAdding(true)}>+ Add asset</button></div>
+      {state.assets.length === 0 ? (
+        <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p></Empty>
+      ) : (
+        <div className="asset-grid">
+          {state.assets.map((a) => {
+            const infos = state.schedules.filter((s) => s.assetId === a.id).map((s) => ({ s, m: maintInfo(s, a, ref) }))
+            const order = ['overdue', 'due', 'soon', 'ok', 'none']
+            const worst = infos.sort((x, y) => order.indexOf(x.m.status) - order.indexOf(y.m.status) || (x.m.effectiveDate ?? '9').localeCompare(y.m.effectiveDate ?? '9'))[0]
+            const lr = latestReading(a)
+            return (
+              <div key={a.id} className={`card asset-card row-${worst?.m.status ?? 'none'}`}>
+                <button className="linklike asset-open" onClick={() => setSel(a.id)}>
+                  <span className="asset-name">{TYPE_ICON[a.type]} {a.name}</span>
+                  {lr && <span className="muted">{lr.value.toLocaleString('en-IN')} {a.meterUnit}</span>}
+                  {worst ? <span className="asset-next">{worst.s.title}: {worst.m.effectiveDate ? relative(worst.m.effectiveDate, ref) : worst.m.remainingUnits !== null ? `${Math.round(worst.m.remainingUnits)} ${a.meterUnit} left` : ''}</span> : <span className="muted">No schedules</span>}
+                </button>
+                <div className="asset-foot">
+                  {worst && <Pill status={worst.m.status} />}
+                  <span className="spacer" />
+                  {a.meterUnit && <button className="btn ghost sm" onClick={() => setReading(a)}>Log reading</button>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {adding && <AssetForm onClose={() => setAdding(false)} onSaved={(id) => setSel(id)} />}
+      {reading && <ReadingModal asset={reading} onClose={() => setReading(null)} />}
+    </div>
+  )
+}

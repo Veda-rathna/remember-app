@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { today } from './lib/dates'
+import { generateNotifications, visibleNotifications } from './lib/engine'
+import { useStore } from './lib/store'
+import { AppCtx, type Tab } from './ui'
+import Home from './pages/Home'
+import Tasks, { TaskForm } from './pages/Tasks'
+import Assets, { AssetForm } from './pages/Assets'
+import Money, { SubscriptionForm } from './pages/Money'
+import More from './pages/More'
+
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'home', label: 'Home', icon: '⌂' },
+  { id: 'tasks', label: 'Tasks', icon: '✓' },
+  { id: 'assets', label: 'Assets', icon: '🔧' },
+  { id: 'money', label: 'Money', icon: '₹' },
+  { id: 'more', label: 'More', icon: '☰' },
+]
+
+export default function App() {
+  const { state, update, replace } = useStore()
+  const [tab, setTab] = useState<Tab>('home')
+  const [focus, setFocus] = useState<string | undefined>()
+  const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
+  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub'>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  const toast = useCallback((msg: string, undo?: () => void) => {
+    const id = Date.now()
+    setToast({ msg, undo, id })
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 6000 : 3000)
+  }, [])
+  const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); window.scrollTo(0, 0) }, [])
+
+  // Reminder engine: check now and every minute while the app is open.
+  useEffect(() => {
+    const tick = () => {
+      const fresh = generateNotifications(stateRef.current, today())
+      if (!fresh.length) return
+      update((d) => { d.notifications = [...fresh, ...d.notifications].slice(0, 300) })
+      if ('Notification' in window && Notification.permission === 'granted') {
+        for (const n of fresh.slice(0, 3)) try { new Notification(n.title, { body: n.body, icon: '/icon.svg', tag: n.key }) } catch { /* ignore */ }
+      }
+    }
+    tick()
+    const h = setInterval(tick, 60_000)
+    const vis = () => document.visibilityState === 'visible' && tick()
+    document.addEventListener('visibilitychange', vis)
+    return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis) }
+  }, [update, state.tasks, state.schedules, state.subscriptions, state.assets])
+
+  const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
+  const Page = { home: Home, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
+
+  return (
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus }}>
+      <div className="shell">
+        <nav className="nav" aria-label="Main">
+          <div className="brand"><img src="/icon.svg" alt="" width={28} height={28} /> Remember</div>
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              <span className="nav-icon" aria-hidden>{t.icon}</span><span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+        <main className="main">
+          <header className="top">
+            <h1>{TABS.find((t) => t.id === tab)!.label === 'Home' ? 'What needs attention' : TABS.find((t) => t.id === tab)!.label}</h1>
+            <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
+              🔔{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+          </header>
+          <Page key={tab + (focus ?? '')} />
+        </main>
+        <button className="fab" onClick={() => setAdd('menu')} aria-label="Add">+ Add</button>
+        {add === 'menu' && (
+          <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
+            <div className="sheet" role="dialog" aria-label="Add new">
+              <h2>Add new</h2>
+              <button className="sheet-btn" onClick={() => setAdd('task')}><b>✓ Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
+              <button className="sheet-btn" onClick={() => setAdd('asset')}><b>🔧 Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
+              <button className="sheet-btn" onClick={() => setAdd('sub')}><b>↻ Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
+              <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
+        {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
+        {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
+        {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
+        {toastMsg && (
+          <div className="toast" role="status">
+            {toastMsg.msg}
+            {toastMsg.undo && <button className="linklike undo" onClick={() => { toastMsg.undo!(); setToast(null) }}>Undo</button>}
+          </div>
+        )}
+      </div>
+    </AppCtx.Provider>
+  )
+}
