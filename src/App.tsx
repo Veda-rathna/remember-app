@@ -6,7 +6,7 @@ import { AppCtx, type Tab } from './ui'
 import Home from './pages/Home'
 import Tasks, { TaskForm } from './pages/Tasks'
 import Assets, { AssetForm } from './pages/Assets'
-import Money, { SubscriptionForm } from './pages/Money'
+import Money, { ExpenseForm, IncomeForm, SubscriptionForm } from './pages/Money'
 import More from './pages/More'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -22,7 +22,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [focus, setFocus] = useState<string | undefined>()
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub'>(null)
+  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income'>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -32,6 +32,12 @@ export default function App() {
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 6000 : 3000)
   }, [])
   const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); window.scrollTo(0, 0) }, [])
+
+  useEffect(() => {
+    const h = (e: Event) => setAdd((e as CustomEvent).detail)
+    window.addEventListener('remember:add', h)
+    return () => window.removeEventListener('remember:add', h)
+  }, [])
 
   // Reminder engine: check now and every minute while the app is open.
   useEffect(() => {
@@ -48,7 +54,7 @@ export default function App() {
     const vis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', vis)
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis) }
-  }, [update, state.tasks, state.schedules, state.subscriptions, state.assets])
+  }, [update, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = { home: Home, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
@@ -60,27 +66,31 @@ export default function App() {
           <div className="brand"><img src="/icon.svg" alt="" width={28} height={28} /> Remember</div>
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-              <span className="nav-icon" aria-hidden>{t.icon}</span><span>{t.label}</span>
+              <span className="nav-icon" aria-hidden>{t.icon}</span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
             </button>
           ))}
         </nav>
         <main className="main">
           <header className="top">
-            <h1>{TABS.find((t) => t.id === tab)!.label === 'Home' ? 'What needs attention' : TABS.find((t) => t.id === tab)!.label}</h1>
+            <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
             <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
               🔔{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
             </button>
           </header>
-          <Page key={tab + (focus ?? '')} />
+          <div className="page-wrap" key={tab + (focus ?? '')}><Page /></div>
         </main>
-        <button className="fab" onClick={() => setAdd('menu')} aria-label="Add">+ Add</button>
+        <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>
         {add === 'menu' && (
           <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
             <div className="sheet" role="dialog" aria-label="Add new">
               <h2>Add new</h2>
-              <button className="sheet-btn" onClick={() => setAdd('task')}><b>✓ Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
-              <button className="sheet-btn" onClick={() => setAdd('asset')}><b>🔧 Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
-              <button className="sheet-btn" onClick={() => setAdd('sub')}><b>↻ Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
+              <div className="sheet-grid">
+                <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b>🧾 Expense</b><span>Groceries, fuel, shopping</span></button>
+                <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b>💼 Income</b><span>Salary, rent, business</span></button>
+              </div>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b>✓ Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b>🔧 Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b>↻ Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
               <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
             </div>
           </div>
@@ -88,8 +98,10 @@ export default function App() {
         {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
         {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
         {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
+        {add === 'expense' && <ExpenseForm onClose={() => setAdd(null)} />}
+        {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
         {toastMsg && (
-          <div className="toast" role="status">
+          <div className="toast" role="status" key={toastMsg.id}>
             {toastMsg.msg}
             {toastMsg.undo && <button className="linklike undo" onClick={() => { toastMsg.undo!(); setToast(null) }}>Undo</button>}
           </div>

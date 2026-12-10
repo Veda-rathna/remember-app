@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { addDays, daysInMonth, fmt, nice, parse, relative, today } from '../lib/dates'
 import { allItems, uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
-import { Field, OffsetsInput, Pill, useApp } from '../ui'
+import { Field, OffsetsInput, Pill, stagger, useApp } from '../ui'
 
 function Notifications() {
   const { state, update, go } = useApp()
@@ -22,14 +22,14 @@ function Notifications() {
       </div>
       {list.length === 0 ? <p className="muted">No notifications. Reminders appear here as items come due.</p> : (
         <ul className="list">
-          {list.slice(0, 60).map((n) => (
-            <li key={n.id} className={`row ${n.read ? 'read' : 'unread'}`}>
+          {list.slice(0, 60).map((n, k) => (
+            <li key={n.id} className={`row ${n.read ? 'read' : 'unread'} enter`} style={stagger(k)}>
               <span className="row-icon" aria-hidden>{n.read ? '·' : '●'}</span>
               <button className="row-main linklike" onClick={() => {
                 update((d) => { d.notifications.find((x) => x.id === n.id)!.read = true })
                 const kind = n.ref.kind
                 const focus = kind === 'maintenance' ? state.schedules.find((s) => s.id === n.ref.id)?.assetId : n.ref.id
-                go(kind === 'task' ? 'tasks' : kind === 'subscription' ? 'money' : 'assets', focus)
+                go(kind === 'task' ? 'tasks' : kind === 'subscription' || kind === 'income' || kind === 'budget' ? 'money' : 'assets', focus)
               }}>
                 <span className="row-title">{n.title}</span>
                 <span className="row-sub">{n.body} · {relative(n.createdAt.slice(0, 10))}</span>
@@ -164,7 +164,7 @@ export default function More() {
           ))}
         </div>
       </div>
-      {view === 'notifications' ? <Notifications /> : view === 'calendar' ? <Calendar /> : <Settings />}
+      <div key={view} className="fade-in">{view === 'notifications' ? <Notifications /> : view === 'calendar' ? <Calendar /> : <Settings />}</div>
     </div>
   )
 }

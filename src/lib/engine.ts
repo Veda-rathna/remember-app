@@ -1,5 +1,6 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
 import { addDays, addInterval, diffDays, minDate, parse, today } from './dates'
+import { budgetInfo } from './finance'
 import type {
   Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
 } from './types'
@@ -234,14 +235,35 @@ export function allItems(st: State, ref = today()): Item[] {
       status: n < 0 ? 'overdue' : n === 0 ? 'due' : n <= 30 ? 'soon' : 'ok',
     })
   }
+  for (const i of st.incomes ?? []) {
+    if (!i.active || !i.nextDate) continue
+    const n = diffDays(ref, i.nextDate)
+    if (n > 7) continue
+    out.push({
+      key: `income:${i.id}`, kind: 'income', id: i.id, title: `${i.name} expected`, detail: 'Income',
+      date: i.nextDate, status: n < 0 ? 'overdue' : n === 0 ? 'due' : 'soon', snoozedUntil: i.snoozedUntil, amount: i.amount,
+    })
+  }
+  for (const b of st.budgets ?? []) {
+    const info = budgetInfo(st, b, ref)
+    if (info.state === 'ok' || !inWindow(ref, info.range)) continue
+    out.push({
+      key: `budget:${b.id}`, kind: 'budget', id: b.id,
+      title: info.state === 'over' ? `${b.name} budget exceeded` : `${b.name} budget ${Math.round(info.pct * 100)}% used`,
+      detail: `Budget · ${info.daysLeft} days left`, date: null, status: info.state === 'over' ? 'overdue' : 'soon',
+    })
+  }
   return out.sort((x, y) => rank[x.status] - rank[y.status] || (x.date ?? '9') .localeCompare(y.date ?? '9'))
 }
+
+const inWindow = (d: string, r: { from: string; to: string }) => d >= r.from && d <= r.to
 
 export function needsAttention(items: Item[], ref = today()): Item[] {
   const horizon = addDays(ref, 7)
   return items.filter(
     (i) => (!i.snoozedUntil || i.snoozedUntil <= ref) &&
-      (i.status === 'overdue' || i.status === 'due' || i.status === 'soon' || (i.date !== null && i.date <= horizon)),
+      (i.status === 'overdue' || i.status === 'due' || i.status === 'soon' || (i.date !== null && i.date <= horizon)) &&
+      i.kind !== 'budget',
   )
 }
 
@@ -297,6 +319,15 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
           s.status === 'trial' ? `${s.name} trial ends soon` : `${s.name} renews soon`,
           s.status === 'trial' ? `Trial ends ${due}. Keep or cancel?` : `${s.amount} due on ${due}`))
   }
+  for (const b of st.budgets ?? []) {
+    const info = budgetInfo(st, b, ref)
+    if (!inWindow(ref, info.range)) continue
+    if (info.pct >= 1) push(`bud:${b.id}:${info.range.from}:100`, 'budget', b.id, `${b.name} budget exceeded`, `Spent ${Math.round(info.spent)} of ${b.amount}`)
+    else if (info.pct >= 0.8) push(`bud:${b.id}:${info.range.from}:80`, 'budget', b.id, `${b.name} budget ${Math.round(info.pct * 100)}% used`, `${Math.round(info.left)} left for ${info.daysLeft} days`)
+  }
+  for (const i of st.incomes ?? []) {
+    if (i.active && i.nextDate && i.nextDate <= ref) push(`inc:${i.id}:${i.nextDate}`, 'income', i.id, `${i.name} due today`, 'Mark it received when it arrives')
+  }
   for (const a of st.assets) {
     if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id)) continue
     const n = diffDays(ref, a.warrantyUntil)
@@ -316,7 +347,8 @@ export interface Expense {
   amount: number
   label: string
   categoryId?: string
-  source: 'task' | 'service' | 'subscription'
+  source: 'task' | 'service' | 'subscription' | 'manual'
+  id?: string
 }
 
 export function expenses(st: State): Expense[] {
@@ -334,6 +366,8 @@ export function expenses(st: State): Expense[] {
   for (const s of st.subscriptions)
     for (const p of s.payments)
       out.push({ date: p.date, amount: p.amount, label: s.name, categoryId: s.categoryId, source: 'subscription' })
+  for (const m of st.manualExpenses ?? [])
+    out.push({ date: m.date, amount: m.amount, label: m.note || 'Expense', categoryId: m.categoryId, source: 'manual', id: m.id })
   return out.sort((a, b) => (a.date < b.date ? 1 : -1))
 }
 

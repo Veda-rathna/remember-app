@@ -122,6 +122,47 @@ export interface Subscription {
   createdAt: string
 }
 
+export type IncomeType = 'salary' | 'business' | 'freelance' | 'rent' | 'interest' | 'other'
+
+export interface IncomeSource {
+  id: string
+  name: string
+  type: IncomeType
+  amount: number
+  /** repeating income (salary): every N units, next expected date */
+  every?: number
+  unit?: Unit
+  nextDate?: string
+  anchorDay?: number
+  active: boolean
+  receipts: Payment[]
+  notes?: string
+  snoozedUntil?: string
+  createdAt: string
+}
+
+export interface ManualExpense {
+  id: string
+  date: string
+  amount: number
+  categoryId?: string
+  note?: string
+}
+
+export type BudgetPeriod = 'week' | 'month' | 'quarter' | 'year' | 'custom'
+
+export interface Budget {
+  id: string
+  name: string
+  /** undefined = all spending */
+  categoryId?: string
+  amount: number
+  period: BudgetPeriod
+  start?: string
+  end?: string
+  createdAt: string
+}
+
 export interface AppNotification {
   id: string
   key: string
@@ -133,7 +174,7 @@ export interface AppNotification {
   snoozedUntil?: string
 }
 
-export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty'
+export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty' | 'income' | 'budget'
 export interface ItemRef {
   kind: ItemKind
   id: string
@@ -155,6 +196,9 @@ export interface State {
   assets: Asset[]
   schedules: Schedule[]
   subscriptions: Subscription[]
+  incomes: IncomeSource[]
+  manualExpenses: ManualExpense[]
+  budgets: Budget[]
   notifications: AppNotification[]
   settings: Settings
 }

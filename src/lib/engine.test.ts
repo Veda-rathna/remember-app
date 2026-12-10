@@ -74,3 +74,25 @@ describe('subscriptions and reminders', () => {
     expect(generateNotifications(st, '2026-03-09')).toHaveLength(1)
   })
 })
+
+import { periodRange, budgetInfo, receiveIncome } from './finance'
+describe('finance', () => {
+  it('computes period windows', () => {
+    expect(periodRange('week', '2026-12-10')).toEqual({ from: '2026-12-07', to: '2026-12-13' })
+    expect(periodRange('month', '2026-02-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(periodRange('quarter', '2026-05-10')).toEqual({ from: '2026-04-01', to: '2026-06-30' })
+  })
+  it('tracks a budget and its pace', () => {
+    const st = emptyState()
+    st.manualExpenses = [{ id: 'e', date: '2026-12-05', amount: 900, categoryId: 'food' }, { id: 'f', date: '2026-11-30', amount: 5000, categoryId: 'food' }]
+    const b = budgetInfo(st, { id: 'b', name: 'Food', categoryId: 'food', amount: 1000, period: 'month', createdAt: '' }, '2026-12-10')
+    expect(b.spent).toBe(900)
+    expect(b.state).toBe('warn')
+    expect(b.daysLeft).toBe(22)
+  })
+  it('advances salary to the next pay date', () => {
+    const i = receiveIncome({ id: 'i', name: 'Salary', type: 'salary', amount: 100, every: 1, unit: 'month', nextDate: '2026-01-31', anchorDay: 31, active: true, receipts: [], createdAt: '' }, '2026-01-31')
+    expect(i.nextDate).toBe('2026-02-28')
+    expect(i.receipts).toHaveLength(1)
+  })
+})

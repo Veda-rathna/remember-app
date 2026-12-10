@@ -1,3 +1,4 @@
+import type React from 'react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Status } from './lib/engine'
 import type { State } from './lib/types'
@@ -106,3 +107,53 @@ export function OffsetsInput({ value, onChange }: { value: number[]; onChange: (
 }
 
 export const num = (s: string): number | undefined => (s.trim() === '' || Number.isNaN(Number(s)) ? undefined : Number(s))
+
+/** Counts up to the value with an ease-out animation. */
+export function AnimatedNumber({ value, format }: { value: number; format: (n: number) => string }) {
+  const [shown, setShown] = useState(value)
+  const from = useRef(0)
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const start = performance.now()
+    const a = from.current
+    const dur = reduce ? 0 : 700
+    let raf = 0
+    const step = (t: number) => {
+      const k = dur ? Math.min(1, (t - start) / dur) : 1
+      const e = 1 - Math.pow(1 - k, 3)
+      setShown(a + (value - a) * e)
+      if (k < 1) raf = requestAnimationFrame(step)
+      else from.current = value
+    }
+    raf = requestAnimationFrame(step)
+    return () => { cancelAnimationFrame(raf); from.current = value }
+  }, [value])
+  return <>{format(Math.round(shown))}</>
+}
+
+/** Circular progress ring; animates when the value changes. */
+export function Ring({ pct, size = 84, stroke = 9, tone = 'brand', children }: { pct: number; size?: number; stroke?: number; tone?: 'brand' | 'ok' | 'warn' | 'over' | 'light'; children?: ReactNode }) {
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const [p, setP] = useState(0)
+  useEffect(() => { const h = requestAnimationFrame(() => setP(Math.max(0, Math.min(1, pct)))); return () => cancelAnimationFrame(h) }, [pct])
+  return (
+    <span className={`ring ring-${tone}`} style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="ring-track" fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="ring-val" fill="none" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - p)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </svg>
+      <span className="ring-label">{children}</span>
+    </span>
+  )
+}
+
+export function Progress({ pct, tone = 'brand' }: { pct: number; tone?: string }) {
+  const [p, setP] = useState(0)
+  useEffect(() => { const h = requestAnimationFrame(() => setP(Math.max(0, Math.min(1, pct)))); return () => cancelAnimationFrame(h) }, [pct])
+  return <span className={`progress progress-${tone}`}><span style={{ width: `${p * 100}%` }} /></span>
+}
+
+/** Stagger index for list entry animations. */
+export const stagger = (i: number) => ({ ['--i' as string]: Math.min(i, 12) }) as React.CSSProperties

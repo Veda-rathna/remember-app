@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, Modal, OffsetsInput, Pill, money, num, useApp } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
 
 export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClose: () => void; presetAssetId?: string }) {
   const { state, update, toast } = useApp()
@@ -139,10 +139,10 @@ export default function Tasks() {
       </div>
       {list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use + Add to create one.</p></Empty> : (
         <ul className="list">
-          {list.map((t) => {
+          {list.map((t, k) => {
             const st = taskStatus(t, ref)
             return (
-              <li key={t.id} className={`row row-${st}`}>
+              <li key={t.id} className={`row row-${st} enter`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden>{t.recurrence ? '↻' : '✓'}</span>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>

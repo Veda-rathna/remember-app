@@ -3,7 +3,7 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/engine'
 import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
-import { CategorySelect, Empty, Field, Modal, Pill, money, num, useApp } from '../ui'
+import { CategorySelect, Empty, Field, Modal, Pill, money, num, stagger, useApp } from '../ui'
 import { TaskForm } from './Tasks'
 
 const TYPE_ICON: Record<AssetType, string> = { vehicle: '🏍', appliance: '🔌', electronics: '💻', property: '🏠', machine: '⚙', other: '📦' }
@@ -208,7 +208,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
   return (
     <div className="page">
       <button className="btn ghost back" onClick={onBack}>← All assets</button>
-      <div className="card detail-head">
+      <div className="card detail-head enter">
         <div>
           <h2>{TYPE_ICON[asset.type]} {asset.name}</h2>
           <p className="muted">{[asset.make, asset.model, asset.identifier].filter(Boolean).join(' · ') || asset.type}</p>
@@ -236,11 +236,11 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
       <h2 className="section-title">Maintenance</h2>
       {schedules.length === 0 ? <Empty title="No schedules"><p>Add one, like "Engine oil every 3,000 km or 6 months".</p></Empty> : (
         <ul className="list">
-          {schedules.map((s) => {
+          {schedules.map((s, k) => {
             const m = maintInfo(s, asset, ref)
             const rule = [s.meterEvery && asset.meterUnit ? `${s.meterEvery.toLocaleString('en-IN')} ${asset.meterUnit}` : null, s.timeEvery && s.timeUnit ? unitLabel(s.timeEvery, s.timeUnit) : null].filter(Boolean).join(' or ')
             return (
-              <li key={s.id} className={`row row-${m.status}`}>
+              <li key={s.id} className={`row row-${m.status} enter`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden>🔧</span>
                 <button className="row-main linklike" onClick={() => setModal({ schedule: s })}>
                   <span className="row-title">{s.title}</span>
@@ -315,13 +315,13 @@ export default function Assets() {
         <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p></Empty>
       ) : (
         <div className="asset-grid">
-          {state.assets.map((a) => {
+          {state.assets.map((a, k) => {
             const infos = state.schedules.filter((s) => s.assetId === a.id).map((s) => ({ s, m: maintInfo(s, a, ref) }))
             const order = ['overdue', 'due', 'soon', 'ok', 'none']
             const worst = infos.sort((x, y) => order.indexOf(x.m.status) - order.indexOf(y.m.status) || (x.m.effectiveDate ?? '9').localeCompare(y.m.effectiveDate ?? '9'))[0]
             const lr = latestReading(a)
             return (
-              <div key={a.id} className={`card asset-card row-${worst?.m.status ?? 'none'}`}>
+              <div key={a.id} className={`card asset-card lift enter row-${worst?.m.status ?? 'none'}`} style={stagger(k)}>
                 <button className="linklike asset-open" onClick={() => setSel(a.id)}>
                   <span className="asset-name">{TYPE_ICON[a.type]} {a.name}</span>
                   {lr && <span className="muted">{lr.value.toLocaleString('en-IN')} {a.meterUnit}</span>}

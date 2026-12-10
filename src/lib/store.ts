@@ -14,6 +14,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'insurance', name: 'Insurance', color: '#9467bd' },
   { id: 'entertainment', name: 'Entertainment', color: '#ff7f0e' },
   { id: 'education', name: 'Education', color: '#17becf' },
+  { id: 'food', name: 'Food & groceries', color: '#8c564b' },
+  { id: 'transport', name: 'Fuel & transport', color: '#bcbd22' },
+  { id: 'shopping', name: 'Shopping', color: '#f2a0c0' },
   { id: 'other', name: 'Other', color: '#7f7f7f' },
 ]
 
@@ -25,6 +28,9 @@ export function emptyState(): State {
     assets: [],
     schedules: [],
     subscriptions: [],
+    incomes: [],
+    manualExpenses: [],
+    budgets: [],
     notifications: [],
     settings: { currency: 'INR', taskReminders: [0], subReminders: [7, 1], dismissedWarranty: [], onboarded: false },
   }
@@ -144,6 +150,25 @@ export function sampleState(): State {
     { id: uid(), name: 'Mobile postpaid', amount: 399, cycleEvery: 1, cycleUnit: 'month', nextRenewal: addDays(t, 5), status: 'active', categoryId: 'bills', reminders: [3, 1], payments: [{ id: uid(), date: addMonths(addDays(t, 5), -1), amount: 399 }], createdAt: t },
     { id: uid(), name: 'Music streaming', amount: 119, cycleEvery: 1, cycleUnit: 'month', nextRenewal: addDays(t, 2), trialEnds: addDays(t, 2), status: 'trial', categoryId: 'entertainment', reminders: [3, 1], payments: [], createdAt: t },
     { id: uid(), name: 'Cloud storage 100 GB', amount: 1300, cycleEvery: 1, cycleUnit: 'year', nextRenewal: addMonths(t, 4), status: 'active', categoryId: 'other', reminders: [7, 1], payments: [], createdAt: t },
+  ]
+  const first = t.slice(0, 8) + '01'
+  s.incomes = [
+    { id: uid(), name: 'Salary', type: 'salary', amount: 65000, every: 1, unit: 'month', nextDate: addMonths(first, 1), anchorDay: 1, active: true, createdAt: t,
+      receipts: [0, 1, 2, 3].map((k) => ({ id: uid(), date: addMonths(first, -k), amount: 65000 })) },
+    { id: uid(), name: 'House rent received', type: 'rent', amount: 9000, every: 1, unit: 'month', nextDate: addMonths(first, 1) .slice(0, 8) + '05', anchorDay: 5, active: true, createdAt: t,
+      receipts: [0, 1, 2].map((k) => ({ id: uid(), date: addMonths(first.slice(0, 8) + '05', -k), amount: 9000 })).filter((r) => r.date <= t) },
+  ]
+  const exp: [number, number, string, string][] = [
+    [0, 2400, 'food', 'Monthly groceries'], [-2, 850, 'transport', 'Petrol'], [-3, 640, 'food', 'Vegetables and milk'], [-5, 1999, 'shopping', 'Shoes'],
+    [-6, 1840, 'bills', 'Electricity bill'], [-8, 450, 'entertainment', 'Movie'], [-31, 5200, 'food', 'Groceries'], [-33, 900, 'transport', 'Petrol'],
+    [-40, 3200, 'shopping', 'Clothes'], [-45, 1200, 'health', 'Medicines'], [-62, 4800, 'food', 'Groceries'], [-70, 2500, 'education', 'School books'],
+  ]
+  s.manualExpenses = exp.map(([d, amount, categoryId, note]) => ({ id: uid(), date: addDays(t, d), amount, categoryId, note }))
+  s.budgets = [
+    { id: uid(), name: 'Monthly spending', amount: 40000, period: 'month', createdAt: t },
+    { id: uid(), name: 'Food & groceries', categoryId: 'food', amount: 3500, period: 'month', createdAt: t },
+    { id: uid(), name: 'Fuel', categoryId: 'transport', amount: 1500, period: 'week', createdAt: t },
+    { id: uid(), name: 'Shopping this quarter', categoryId: 'shopping', amount: 8000, period: 'quarter', createdAt: t },
   ]
   return s
 }

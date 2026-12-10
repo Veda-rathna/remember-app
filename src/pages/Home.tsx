@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { Empty, Pill, money, useApp } from '../ui'
+import { AnimatedNumber, Empty, Pill, Ring, money, stagger, useApp } from '../ui'
+import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { RecordServiceModal } from './Assets'
 import { sampleState } from '../lib/store'
 
-const KIND_ICON: Record<Item['kind'], string> = { task: '✓', maintenance: '🔧', subscription: '↻', warranty: '🛡' }
+const KIND_ICON: Record<Item['kind'], string> = { task: '✓', maintenance: '🔧', subscription: '↻', warranty: '🛡', income: '💼', budget: '📊' }
 
 export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -20,7 +21,7 @@ export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void 
   )
 }
 
-export function ItemRow({ item }: { item: Item }) {
+export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
   const { state, update, toast, go } = useApp()
   const [service, setService] = useState(false)
   const ref = today()
@@ -28,7 +29,7 @@ export function ItemRow({ item }: { item: Item }) {
 
   const snooze = (until: string) => {
     update((d) => {
-      const list = item.kind === 'task' ? d.tasks : item.kind === 'maintenance' ? d.schedules : item.kind === 'subscription' ? d.subscriptions : null
+      const list = item.kind === 'task' ? d.tasks : item.kind === 'maintenance' ? d.schedules : item.kind === 'subscription' ? d.subscriptions : item.kind === 'income' ? d.incomes : null
       const x = list?.find((y) => y.id === item.id)
       if (x) x.snoozedUntil = until
     })
@@ -59,6 +60,11 @@ export function ItemRow({ item }: { item: Item }) {
         } else d.subscriptions[i] = renewSub(s, ref)
       })
       toast('Subscription updated')
+    } else if (item.kind === 'income') {
+      update((d) => { const i = d.incomes.findIndex((x) => x.id === item.id); d.incomes[i] = receiveIncome(d.incomes[i], ref) })
+      toast('Income received 🎉')
+    } else if (item.kind === 'budget') {
+      go('money', item.id)
     } else if (item.kind === 'warranty') {
       update((d) => { d.settings.dismissedWarranty.push(item.id) })
       toast('Warranty reminder dismissed')
@@ -66,12 +72,12 @@ export function ItemRow({ item }: { item: Item }) {
   }
 
   const sub = item.kind === 'subscription' ? state.subscriptions.find((s) => s.id === item.id) : undefined
-  const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : 'Done'
+  const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
 
   return (
-    <li className={`row row-${item.status}`}>
+    <li className={`row row-${item.status} enter`} style={stagger(i)}>
       <span className="row-icon" aria-hidden>{KIND_ICON[item.kind]}</span>
-      <button className="row-main linklike" onClick={() => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)}>
+      <button className="row-main linklike" onClick={() => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)}>
         <span className="row-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
         <span className="row-sub">
           {item.detail}
@@ -85,7 +91,7 @@ export function ItemRow({ item }: { item: Item }) {
         {sub?.status === 'trial' && (
           <button className="btn ghost sm" onClick={() => { update((d) => { const s = d.subscriptions.find((x) => x.id === item.id)!; s.status = 'cancelled'; s.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel it</button>
         )}
-        {item.kind !== 'warranty' && <SnoozeButtons onSnooze={snooze} />}
+        {item.kind !== 'warranty' && item.kind !== 'budget' && <SnoozeButtons onSnooze={snooze} />}
       </span>
       {service && <RecordServiceModal scheduleId={item.id} onClose={() => setService(false)} />}
     </li>
@@ -93,7 +99,7 @@ export function ItemRow({ item }: { item: Item }) {
 }
 
 export default function Home() {
-  const { state, replace, update } = useApp()
+  const { state, replace, update, go } = useApp()
   const ref = today()
   const items = useMemo(() => allItems(state, ref), [state, ref])
   const attention = needsAttention(items, ref)
@@ -102,42 +108,85 @@ export default function Home() {
   const renewals = upcomingObligations(state, 30, ref).reduce((s, r) => s + r.amount, 0)
   const monthly = state.subscriptions.filter((s) => s.status === 'active' || s.status === 'trial').reduce((s, x) => s + monthlyEquivalent(x), 0)
   const cur = state.settings.currency
-  const empty = !state.tasks.length && !state.assets.length && !state.subscriptions.length
+  const fmtM = (n: number) => money(n, cur)
+  const empty = !state.tasks.length && !state.assets.length && !state.subscriptions.length && !state.incomes.length
+  const month = periodRange('month', ref)
+  const inc = incomeIn(state, month).reduce((t, e) => t + e.amount, 0)
+  const out = spentIn(state, month).reduce((t, e) => t + e.amount, 0)
+  const overall = state.budgets.find((b) => !b.categoryId && b.period === 'month')
+  const ob = overall ? budgetInfo(state, overall, ref) : null
+  const hour = new Date().getHours()
+  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   const groups: [string, Item[]][] = [
     ['Overdue', attention.filter((i) => i.status === 'overdue')],
     ['Today', attention.filter((i) => i.status === 'due' || (i.status !== 'overdue' && i.date === ref))],
     ['Coming up', attention.filter((i) => i.status !== 'overdue' && i.status !== 'due' && i.date !== ref)],
   ]
+  const budgetAlerts = items.filter((i) => i.kind === 'budget')
+  let n = 0
 
   return (
     <div className="page">
-      <p className="date-line">Today is {nice(ref, true)}</p>
-      <div className="cards">
-        <div className={`card stat ${overdue ? 'stat-bad' : ''}`}><span className="stat-n">{overdue}</span><span>Overdue</span></div>
-        <div className="card stat"><span className="stat-n">{week}</span><span>Due in 7 days</span></div>
-        <div className="card stat"><span className="stat-n">{money(renewals, cur)}</span><span>Renewals, next 30 days</span></div>
-        <div className="card stat"><span className="stat-n">{money(Math.round(monthly), cur)}</span><span>Subscriptions per month</span></div>
+      <section className="hero enter">
+        <div className="hero-text">
+          <span className="hero-date">{nice(ref, true)}</span>
+          <h2>{hello} 👋</h2>
+          <p>{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
+          <div className="hero-money">
+            <div><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
+            <div><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
+            <div><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>
+          </div>
+        </div>
+        {ob && overall && (
+          <button className="hero-ring linklike" onClick={() => go('money', overall.id)} aria-label="Open monthly budget">
+            <Ring pct={ob.pct} size={128} stroke={12} tone="light"><b>{Math.round(ob.pct * 100)}%</b><small>of budget</small></Ring>
+            <span>{ob.left >= 0 ? `${fmtM(Math.round(ob.perDay))}/day left` : 'Over budget'}</span>
+          </button>
+        )}
+      </section>
+
+      <div className="quick">
+        <button className="quick-btn enter" style={stagger(0)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'expense' }))}><span>🧾</span>Expense</button>
+        <button className="quick-btn enter" style={stagger(1)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'income' }))}><span>💼</span>Income</button>
+        <button className="quick-btn enter" style={stagger(2)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))}><span>✓</span>Task</button>
+        <button className="quick-btn enter" style={stagger(3)} onClick={() => go('assets')}><span>🔧</span>Reading</button>
       </div>
+
+      <div className="cards">
+        <div className={`card stat lift enter ${overdue ? 'tint-bad' : ''}`} style={stagger(1)}><span className="stat-label">Overdue</span><span className="stat-n"><AnimatedNumber value={overdue} format={String} /></span></div>
+        <div className="card stat lift enter" style={stagger(2)}><span className="stat-label">Due in 7 days</span><span className="stat-n"><AnimatedNumber value={week} format={String} /></span></div>
+        <div className="card stat lift enter" style={stagger(3)}><span className="stat-label">Renewals, next 30 days</span><span className="stat-n"><AnimatedNumber value={renewals} format={fmtM} /></span></div>
+        <div className="card stat lift enter" style={stagger(4)}><span className="stat-label">Subscriptions / month</span><span className="stat-n"><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></span></div>
+      </div>
+
+      {budgetAlerts.length > 0 && (
+        <div className="alerts">
+          {budgetAlerts.map((b, k) => (
+            <button key={b.key} className={`alert alert-${b.status} enter`} style={stagger(k)} onClick={() => go('money', b.id)}>📊 {b.title} <span className="muted">· {b.detail}</span></button>
+          ))}
+        </div>
+      )}
 
       {empty && !state.settings.onboarded ? (
         <Empty title="Welcome to Remember">
-          <p>Add the things you need to keep track of: a bike's oil change by kilometres, your insurance renewal, subscriptions, bills and everyday tasks. Use the <b>+ Add</b> button to start.</p>
+          <p>Track your salary and spending, budgets, a bike's oil change by kilometres, insurance renewals, subscriptions, bills and everyday tasks. Use the <b>+</b> button to start.</p>
           <p>
             <button className="btn primary" onClick={() => replace(sampleState())}>Show me with sample data</button>{' '}
             <button className="btn ghost" onClick={() => update((d) => { d.settings.onboarded = true })}>Start empty</button>
           </p>
-          <p className="hint">Your data stays on this device. Use More → Backup to save a copy.</p>
+          <p className="hint">Your data stays on this device. Use More → Settings → Backup to save a copy.</p>
         </Empty>
       ) : attention.length === 0 ? (
-        <Empty title="All clear">
+        <Empty title="All clear ✨">
           <p>Nothing needs you in the next 7 days.</p>
         </Empty>
       ) : (
         groups.map(([label, list]) => list.length ? (
           <section key={label}>
             <h2 className="section-title">{label} <span className="count">{list.length}</span></h2>
-            <ul className="list">{list.map((i) => <ItemRow key={i.key} item={i} />)}</ul>
+            <ul className="list">{list.map((i) => <ItemRow key={i.key} item={i} i={n++} />)}</ul>
           </section>
         ) : null)
       )}
