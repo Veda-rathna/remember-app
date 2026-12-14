@@ -5,6 +5,46 @@ import { AnimatedNumber, Empty, Pill, Ring, money, stagger, useApp } from '../ui
 import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { RecordServiceModal } from './Assets'
 import { sampleState } from '../lib/store'
+import { scheduleHealth, type Health } from '../lib/schedule'
+import { Modal } from '../ui'
+
+function Meter({ label, h, onOpen }: { label: string; h: Health; onOpen: () => void }) {
+  return (
+    <button className={`meter meter-${h.level} linklike`} onClick={onOpen} aria-label={`${label}: ${h.label}, score ${h.score} of 100. Show causes`}>
+      <span className="meter-top"><b>{label}</b><span>{h.label}</span></span>
+      <span className="meter-bar"><span className="meter-fill" style={{ clipPath: `inset(0 ${100 - Math.max(4, h.score)}% 0 0 round 999px)` }} /><span className="meter-pin" style={{ left: `${Math.max(2, Math.min(98, h.score))}%` }} /></span>
+      <span className="meter-sub">{h.overlaps ? `${h.overlaps} overlap${h.overlaps > 1 ? 's' : ''}` : h.causes.length ? `${h.causes.length} issue${h.causes.length > 1 ? 's' : ''}` : 'No clashes'}</span>
+    </button>
+  )
+}
+
+export function HealthCard() {
+  const { state } = useApp()
+  const ref = today()
+  const day = useMemo(() => scheduleHealth(state, ref, ref, ref), [state, ref])
+  const week = useMemo(() => scheduleHealth(state, ref, addDays(ref, 6), ref), [state, ref])
+  const [open, setOpen] = useState<null | 'day' | 'week'>(null)
+  const h = open === 'day' ? day : week
+  return (
+    <section className="card health enter" style={stagger(5)}>
+      <div className="health-head"><h2 className="section-title">Schedule health</h2><span className="muted small">Green is calm. It turns red as things overlap or pile up.</span></div>
+      <div className="meters">
+        <Meter label="Today" h={day} onOpen={() => setOpen('day')} />
+        <Meter label="This week" h={week} onOpen={() => setOpen('week')} />
+      </div>
+      {open && (
+        <Modal title={`${open === 'day' ? 'Today' : 'This week'}: ${h.label}`} onClose={() => setOpen(null)}>
+          <span className={`meter meter-${h.level}`}><span className="meter-bar"><span className="meter-fill" style={{ clipPath: `inset(0 ${100 - Math.max(4, h.score)}% 0 0 round 999px)` }} /></span></span>
+          <p className="muted">Score {h.score} of 100. Lower is better.</p>
+          {h.causes.length === 0 ? <p>Nothing overlaps and no day is overloaded. 👍</p> : (
+            <ul className="history">{h.causes.map((c, i) => <li key={i}>{c.kind === 'overlap' ? '⚠' : c.kind === 'overdue' ? '⏰' : '•'} {c.text}</li>)}</ul>
+          )}
+          <p className="hint">Counts: overlapping items, more than 8 hours planned, 3+ hours with no break, 3+ deadlines on one day, and overdue tasks. Items without a time are not checked for overlaps.</p>
+        </Modal>
+      )}
+    </section>
+  )
+}
 
 const KIND_ICON: Record<Item['kind'], string> = { task: '✓', maintenance: '🔧', subscription: '↻', warranty: '🛡', income: '💼', budget: '📊' }
 
@@ -152,6 +192,7 @@ export default function Home() {
         <button className="quick-btn enter" style={stagger(1)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'income' }))}><span>💼</span>Income</button>
         <button className="quick-btn enter" style={stagger(2)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))}><span>✓</span>Task</button>
         <button className="quick-btn enter" style={stagger(3)} onClick={() => go('assets')}><span>🔧</span>Reading</button>
+        <button className="quick-btn enter" style={stagger(4)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'import' }))}><span>📥</span>Plan</button>
       </div>
 
       <div className="cards">
@@ -160,6 +201,8 @@ export default function Home() {
         <div className="card stat lift enter" style={stagger(3)}><span className="stat-label">Renewals, next 30 days</span><span className="stat-n"><AnimatedNumber value={renewals} format={fmtM} /></span></div>
         <div className="card stat lift enter" style={stagger(4)}><span className="stat-label">Subscriptions / month</span><span className="stat-n"><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></span></div>
       </div>
+
+      {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
 
       {budgetAlerts.length > 0 && (
         <div className="alerts">

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
+import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
 import { CatDot, CategorySelect, Empty, Field, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
+import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 
 export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClose: () => void; presetAssetId?: string }) {
   const { state, update, toast } = useApp()
@@ -16,9 +18,19 @@ export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClos
   const set = (p: Partial<Task>) => setT((x) => ({ ...x, ...p }))
   const r = t.recurrence ?? { every: 1, unit: 'month' as Unit, anchor: 'schedule' as const }
 
-  const save = () => {
+  const [clash, setClash] = useState<{ out: Task; text: string } | null>(null)
+  const build = (): Task => {
+    const rec = repeat ? { ...r, anchorDay: t.dueDate ? anchorDayOf(t.dueDate) : undefined } : undefined
+    if (rec && !(rec.every === 1 && rec.unit === 'day')) delete rec.weekdays
+    return { ...t, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
+  }
+  const save = (force?: Task) => {
     if (!t.title.trim()) return
-    const out: Task = { ...t, title: t.title.trim(), recurrence: repeat ? { ...r, anchorDay: t.dueDate ? anchorDayOf(t.dueDate) : undefined } : undefined }
+    const out = force ?? build()
+    if (!force) {
+      const c = out.status === 'active' ? clashesForTask(state, out) : []
+      if (c.length) { setClash({ out, text: describeClash(c[0]) + (c.length > 1 ? ` (and ${c.length - 1} more time${c.length > 2 ? 's' : ''})` : '') }); return }
+    }
     update((d) => {
       const i = d.tasks.findIndex((x) => x.id === out.id)
       if (i >= 0) d.tasks[i] = out
@@ -34,12 +46,14 @@ export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClos
         {task && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this task and its history?')) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn primary" onClick={save} disabled={!t.title.trim()}>Save</button>
+        <button className="btn primary" onClick={() => save()} disabled={!t.title.trim()}>Save</button>
       </>}>
       <Field label="What needs doing?"><input value={t.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Pay property tax" /></Field>
       <div className="grid2">
         <Field label="Due date"><input type="date" value={t.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || undefined })} /></Field>
         <Field label="Time (optional)"><input type="time" value={t.dueTime ?? ''} onChange={(e) => set({ dueTime: e.target.value || undefined })} /></Field>
+        <Field label="Length (minutes)" hint={t.dueTime ? 'Used to warn you about clashes' : 'Add a time to check clashes'}><input type="number" min={5} max={1440} value={t.durationMin ?? ''} onChange={(e) => set({ durationMin: num(e.target.value) })} placeholder={String(state.settings.defaultDurationMin ?? 60)} /></Field>
+        <Field label="Deadline (optional)" hint="Shows overdue once this passes"><input type="datetime-local" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : ''} onChange={(e) => set({ deadline: e.target.value || undefined })} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Priority">
           <select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
@@ -59,7 +73,26 @@ export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClos
             <option value="schedule">on a fixed schedule</option>
             <option value="completion">after I complete it</option>
           </select>
+          {r.every === 1 && r.unit === 'day' && (
+            <select value={r.weekdays?.length === 5 ? 'wd' : r.weekdays?.length === 2 ? 'we' : ''} onChange={(e) => set({ recurrence: { ...r, weekdays: e.target.value === 'wd' ? [1, 2, 3, 4, 5] : e.target.value === 'we' ? [0, 6] : undefined } })}>
+              <option value="">every day</option><option value="wd">weekdays only</option><option value="we">weekends only</option>
+            </select>
+          )}
         </div>
+      )}
+      {clash && (
+        <ClashDialog single count={1} sample={clash.text}
+          onKeep={() => { const o = clash.out; setClash(null); save(o) }}
+          onMove={() => {
+            const slot = nextFreeSlot(state, clash.out)
+            const o = clash.out
+            setClash(null)
+            if (!slot) { toast('No free slot found in the next 2 weeks'); return }
+            set({ dueDate: slot.date, dueTime: slot.time })
+            toast(`Moved to ${nice(slot.date)} ${niceTime(slot.time)}`)
+            save({ ...o, dueDate: slot.date, dueTime: slot.time })
+          }}
+          onCancel={() => setClash(null)} />
       )}
       <Field label="Remind me (days before)" hint="0 = on the day. Several allowed, e.g. 30, 7, 1"><OffsetsInput value={t.reminders} onChange={(v) => set({ reminders: v })} /></Field>
       <Field label="Linked asset">
@@ -107,7 +140,10 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
 
 export default function Tasks() {
   const { state, update, toast, focus } = useApp()
-  const [tab, setTab] = useState<'active' | 'done' | 'archived'>('active')
+  const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
+  const [importing, setImporting] = useState(false)
+  const [plan, setPlan] = useState<string>('')
+  const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Task | null>(null)
@@ -122,6 +158,7 @@ export default function Tasks() {
 
   const list = state.tasks
     .filter((t) => t.status === tab)
+    .filter((t) => !plan || t.planId === plan)
     .filter((t) => !cat || t.categoryId === cat)
     .filter((t) => !q || t.title.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
@@ -130,17 +167,27 @@ export default function Tasks() {
     <div className="page">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {(['active', 'done', 'archived'] as const).map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x[0].toUpperCase() + x.slice(1)}</button>
+          {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
+            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? '📋 Plans' : x[0].toUpperCase() + x.slice(1)}</button>
           ))}
         </div>
-        <input className="search" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
-        <CategorySelect value={cat} onChange={setCat} />
+        {tab !== 'plans' && <>
+          <input className="search" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
+          <CategorySelect value={cat} onChange={setCat} />
+          {state.plans.length > 0 && (
+            <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
+              <option value="">All plans</option>
+              {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+        </>}
       </div>
-      {list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use + Add to create one.</p></Empty> : (
+      {importing && <ImportPlan onClose={() => setImporting(false)} />}
+      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use + Add to create one.</p></Empty> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
+            const isPaused = !!t.planId && paused.has(t.planId)
             return (
               <li key={t.id} className={`row row-${st} enter`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden>{t.recurrence ? '↻' : '✓'}</span>
@@ -148,12 +195,15 @@ export default function Tasks() {
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
                   <span className="row-sub">
                     <CatDot id={t.categoryId} />
-                    {t.dueDate ? ` Due ${nice(t.dueDate)} (${relative(t.dueDate, ref)})` : ' No date'}
+                    {t.dueDate ? ` Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : ' No date'}
+                    {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
+                    {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
+                    {t.planId ? ` · 📋 ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
                     {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
                     {t.history.length ? ` · done ${t.history.length}×` : ''}
                   </span>
                 </button>
-                <Pill status={st} />
+                {isPaused ? <span className="pill pill-none">Paused</span> : <Pill status={st} />}
                 <span className="row-actions">
                   {t.status === 'active' && <button className="btn primary sm" onClick={() => setComplete(t)}>Done</button>}
                   {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}

@@ -31,17 +31,19 @@ export function Pill({ status, text }: { status: Status; text?: string }) {
   return <span className={`pill pill-${status}`}>{text ?? LABEL[status]}</span>
 }
 
-export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.clash-back') && close.current()
     window.addEventListener('keydown', k)
-    ref.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+    if (!wide) ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')?.focus()
     return () => window.removeEventListener('keydown', k)
-  }, [onClose])
+  }, [wide])
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
+      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>

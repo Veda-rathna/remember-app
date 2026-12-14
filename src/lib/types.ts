@@ -17,6 +17,8 @@ export interface Recurrence {
   /** 'schedule': next = previous due + interval. 'completion': next = done date + interval. */
   anchor: 'schedule' | 'completion'
   anchorDay?: number
+  /** only on these weekdays (0 = Sunday … 6 = Saturday); used with every=1, unit='day' */
+  weekdays?: number[]
 }
 
 export interface Completion {
@@ -44,6 +46,32 @@ export interface Task {
   reminders: number[]
   snoozedUntil?: string
   history: Completion[]
+  createdAt: string
+  /** start time length in minutes, used for clash checks */
+  durationMin?: number
+  /** optional hard deadline: 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:mm' */
+  deadline?: string
+  /** set when the task came from an imported plan */
+  planId?: string
+  /** the row's own repeat setting, kept so repeats can be switched off and on */
+  planRepeat?: RepeatKind
+  /** position in the plan (for export / ordering) */
+  planOrder?: number
+}
+
+export type RepeatKind = 'none' | 'daily' | 'weekly' | 'weekdays' | 'weekends'
+
+export interface Plan {
+  id: string
+  name: string
+  startDate: string
+  /** restart the plan when it ends */
+  loop: boolean
+  /** length of one round in days, for looping */
+  cycleDays: number
+  /** row-level repeats switched on */
+  repeatsOn: boolean
+  paused: boolean
   createdAt: string
 }
 
@@ -187,6 +215,8 @@ export interface Settings {
   dismissedWarranty: string[]
   onboarded: boolean
   lastBackup?: string
+  /** default length used for clash checks when a timed task has no duration */
+  defaultDurationMin?: number
 }
 
 export interface State {
@@ -199,6 +229,7 @@ export interface State {
   incomes: IncomeSource[]
   manualExpenses: ManualExpense[]
   budgets: Budget[]
+  plans: Plan[]
   notifications: AppNotification[]
   settings: Settings
 }

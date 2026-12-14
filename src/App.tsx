@@ -8,6 +8,7 @@ import Tasks, { TaskForm } from './pages/Tasks'
 import Assets, { AssetForm } from './pages/Assets'
 import Money, { ExpenseForm, IncomeForm, SubscriptionForm } from './pages/Money'
 import More from './pages/More'
+import { ImportPlan } from './pages/Plans'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Home', icon: '⌂' },
@@ -22,7 +23,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [focus, setFocus] = useState<string | undefined>()
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income'>(null)
+  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -91,6 +92,7 @@ export default function App() {
               <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b>✓ Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
               <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b>🔧 Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
               <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b>↻ Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b>📥 Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
               <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
             </div>
           </div>
@@ -100,6 +102,7 @@ export default function App() {
         {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
         {add === 'expense' && <ExpenseForm onClose={() => setAdd(null)} />}
         {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
+        {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
         {toastMsg && (
           <div className="toast" role="status" key={toastMsg.id}>
             {toastMsg.msg}

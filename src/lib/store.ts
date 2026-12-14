@@ -31,6 +31,7 @@ export function emptyState(): State {
     incomes: [],
     manualExpenses: [],
     budgets: [],
+    plans: [],
     notifications: [],
     settings: { currency: 'INR', taskReminders: [0], subReminders: [7, 1], dismissedWarranty: [], onboarded: false },
   }

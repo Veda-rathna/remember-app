@@ -1,6 +1,7 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
 import { addDays, addInterval, diffDays, minDate, parse, today } from './dates'
 import { budgetInfo } from './finance'
+import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule'
 import type {
   Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
 } from './types'
@@ -12,10 +13,16 @@ export const uid = () =>
 
 /* ---------- Tasks ---------- */
 
-export function taskStatus(t: Task, ref = today()): Status {
+export function taskStatus(t: Task, ref = today(), now: Date = new Date()): Status {
   if (t.status !== 'active' || !t.dueDate) return 'none'
-  const n = diffDays(ref, t.dueDate)
+  const due = effectiveDue(t)!
+  const n = diffDays(ref, due)
   if (n < 0) return 'overdue'
+  // a deadline with a time that has passed today is overdue already
+  if (n === 0 && t.deadline?.includes('T') && ref === today(now)) {
+    const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    if (t.deadline.slice(11, 16) < hm) return 'overdue'
+  }
   if (n === 0) return 'due'
   if (n <= Math.max(3, ...t.reminders)) return 'soon'
   return 'ok'
@@ -35,23 +42,31 @@ export function completeTask(t: Task, doneDate = today(), extra: Partial<Complet
   let next: string
   let missed = 0
   if (r.anchor === 'completion') {
-    next = addInterval(doneDate, r.every, r.unit, undefined)
+    next = stepRecurrence(doneDate, { ...r, anchorDay: undefined })
   } else {
-    next = addInterval(due, r.every, r.unit, r.anchorDay)
+    next = stepRecurrence(due, r)
     while (next < doneDate) {
       missed++
-      next = addInterval(next, r.every, r.unit, r.anchorDay)
+      next = stepRecurrence(next, r)
     }
   }
   if (missed) c.missed = missed
-  return { ...t, dueDate: next, snoozedUntil: undefined, history: [c, ...t.history] }
+  // a deadline moves with its occurrence
+  const deadline = t.deadline ? shiftStamp(t.deadline, diffDays(due, next)) : undefined
+  return { ...t, dueDate: next, deadline, snoozedUntil: undefined, history: [c, ...t.history] }
 }
 
 /** Undo the latest completion: restore the previous due date and status. */
 export function undoComplete(t: Task): Task {
   const [last, ...rest] = t.history
   if (!last) return t
-  return { ...t, status: 'active', dueDate: last.dueDate, history: rest }
+  const deadline = t.deadline && t.dueDate ? shiftStamp(t.deadline, diffDays(t.dueDate, last.dueDate)) : t.deadline
+  return { ...t, status: 'active', dueDate: last.dueDate, deadline, history: rest }
+}
+
+/** Shift a 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:mm' stamp by n days. */
+export function shiftStamp(s: string, n: number): string {
+  return addDays(s.slice(0, 10), n) + s.slice(10)
 }
 
 /* ---------- Assets & maintenance ---------- */
@@ -195,11 +210,14 @@ const rank: Record<Status, number> = { overdue: 0, due: 1, soon: 2, ok: 3, none:
 export function allItems(st: State, ref = today()): Item[] {
   const out: Item[] = []
   const assetById = new Map(st.assets.map((a) => [a.id, a]))
+  const paused = pausedPlanIds(st)
+  const planName = new Map((st.plans ?? []).map((p) => [p.id, p.name]))
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate) continue
+    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
     out.push({
       key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title,
-      detail: t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',
+      detail: [t.planId ? `📋 ${planName.get(t.planId) ?? 'Plan'}` : t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',
+        niceTime(t.dueTime), t.deadline ? `deadline ${niceStamp(t.deadline)}` : ''].filter(Boolean).join(' · '),
       date: t.dueDate, status: taskStatus(t, ref), snoozedUntil: t.snoozedUntil, priority: t.priority,
     })
   }
@@ -286,9 +304,10 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
     const eligible = offsets.filter((o) => diffDays(ref, due) <= o).sort((a, b) => a - b)
     if (eligible.length) cb(eligible[0])
   }
+  const paused = pausedPlanIds(st)
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate) continue
-    const due = t.dueDate
+    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
+    const due = effectiveDue(t)!
     if (due < ref) {
       const over = diffDays(due, ref)
       const step = over >= 7 ? 7 : over >= 3 ? 3 : 1
