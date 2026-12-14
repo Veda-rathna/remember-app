@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { completeTask, generateNotifications, taskStatus } from './engine'
+import { completeTask, generateNotifications, taskStatus } from './engine.js'
 import {
   TEMPLATE_CSV, applyPlanSwitches, blankRow, buildPlan, defaultOptions, exportPlanCSV, findReplace, parseCSV, parseDate, parseDeadline,
   parseDuration, parseTime, planProgress, resolveRow, sheetToTable, shiftPlan, shiftRows, tableToRows,
-} from './planImport'
-import { clashesForTask, nextFreeSlot, occurrences, scheduleHealth, stepRecurrence } from './schedule'
-import { emptyState } from './store'
-import type { Task } from './types'
+} from './planImport.js'
+import { clashesForTask, nextFreeSlot, occurrences, scheduleHealth, stepRecurrence } from './schedule.js'
+import { emptyState } from './store.js'
+import type { Task } from './types.js'
 
 const task = (p: Partial<Task>): Task => ({ id: Math.random().toString(36), title: 'T', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: '2026-01-01', ...p })
 const opts = { ...defaultOptions('2026-12-14'), startDate: '2026-12-14' } // a Monday

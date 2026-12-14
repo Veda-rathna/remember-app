@@ -1,8 +1,8 @@
 // Reading CSV / Excel schedules into editable rows, and turning rows into plan tasks.
-import { addDays, fmt, today } from './dates'
-import { shiftStamp, taskStatus, uid } from './engine'
-import { DEFAULT_DURATION, planRecurrence, stepRecurrence as stepRecurrenceSafe, weekday } from './schedule'
-import type { Category, Plan, RepeatKind, Task } from './types'
+import { addDays, fmt, today } from './dates.js'
+import { shiftStamp, taskStatus, uid } from './engine.js'
+import { DEFAULT_DURATION, planRecurrence, stepRecurrence as stepRecurrenceSafe, weekday } from './schedule.js'
+import type { Category, Plan, RepeatKind, Task } from './types.js'
 
 export interface EditRow {
   id: string

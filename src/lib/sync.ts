@@ -1,6 +1,6 @@
 // Talking to the Remember server (Neon database behind Vercel API routes) and merging
 // edits made on two devices at the same time.
-import type { State } from './types'
+import type { Attachment, State } from './types.js'
 
 export interface User { id: string; email: string; name: string }
 
@@ -8,7 +8,21 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) { super(message) }
 }
 
+type Boot = Record<string, Promise<{ status: number; body: unknown }> | undefined>
+/** Requests index.html started before the app code arrived (used once each). */
+async function fromBoot<T>(url: string): Promise<T | undefined> {
+  const boot = (globalThis as { __boot?: Boot }).__boot
+  const p = boot?.[url]
+  if (!p) return undefined
+  delete boot![url]
+  const r = await p.catch(() => null)
+  if (!r || r.status === 0) return undefined
+  if (r.status < 200 || r.status >= 300) throw new ApiError(r.status, (r.body as { error?: string })?.error || `Error ${r.status}`, r.body)
+  return r.body as T
+}
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (method === 'GET') { const b = await fromBoot<T>(url); if (b !== undefined) return b }
   let res: Response
   try {
     res = await fetch(url, {
@@ -32,7 +46,18 @@ export const api = {
   logout: () => call<{ ok: true }>('POST', '/api/auth/logout', {}),
   getState: () => call<{ data: State | null; rev: number }>('GET', '/api/state'),
   putState: (data: State, baseRev: number) => call<{ rev: number }>('PUT', '/api/state', { data, baseRev }),
+  pushKey: () => call<{ publicKey: string }>('GET', '/api/push/key'),
+  pushSubscribe: (subscription: PushSubscriptionJSON) => call<{ ok: true; devices: number }>('POST', '/api/push/subscribe', { subscription }),
+  pushUnsubscribe: (endpoint: string) => call<{ ok: true }>('POST', '/api/push/unsubscribe', { endpoint }),
+  pushTest: () => call<{ sent: number }>('POST', '/api/push/test', {}),
+  googleStatus: () => call<GoogleStatus>('GET', '/api/google/status'),
+  googleSync: () => call<{ pulled: number; pushed: number; removed: number; changed: boolean }>('POST', '/api/google/sync', {}),
+  googleDisconnect: () => call<{ ok: true }>('POST', '/api/google/disconnect', {}),
+  uploadFile: (name: string, type: string, data: string) => call<Attachment>('POST', '/api/attachments', { name, type, data }),
+  deleteFile: (id: string) => call<{ ok: true }>('DELETE', `/api/attachments?id=${encodeURIComponent(id)}`),
 }
+
+export interface GoogleStatus { configured: boolean; connected: boolean; email: string; lastSync: string | null; lastError: string | null }
 
 type Item = { id: string }
 const isIdList = (v: unknown): v is Item[] =>

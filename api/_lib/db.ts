@@ -32,6 +32,49 @@ const SCHEMA = [
    )`,
   `create index if not exists login_failures_email_at on login_failures (email, at)`,
   `create table if not exists app_config (key text primary key, value text not null)`,
+  `create table if not exists push_subs (
+     endpoint text primary key,
+     user_id uuid not null references users(id) on delete cascade,
+     keys jsonb not null,
+     ua text not null default '',
+     created_at timestamptz not null default now()
+   )`,
+  `create index if not exists push_subs_user on push_subs (user_id)`,
+  `create table if not exists push_log (
+     user_id uuid not null references users(id) on delete cascade,
+     key text not null,
+     sent_at timestamptz not null default now(),
+     primary key (user_id, key)
+   )`,
+  `create table if not exists google_accounts (
+     user_id uuid primary key references users(id) on delete cascade,
+     email text not null default '',
+     refresh_token text not null,
+     access_token text not null default '',
+     expires_at bigint not null default 0,
+     calendar_id text not null default 'primary',
+     last_sync timestamptz,
+     last_error text
+   )`,
+  `create table if not exists gcal_links (
+     user_id uuid not null references users(id) on delete cascade,
+     task_id text not null,
+     event_id text not null,
+     origin text not null,
+     hash text not null,
+     etag text not null default '',
+     primary key (user_id, task_id)
+   )`,
+  `create table if not exists attachments (
+     id uuid primary key,
+     user_id uuid not null references users(id) on delete cascade,
+     name text not null,
+     type text not null,
+     size integer not null,
+     data text not null,
+     created_at timestamptz not null default now()
+   )`,
+  `create index if not exists attachments_user on attachments (user_id)`,
 ]
 
 async function connect(): Promise<Query> {

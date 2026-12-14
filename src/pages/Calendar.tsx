@@ -9,6 +9,7 @@ import type { ItemKind, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
 import { IconText, LineIcon, Modal, Pill, useApp } from '../ui'
 import { TaskForm } from './Tasks'
+import './Calendar.css'
 
 /* ---------- small helpers ---------- */
 const WD_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -599,7 +600,7 @@ function Sidebar({ cursor, refDate, range, onPick, hidden, setHidden, showDone, 
 }
 
 function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void }) {
-  const { state, update, toast } = useApp()
+  const { state, update, toast, open } = useApp()
   const [text, setText] = useState('')
   const active = state.tasks.filter((t) => t.status === 'active')
   const wk = addDays(refDate, 7)
@@ -620,7 +621,8 @@ function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChi
   const done = (t: Task) => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], refDate) }); toast(`${t.title} done`) }
   return (
     <div className="tp">
-      <div className="tp-head"><b>Tasks</b><span className="muted small">drag onto the calendar</span></div>
+      <div className="tp-head"><b>Tasks</b><span className="muted small">drag onto the calendar</span>
+        <button className="btn ghost sm tp-auto" onClick={() => open?.({ kind: 'autoplan' })} title="Place tasks without a time into free slots"><LineIcon name="wand" size={16} /> Auto-plan</button></div>
       <form className="tp-add" onSubmit={(e) => { e.preventDefault(); add() }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task, e.g. Pay rent fri" aria-label="Add a task" />
         <button className="btn ghost sm icon-only" aria-label="Add task" disabled={!text.trim()}><LineIcon name="plus" size={18} /></button>

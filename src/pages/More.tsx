@@ -3,6 +3,7 @@ import { addDays, nice, relative, today } from '../lib/dates'
 import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
 import { Field, LineIcon, OffsetsInput, stagger, useApp } from '../ui'
+import { AppSettings, GoogleSettings, NotifySettings } from './SettingsMore'
 
 function Notifications() {
   const { state, update, go } = useApp()
@@ -18,7 +19,7 @@ function Notifications() {
       <div className="toolbar">
         <h2 className="section-title">Notifications</h2><span className="spacer" />
         {list.some((n) => !n.read) && <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button>}
-        {'Notification' in window && Notification.permission === 'default' && <button className="btn ghost sm" onClick={() => Notification.requestPermission()}>Allow browser alerts</button>}
+        <button className="btn ghost sm" onClick={() => go('more', 'settings')}>Alert settings</button>
       </div>
       {list.length === 0 ? <p className="muted">No notifications. Reminders appear here as items come due.</p> : (
         <ul className="list">
@@ -71,6 +72,10 @@ function Settings() {
         </div>
         <button className="btn ghost" onClick={signOut}>Sign out</button>
       </div>
+
+      <NotifySettings />
+      <GoogleSettings />
+      <AppSettings />
 
       <h2 className="section-title">Settings</h2>
       <div className="card">
@@ -127,7 +132,8 @@ function Settings() {
 }
 
 export default function More() {
-  const [view, setView] = useState<'notifications' | 'settings'>('notifications')
+  const { focus } = useApp()
+  const [view, setView] = useState<'notifications' | 'settings'>(focus === 'settings' ? 'settings' : 'notifications')
   return (
     <div className="page">
       <div className="toolbar">

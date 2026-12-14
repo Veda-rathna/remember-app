@@ -36,6 +36,20 @@ async function secret(): Promise<string> {
 
 const sign = (data: string, key: string) => createHmac('sha256', key).update(data).digest('base64url')
 
+/** Signs a small JSON value (e.g. OAuth state) with the app key; verifySigned returns it back or null. */
+export async function signValue(value: unknown): Promise<string> {
+  const payload = Buffer.from(JSON.stringify(value)).toString('base64url')
+  return `${payload}.${sign(payload, await secret())}`
+}
+export async function verifySigned<T>(token: string | null | undefined): Promise<T | null> {
+  const [payload, mac] = (token || '').split('.')
+  if (!payload || !mac) return null
+  const good = Buffer.from(sign(payload, await secret()))
+  const given = Buffer.from(mac)
+  if (good.length !== given.length || !timingSafeEqual(good, given)) return null
+  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()) as T } catch { return null }
+}
+
 export async function sessionCookie(userId: string): Promise<string> {
   const exp = Date.now() + SESSION_DAYS * 86_400_000
   const payload = Buffer.from(JSON.stringify({ u: userId, e: exp })).toString('base64url')

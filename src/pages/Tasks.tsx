@@ -5,6 +5,8 @@ import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recur
 import type { Priority, Task } from '../lib/types'
 import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
+import { TaskExtras } from './TaskExtras'
+import { allTags } from '../lib/search'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -102,6 +104,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
         </select>
       </Field>
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+      <TaskExtras t={t} set={set} />
       {task && task.history.length > 0 && (
         <div>
           <h3 className="sub-title">History</h3>
@@ -139,7 +142,9 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
 }
 
 export default function Tasks() {
-  const { state, update, toast, focus } = useApp()
+  const { state, update, toast, focus, open } = useApp()
+  const [tag, setTag] = useState<string | undefined>()
+  const tags = allTags(state)
   const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
   const [importing, setImporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
@@ -160,7 +165,8 @@ export default function Tasks() {
     .filter((t) => t.status === tab)
     .filter((t) => !plan || t.planId === plan)
     .filter((t) => !cat || t.categoryId === cat)
-    .filter((t) => !q || t.title.toLowerCase().includes(q.toLowerCase()))
+    .filter((t) => !tag || t.tags?.includes(tag))
+    .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${(t.tags ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
 
   return (
@@ -180,8 +186,14 @@ export default function Tasks() {
               {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           )}
+          {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
         </>}
       </div>
+      {tab !== 'plans' && tags.length > 0 && (
+        <div className="chips tag-filter" role="group" aria-label="Filter by tag">
+          {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
+        </div>
+      )}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
       {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use + Add to create one.</p></Empty> : (
         <ul className="list">
@@ -201,6 +213,10 @@ export default function Tasks() {
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
                     {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
                     {t.history.length ? ` · done ${t.history.length}×` : ''}
+                    {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
+                    {t.source === 'google' ? ' · Google' : ''}
+                    {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
+                    {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
                   </span>
                 </button>
                 {isPaused ? <span className="pill pill-none">Paused</span> : <Pill status={st} />}

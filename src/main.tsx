@@ -8,6 +8,7 @@ import '@fontsource/barlow-condensed/500.css'
 import '@fontsource/barlow-condensed/600.css'
 import './styles.css'
 import './future.css'
+import './features.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

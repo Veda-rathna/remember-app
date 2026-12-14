@@ -1,35 +1,78 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { today } from './lib/dates'
 import { generateNotifications, visibleNotifications } from './lib/engine'
+import { processAutopay } from './lib/bills'
+import { notify, pushState, registerSW } from './lib/device'
+import { fmtClock } from './lib/focus'
 import { useCloudStore } from './lib/store'
-import type { User } from './lib/sync'
-import { AppCtx, LineIcon, type LineName, type Tab } from './ui'
+import { api, type GoogleStatus, type User } from './lib/sync'
+import { FocusProvider, useFocus } from './focusTimer'
+import { AppCtx, LineIcon, type LineName, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
-import Tasks, { TaskForm } from './pages/Tasks'
-import Assets, { AssetForm } from './pages/Assets'
-import Money, { ExpenseForm, IncomeForm, SubscriptionForm } from './pages/Money'
-import More from './pages/More'
-import CalendarPage from './pages/Calendar'
-import { ImportPlan } from './pages/Plans'
+
+// Pages and forms load on demand; Home is in the first download because it opens first.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyComp = ComponentType<any>
+const named = <K extends string>(load: () => Promise<Record<K, unknown>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] as AnyComp })))
+const loaders = {
+  calendar: () => import('./pages/Calendar'),
+  tasks: () => import('./pages/Tasks'),
+  track: () => import('./pages/Track'),
+  assets: () => import('./pages/Assets'),
+  money: () => import('./pages/Money'),
+  more: () => import('./pages/More'),
+}
+const PAGES: Record<Tab, ComponentType> = {
+  home: Home,
+  calendar: lazy(loaders.calendar), tasks: lazy(loaders.tasks), track: lazy(loaders.track),
+  assets: lazy(loaders.assets), money: lazy(loaders.money), more: lazy(loaders.more),
+}
+const TaskForm = named(loaders.tasks, 'TaskForm') as unknown as ComponentType<{ onClose: () => void }>
+const AssetForm = named(loaders.assets, 'AssetForm') as unknown as ComponentType<{ onClose: () => void; onSaved: (id: string) => void }>
+const SubscriptionForm = named(loaders.money, 'SubscriptionForm') as unknown as ComponentType<{ onClose: () => void }>
+const ExpenseForm = named(loaders.money, 'ExpenseForm') as unknown as ComponentType<{ onClose: () => void }>
+const IncomeForm = named(loaders.money, 'IncomeForm') as unknown as ComponentType<{ onClose: () => void }>
+const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown as ComponentType<{ onClose: () => void }>
+const Search = lazy(() => import('./Search'))
+const AutoPlan = lazy(() => import('./pages/AutoPlan'))
 
 const TABS: { id: Tab; label: string; icon: LineName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   { id: 'tasks', label: 'Tasks', icon: 'tasks' },
-  { id: 'assets', label: 'Assets', icon: 'assets' },
+  { id: 'track', label: 'Track', icon: 'flame' },
   { id: 'money', label: 'Money', icon: 'money' },
+  { id: 'assets', label: 'Assets', icon: 'assets' },
   { id: 'more', label: 'More', icon: 'more' },
 ]
+const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
+type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'
 
 const SYNC_LABEL = { loading: 'Loading', saving: 'Saving', offline: 'Offline', error: 'Not saved', saved: '' } as const
+const GOOGLE_MSG: Record<string, string> = {
+  connected: 'Google Calendar connected. Syncing now.', cancelled: 'Google Calendar was not connected.',
+  failed: 'Could not connect Google Calendar. Please try again.', 'not-configured': 'Google sync is not set up on the server yet.',
+}
+
+/** Reads ?tab=, ?focus=, ?action= and ?google= (from notifications, home-screen shortcuts and the Google sign-in), then clears them. */
+function takeUrl() {
+  const p = new URLSearchParams(location.search)
+  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), google: p.get('google') }
+  if (location.search) history.replaceState(null, '', '/')
+  return out
+}
 
 export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>) => void }) {
   const toastRef = useRef<(msg: string) => void>(() => {})
-  const { state, update, replace, status, ready, loadError, flush, retry } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
-  const [tab, setTab] = useState<Tab>('home')
-  const [focus, setFocus] = useState<string | undefined>()
+  const { state, update, replace, status, ready, loadError, flush, retry, refresh } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
+  const [start] = useState(takeUrl)
+  const [tab, setTab] = useState<Tab>(isTab(start.tab) ? start.tab : 'home')
+  const [focus, setFocus] = useState<string | undefined>(start.focus)
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'>(null)
+  const [add, setAdd] = useState<AddKind>((['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
+  const [modal, setModal] = useState<ShellModal | null>(null)
+  const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -47,82 +90,188 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => window.removeEventListener('remember:add', h)
   }, [])
 
-  // Reminder engine: check now and every minute while the app is open.
+  // Service worker: offline cache and push. Registered after the first paint so it never slows the start.
+  useEffect(() => {
+    const t = setTimeout(() => void registerSW(), 1500)
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type !== 'open') return
+      const p = new URL(e.data.url).searchParams
+      if (isTab(p.get('tab'))) go(p.get('tab') as Tab, p.get('focus') ?? undefined)
+    }
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    return () => { clearTimeout(t); navigator.serviceWorker?.removeEventListener('message', onMsg) }
+  }, [go])
+
+  // Keyboard: Ctrl/Cmd+K or "/" opens search.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); setModal({ kind: 'search' }) }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
+
+  // Google Calendar: status once, then a sync shortly after each save and every few minutes.
   useEffect(() => {
     if (!ready) return
+    if (start.google) toast(GOOGLE_MSG[start.google] ?? 'Google Calendar updated')
+    api.googleStatus().then(setGoogle).catch(() => setGoogle(null))
+  }, [ready, start.google, toast])
+  const syncing = useRef(false)
+  const googleSync = useCallback(async () => {
+    if (syncing.current || !navigator.onLine) return
+    syncing.current = true
+    try {
+      const r = await api.googleSync()
+      if (r.changed) refresh()
+      setGoogle((g) => (g ? { ...g, lastSync: new Date().toISOString(), lastError: null } : g))
+    } catch (e) {
+      setGoogle((g) => (g ? { ...g, lastError: (e as Error).message } : g))
+    } finally { syncing.current = false }
+  }, [refresh])
+  useEffect(() => {
+    if (!google?.connected || status !== 'saved') return
+    const t = setTimeout(googleSync, 6000)
+    return () => clearTimeout(t)
+  }, [google?.connected, status, state.tasks, googleSync])
+  useEffect(() => {
+    if (!google?.connected) return
+    void googleSync()
+    const t = setInterval(() => document.visibilityState === 'visible' && googleSync(), 5 * 60_000)
+    return () => clearInterval(t)
+  }, [google?.connected, googleSync])
+
+  // Reminder engine while the app is open, autopay, and the device time zone for server reminders.
+  useEffect(() => {
+    if (!ready) return
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (tz && stateRef.current.settings.timezone !== tz) update((d) => { d.settings.timezone = tz })
+    let pushOn = false
+    void pushState().then((p) => { pushOn = p === 'on' })
     const tick = () => {
-      const fresh = generateNotifications(stateRef.current, today())
+      const ref = today()
+      const draft = structuredClone(stateRef.current)
+      const paid = processAutopay(draft, ref)
+      if (paid.length) {
+        update((d) => { d.subscriptions = draft.subscriptions; d.tasks = draft.tasks })
+        toast(paid.length === 1 ? `Autopay recorded: ${paid[0].name}` : `Autopay recorded for ${paid.length} bills`)
+      }
+      const fresh = generateNotifications(stateRef.current, ref)
       if (!fresh.length) return
       update((d) => { d.notifications = [...fresh, ...d.notifications].slice(0, 300) })
-      if ('Notification' in window && Notification.permission === 'granted') {
-        for (const n of fresh.slice(0, 3)) try { new Notification(n.title, { body: n.body, icon: '/icon.svg', tag: n.key }) } catch { /* ignore */ }
-      }
+      // with push on, the server sends these; avoid showing them twice
+      if (!pushOn) for (const n of fresh.slice(0, 3)) void notify(n.title, n.body, n.key)
     }
-    tick()
+    // first run just after the first paint, so it never delays opening the app
+    const first = setTimeout(tick, 400)
     const h = setInterval(tick, 60_000)
     const vis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', vis)
-    return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis) }
-  }, [ready, update, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
+    return () => { clearTimeout(first); clearInterval(h); document.removeEventListener('visibilitychange', vis) }
+  }, [ready, update, toast, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
+
+  // Warm the other pages once the first one is on screen, so switching tabs is instant.
+  useEffect(() => {
+    if (!ready) return
+    const slow = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (slow?.saveData || /2g/.test(slow?.effectiveType ?? '')) return
+    const t = setTimeout(() => {
+      const idle = (window as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300))
+      idle(() => { for (const l of Object.values(loaders)) void l() })
+    }, 2500)
+    return () => clearTimeout(t)
+  }, [ready])
 
   if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
-  const Page = { home: Home, calendar: CalendarPage, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
+  const Page = PAGES[tab]
 
   return (
-    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush) }}>
-      <div className="shell">
-        <nav className="nav" aria-label="Main">
-          <div className="brand"><LineIcon name="logo" size={26} /> Remember</div>
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-              <span className="nav-icon" aria-hidden><LineIcon name={t.icon} /></span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
-            </button>
-          ))}
-        </nav>
-        <main className={tab === 'calendar' ? 'main main-cal' : 'main'}>
-          <header className="top">
-            <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
-            {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
-            <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
-              <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
-            </button>
-          </header>
-          <div className="page-wrap" key={tab + (focus ?? '')}><Page /></div>
-        </main>
-        {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>}
-        {add === 'menu' && (
-          <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
-            <div className="sheet" role="dialog" aria-label="Add new">
-              <h2>Add new</h2>
-              <div className="sheet-grid">
-                <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
-                <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>
-              </div>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b><LineIcon name="tasks" size={18} /> Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><LineIcon name="assets" size={18} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><LineIcon name="money" size={18} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><LineIcon name="scroll" size={18} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
-              <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal }}>
+      <FocusProvider>
+        <div className="shell">
+          <nav className="nav" aria-label="Main">
+            <div className="brand"><LineIcon name="logo" size={26} /> Remember</div>
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}
+                onPointerEnter={() => { if (t.id !== 'home') void loaders[t.id]() }}>
+                <span className="nav-icon" aria-hidden><LineIcon name={t.icon} /></span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
+              </button>
+            ))}
+          </nav>
+          <main className={tab === 'calendar' ? 'main main-cal' : 'main'}>
+            <header className="top">
+              <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
+              <span className="top-tools">
+                {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
+                <FocusChip onOpen={() => go('track', 'timer')} />
+                <button className="bell" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
+                <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
+                  <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
+                </button>
+              </span>
+            </header>
+            <div className="page-wrap" key={tab + (focus ?? '')}>
+              <Suspense fallback={<PageLoading />}><Page /></Suspense>
             </div>
-          </div>
-        )}
-        {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
-        {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
-        {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
-        {add === 'expense' && <ExpenseForm onClose={() => setAdd(null)} />}
-        {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
-        {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
-        {toastMsg && (
-          <div className="toast" role="status" key={toastMsg.id}>
-            {toastMsg.msg}
-            {toastMsg.undo && <button className="linklike undo" onClick={() => { toastMsg.undo!(); setToast(null) }}>Undo</button>}
-          </div>
-        )}
-      </div>
+          </main>
+          {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>}
+          {add === 'menu' && <AddMenu setAdd={setAdd} />}
+          <Suspense fallback={null}>
+            {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
+            {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
+            {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
+            {add === 'expense' && <ExpenseForm onClose={() => setAdd(null)} />}
+            {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
+            {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
+            {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
+            {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
+          </Suspense>
+          {toastMsg && (
+            <div className="toast" role="status" key={toastMsg.id}>
+              {toastMsg.msg}
+              {toastMsg.undo && <button className="linklike undo" onClick={() => { toastMsg.undo!(); setToast(null) }}>Undo</button>}
+            </div>
+          )}
+        </div>
+      </FocusProvider>
     </AppCtx.Provider>
   )
+}
+
+function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
+  return (
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
+      <div className="sheet" role="dialog" aria-label="Add new">
+        <h2>Add new</h2>
+        <div className="sheet-grid">
+          <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
+          <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>
+        </div>
+        <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b><LineIcon name="tasks" size={18} /> Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
+        <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><LineIcon name="assets" size={18} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
+        <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><LineIcon name="money" size={18} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
+        <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><LineIcon name="scroll" size={18} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
+        <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+function FocusChip({ onOpen }: { onOpen: () => void }) {
+  const f = useFocus()
+  if (!f.active) return null
+  return (
+    <button className={`focus-chip ${f.timer.running ? 'run' : ''} mode-${f.timer.mode}`} onClick={onOpen} aria-label="Open focus timer">
+      <LineIcon name="timer" size={16} /><span>{fmtClock(f.left)}</span>
+    </button>
+  )
+}
+
+function PageLoading() {
+  return <div className="page page-loading" aria-busy="true"><span className="skel" /><span className="skel" /><span className="skel short" /></div>
 }
 
 export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?: () => void; onSignOut?: () => void }) {

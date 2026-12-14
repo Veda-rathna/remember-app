@@ -1,4 +1,4 @@
-import type { Unit } from './dates'
+import type { Unit } from './dates.js'
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 export type MeterUnit = 'km' | 'mi' | 'hours' | 'litres' | 'cycles'
@@ -57,6 +57,24 @@ export interface Task {
   planRepeat?: RepeatKind
   /** position in the plan (for export / ordering) */
   planOrder?: number
+  /** free-form labels, lower case, without the # */
+  tags?: string[]
+  /** files kept on the server; only the metadata lives here */
+  attachments?: Attachment[]
+  /** bill amount, recorded as the cost when it is paid */
+  amount?: number
+  /** paid automatically (bank autopay / standing instruction): marked paid on the due date */
+  autopay?: boolean
+  /** came from Google Calendar */
+  source?: 'google'
+}
+
+export interface Attachment {
+  id: string
+  name: string
+  type: string
+  size: number
+  addedAt: string
 }
 
 export type RepeatKind = 'none' | 'daily' | 'weekly' | 'weekdays' | 'weekends'
@@ -146,6 +164,8 @@ export interface Subscription {
   reminders: number[]
   snoozedUntil?: string
   cancelledAt?: string
+  /** paid automatically: the renewal is recorded as paid on its date */
+  autopay?: boolean
   payments: Payment[]
   createdAt: string
 }
@@ -217,6 +237,66 @@ export interface Settings {
   lastBackup?: string
   /** default length used for clash checks when a timed task has no duration */
   defaultDurationMin?: number
+  /** IANA time zone of the user's device, used by the server to send reminders on time */
+  timezone?: string
+  /** morning brief time 'HH:mm', '' = off */
+  briefMorning?: string
+  /** evening "what's left" nudge time 'HH:mm', '' = off */
+  briefEvening?: string
+  /** minutes before a timed task to send its reminder */
+  leadMin?: number
+  /** auto-schedule: working window and gap between tasks */
+  workStart?: string
+  workEnd?: string
+  workDays?: number[]
+  gapMin?: number
+  /** focus timer lengths in minutes */
+  focusMin?: number
+  shortBreakMin?: number
+  longBreakMin?: number
+}
+
+export interface Habit {
+  id: string
+  name: string
+  color: string
+  /** weekdays it is planned on (0 = Sunday); empty or missing = every day */
+  days?: number[]
+  /** times per day to count as done (e.g. 8 glasses of water) */
+  target: number
+  /** date -> count done that day */
+  log: Record<string, number>
+  archived?: boolean
+  createdAt: string
+}
+
+export interface FocusSession {
+  id: string
+  taskId?: string
+  title: string
+  categoryId?: string
+  /** ISO time it started */
+  start: string
+  minutes: number
+  /** ran to the end (false = stopped early) */
+  completed: boolean
+}
+
+export interface SavingsGoal {
+  id: string
+  name: string
+  target: number
+  targetDate?: string
+  color: string
+  /** deposits (negative = withdrawal) */
+  deposits: Payment[]
+  createdAt: string
+}
+
+export interface WeekReview {
+  /** Monday of the week, 'YYYY-MM-DD' */
+  id: string
+  notes: string
 }
 
 export interface State {
@@ -230,6 +310,10 @@ export interface State {
   manualExpenses: ManualExpense[]
   budgets: Budget[]
   plans: Plan[]
+  habits: Habit[]
+  focusSessions: FocusSession[]
+  savingsGoals: SavingsGoal[]
+  reviews: WeekReview[]
   notifications: AppNotification[]
   settings: Settings
 }

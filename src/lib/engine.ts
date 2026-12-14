@@ -1,10 +1,10 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
-import { addDays, addInterval, diffDays, minDate, parse, today } from './dates'
-import { budgetInfo } from './finance'
-import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule'
+import { addDays, addInterval, diffDays, minDate, parse, today } from './dates.js'
+import { budgetInfo } from './finance.js'
+import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import type {
   Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
-} from './types'
+} from './types.js'
 
 export type Status = 'overdue' | 'due' | 'soon' | 'ok' | 'none'
 

@@ -1,7 +1,7 @@
 // Income, budgets and period maths.
-import { addDays, addInterval, addMonths, diffDays, fmt, parse, today } from './dates'
-import { expenses, uid } from './engine'
-import type { Budget, BudgetPeriod, IncomeSource, State } from './types'
+import { addDays, addInterval, addMonths, diffDays, fmt, parse, today } from './dates.js'
+import { expenses, uid } from './engine.js'
+import type { Budget, BudgetPeriod, IncomeSource, State } from './types.js'
 
 export type Range = { from: string; to: string }
 

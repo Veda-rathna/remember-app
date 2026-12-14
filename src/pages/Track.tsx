@@ -1,0 +1,293 @@
+// Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
+import { useMemo, useState } from 'react'
+import { addDays, nice, today } from '../lib/dates'
+import { completeTask, uid } from '../lib/engine'
+import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
+import { focusToday, fmtClock, fmtDuration, lengthMs, minutesByTask, ROUNDS } from '../lib/focus'
+import { weekReview } from '../lib/review'
+import { weekStart } from '../lib/calendar'
+import type { Habit } from '../lib/types'
+import { useFocus } from '../focusTimer'
+import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp } from '../ui'
+import './Track.css'
+
+const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
+const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/* ---------- Habits ---------- */
+
+function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
+  const { state, update, toast } = useApp()
+  const [h, setH] = useState<Habit>(habit ?? { id: uid(), name: '', color: COLORS[(state.habits?.length ?? 0) % COLORS.length], target: 1, log: {}, createdAt: today() })
+  const set = (p: Partial<Habit>) => setH((x) => ({ ...x, ...p }))
+  const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6]
+  const save = () => {
+    if (!h.name.trim()) return
+    const out = { ...h, name: h.name.trim(), days: days.length === 7 ? undefined : days }
+    update((d) => { const i = d.habits.findIndex((x) => x.id === h.id); if (i >= 0) d.habits[i] = out; else d.habits.push(out) })
+    toast(habit ? 'Habit saved' : 'Habit added')
+    onClose()
+  }
+  return (
+    <Modal title={habit ? 'Edit habit' : 'New habit'} onClose={onClose}
+      footer={<>
+        {habit && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this habit and its history?')) { update((d) => { d.habits = d.habits.filter((x) => x.id !== h.id) }); onClose() } }}>Delete</button>}
+        {habit && <button className="btn ghost" onClick={() => { update((d) => { const x = d.habits.find((y) => y.id === h.id); if (x) x.archived = !x.archived }); onClose() }}>{habit.archived ? 'Restore' : 'Archive'}</button>}
+        <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!h.name.trim()} onClick={save}>Save</button>
+      </>}>
+      <Field label="Habit"><input value={h.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Gym, Reading 20 pages, Water" /></Field>
+      <Field label="Which days">
+        <div className="day-pick">{DAYS.map((l, i) => (
+          <button key={i} type="button" aria-label={DAY_NAMES[i]} aria-pressed={days.includes(i)} className={days.includes(i) ? 'day-btn on' : 'day-btn'}
+            onClick={() => { const n = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort(); if (n.length) set({ days: n }) }}>{l}</button>
+        ))}</div>
+      </Field>
+      <div className="grid2">
+        <Field label="Times per day" hint="e.g. 8 for glasses of water"><input type="number" min={1} max={50} value={h.target} onChange={(e) => set({ target: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
+      </div>
+    </Modal>
+  )
+}
+
+function Heat({ habits, refDate }: { habits: Habit[]; refDate: string }) {
+  const cols = useMemo(() => heatmap(habits, refDate, 18), [habits, refDate])
+  return (
+    <div className="heat" role="img" aria-label="Habit heatmap for the last 18 weeks">
+      <div className="heat-days">{['M', '', 'W', '', 'F', '', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
+      {cols.map((c, w) => (
+        <div key={w} className="heat-col">
+          {w % 4 === 0 && <span className="heat-month">{nice(c[0].date).split(' ')[1]}</span>}
+          {c.map((x) => <span key={x.date} className={`heat-cell l${x.level} ${x.future ? 'future' : ''} ${x.planned ? '' : 'rest'} ${x.date === refDate ? 'today' : ''}`} title={`${nice(x.date, true)}: ${Math.round(x.ratio * 100)}%`} />)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Habits() {
+  const { state, update, focus } = useApp()
+  const ref = today()
+  const [edit, setEdit] = useState<Habit | null | undefined>()
+  const [showArchived, setShowArchived] = useState(false)
+  const [pick, setPick] = useState<string | undefined>(focus && focus !== 'timer' && focus !== 'review' ? focus : undefined)
+  const habits = (state.habits ?? []).filter((h) => !!h.archived === showArchived)
+  const todays = habits.filter((h) => plannedOn(h, ref))
+  const doneCount = todays.filter((h) => doneOn(h, ref)).length
+  const week = Array.from({ length: 7 }, (_, i) => addDays(ref, i - 6))
+  const tap = (h: Habit, d: string, step = 1) => update((x) => { const i = x.habits.findIndex((y) => y.id === h.id); x.habits[i] = checkIn(x.habits[i], d, step) })
+  const heatFor = pick ? habits.filter((h) => h.id === pick) : habits
+  return (
+    <>
+      <div className="toolbar">
+        <h2 className="section-title">Today <span className="count">{doneCount}/{todays.length}</span></h2>
+        <span className="spacer" />
+        {(state.habits ?? []).some((h) => h.archived) && <button className="btn ghost sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Active' : 'Archived'}</button>}
+        <button className="btn primary sm" onClick={() => setEdit(null)}>+ New habit</button>
+      </div>
+      {habits.length === 0 ? (
+        <Empty title={showArchived ? 'No archived habits' : 'Build a habit'}><p>Add something you want to do regularly, like a walk, reading or drinking water. Tap it each day to keep your streak going.</p>
+          {!showArchived && <p><button className="btn primary" onClick={() => setEdit(null)}>Add your first habit</button></p>}</Empty>
+      ) : (
+        <ul className="habit-list">
+          {habits.map((h, k) => {
+            const sk = streak(h, ref)
+            const c = countOn(h, ref)
+            const planned = plannedOn(h, ref)
+            const done = doneOn(h, ref)
+            return (
+              <li key={h.id} className={`habit enter ${done ? 'done' : ''} ${planned ? '' : 'rest'}`} style={{ ...stagger(k), ['--hc' as string]: h.color }}>
+                <button className="habit-check" aria-label={done ? `Undo ${h.name} today` : `Mark ${h.name} done today`} onClick={() => tap(h, ref)} disabled={!planned && !c}>
+                  {h.target > 1 ? <Ring pct={c / h.target} size={46} stroke={4}><b>{c}</b></Ring> : <span className="habit-box">{done && <LineIcon name="check" size={22} />}</span>}
+                </button>
+                <button className="habit-main linklike" onClick={() => setEdit(h)}>
+                  <b>{h.name}</b>
+                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}</small>
+                </button>
+                <span className="habit-week" aria-label="Last 7 days">
+                  {week.map((d) => (
+                    <button key={d} className={`hw ${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`}
+                      onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
+                  ))}
+                </span>
+                <span className={`streak ${sk.current ? 'hot' : ''}`} title={`Best: ${sk.best} days`}><LineIcon name="flame" size={18} /><b>{sk.current}</b></span>
+                {h.target > 1 && planned && c > 0 && <button className="btn ghost sm minus" aria-label="One less" onClick={() => tap(h, ref, -1)}>−1</button>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {habits.length > 0 && (
+        <div className="card enter heat-card">
+          <div className="toolbar"><h3 className="sub-title">Last 18 weeks</h3><span className="spacer" />
+            <select value={pick ?? ''} onChange={(e) => setPick(e.target.value || undefined)} aria-label="Habit">
+              <option value="">All habits</option>{habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </select>
+          </div>
+          <Heat habits={heatFor} refDate={ref} />
+          <div className="heat-legend"><span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}<span>More</span>
+            {pick && (() => { const h = habits.find((x) => x.id === pick); if (!h) return null; const s = streak(h, ref); return <span className="spacer-left">Current streak <b>{s.current}</b> · best <b>{s.best}</b></span> })()}
+          </div>
+        </div>
+      )}
+      {edit !== undefined && <HabitForm habit={edit ?? undefined} onClose={() => setEdit(undefined)} />}
+    </>
+  )
+}
+
+/* ---------- Focus timer ---------- */
+
+function FocusView() {
+  const { state, update } = useApp()
+  const f = useFocus()
+  const s = state.settings
+  const ref = today()
+  const total = lengthMs(f.timer.mode, s)
+  const pct = 1 - f.left / total
+  const tasks = state.tasks.filter((t) => t.status === 'active').sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')).slice(0, 80)
+  const task = state.tasks.find((t) => t.id === f.timer.taskId)
+  const sessions = (state.focusSessions ?? [])
+  const todayList = sessions.filter((x) => today(new Date(x.start)) === ref)
+  const byTask = minutesByTask(sessions)
+  const label = f.timer.mode === 'focus' ? 'Focus' : f.timer.mode === 'short' ? 'Short break' : 'Long break'
+  const weekFrom = weekStart(ref)
+  const weekMin = sessions.filter((x) => today(new Date(x.start)) >= weekFrom).reduce((n, x) => n + x.minutes, 0)
+  return (
+    <div className="focus-wrap">
+      <div className={`card focus-card mode-${f.timer.mode}`}>
+        <span className="focus-mode">{label}</span>
+        <Ring pct={pct} size={232} stroke={6} tone={f.timer.mode === 'focus' ? 'brand' : 'ok'}>
+          <b className="focus-clock">{fmtClock(f.left)}</b>
+          <small>{task ? task.title : f.timer.mode === 'focus' ? 'No task picked' : 'Stand up, stretch, drink water'}</small>
+        </Ring>
+        <span className="rounds" aria-label={`Round ${(f.timer.round % ROUNDS) + 1} of ${ROUNDS}`}>{Array.from({ length: ROUNDS }, (_, i) => <i key={i} className={i < f.timer.round % ROUNDS ? 'on' : ''} />)}</span>
+        <div className="focus-btns">
+          {f.timer.running
+            ? <button className="btn primary big" onClick={f.pause}><LineIcon name="pause" size={20} /> Pause</button>
+            : <button className="btn primary big" onClick={() => f.start()}><LineIcon name="play" size={20} /> {f.active ? 'Resume' : 'Start'}</button>}
+          {f.timer.mode === 'focus' && f.active && <button className="btn ghost" onClick={f.stop}><LineIcon name="stop" size={18} /> Stop and save</button>}
+          {f.timer.mode !== 'focus' && <button className="btn ghost" onClick={f.skip}><LineIcon name="skip" size={18} /> Skip break</button>}
+          {f.active && <button className="btn ghost" onClick={f.reset}>Reset</button>}
+        </div>
+        <Field label="Working on">
+          <select value={f.timer.taskId ?? ''} onChange={(e) => f.setTask(e.target.value || undefined)}>
+            <option value="">No task (just focus)</option>
+            {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}{byTask.get(t.id) ? ` (${fmtDuration(byTask.get(t.id)!)})` : ''}</option>)}
+          </select>
+        </Field>
+        {task && f.timer.mode !== 'focus' && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], ref) }); f.setTask(undefined) }}><LineIcon name="check" size={16} /> Mark “{task.title}” done</button>}
+      </div>
+      <div className="focus-side">
+        <div className="cards two">
+          <div className="card stat"><span className="stat-label">Focused today</span><span className="stat-n"><AnimatedNumber value={focusToday(sessions, ref)} format={(n) => fmtDuration(n)} /></span></div>
+          <div className="card stat"><span className="stat-label">This week</span><span className="stat-n"><AnimatedNumber value={weekMin} format={(n) => fmtDuration(n)} /></span></div>
+        </div>
+        <div className="card">
+          <h3 className="sub-title">Today's sessions</h3>
+          {todayList.length === 0 ? <p className="muted small">Sessions you finish (or stop early) are logged here with the real time spent.</p> : (
+            <ul className="mini-list">{todayList.map((x) => <li key={x.id}><span>{new Date(x.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><b>{x.title}</b><span>{fmtDuration(x.minutes)}{x.completed ? '' : ' (stopped)'}</span></li>)}</ul>
+          )}
+        </div>
+        <details className="card">
+          <summary className="sub-title">Timer lengths</summary>
+          <div className="grid3">
+            {([['focusMin', 'Focus', 25], ['shortBreakMin', 'Short break', 5], ['longBreakMin', 'Long break', 15]] as const).map(([k, l, dv]) => (
+              <Field key={k} label={`${l} (min)`}><input type="number" min={1} max={180} value={s[k] ?? dv} onChange={(e) => update((d) => { d.settings[k] = Math.max(1, Math.min(180, Number(e.target.value) || dv)) })} /></Field>
+            ))}
+          </div>
+          <p className="hint">A long break comes after every {ROUNDS} focus sessions. The timer keeps running when you switch pages; you get an alert when it ends.</p>
+        </details>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Weekly review ---------- */
+
+function ReviewView() {
+  const { state, update, toast, open } = useApp()
+  const ref = today()
+  const [from, setFrom] = useState(weekStart(ref))
+  const r = useMemo(() => weekReview(state, from, ref), [state, from, ref])
+  const cur = state.settings.currency
+  const note = state.reviews?.find((x) => x.id === from)?.notes ?? ''
+  const delta = Math.round((r.rate - r.prevRate) * 100)
+  const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
+  const move = (id: string, date: string) => update((d) => { const t = d.tasks.find((x) => x.id === id); if (t) t.dueDate = date })
+  return (
+    <>
+      <div className="period">
+        <span className="period-nav">
+          <button className="btn ghost sm" aria-label="Previous week" onClick={() => setFrom(addDays(from, -7))}><LineIcon name="chevLeft" size={18} /></button>
+          <b>{nice(from)} – {nice(addDays(from, 6), true)}</b>
+          <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
+        </span>
+      </div>
+      <div className="cards">
+        <div className="card stat ring-stat enter" style={stagger(0)}>
+          <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>
+          <span className="stat-label">done of planned{r.prevRate || delta ? <small className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : ''}{delta} vs last week</small> : null}</span>
+        </div>
+        <div className="card stat enter" style={stagger(1)}><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><small className="muted">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</small></div>
+        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><small className="muted">{r.sessions} session{r.sessions === 1 ? '' : 's'}</small></div>
+        <div className="card stat enter" style={stagger(3)}><span className="stat-label">Habits</span><span className="stat-n">{r.habits.planned ? Math.round((r.habits.done / r.habits.planned) * 100) : 0}%</span><small className="muted">{r.habits.done} of {r.habits.planned} check-ins</small></div>
+      </div>
+      <div className="two-col">
+        <div className="card enter" style={stagger(4)}>
+          <h3 className="sub-title">Time by category</h3>
+          {r.byCategory.length === 0 ? <p className="muted small">Finish timed tasks or use the focus timer to see where your time goes.</p> : (
+            <div className="bars">{r.byCategory.map((c) => (
+              <div key={c.id} className="bar-row">
+                <span className="bar-label"><span className="dot" style={{ background: c.color }} />{c.name}</span>
+                <span className="bar-track stack"><span style={{ width: `${(c.focusMin / maxCat) * 100}%`, background: c.color }} /><span className="ghosted" style={{ width: `${(c.taskMin / maxCat) * 100}%`, background: c.color }} /></span>
+                <span className="bar-val">{fmtDuration(c.focusMin + c.taskMin)}</span>
+              </div>
+            ))}</div>
+          )}
+          <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>
+          <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'up' : 'down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
+        </div>
+        <div className="card enter" style={stagger(5)}>
+          <div className="toolbar"><h3 className="sub-title">Missed <span className="count">{r.missed.length}</span></h3><span className="spacer" />
+            {r.missed.length > 0 && <button className="btn ghost sm" onClick={() => open?.({ kind: 'autoplan', taskIds: r.missed.map((m) => m.taskId), days: 7 })}><LineIcon name="wand" size={16} /> Auto-plan all</button>}</div>
+          {r.missed.length === 0 ? <p className="muted small">Nothing missed. Well done.</p> : (
+            <ul className="missed">{r.missed.map((m) => (
+              <li key={m.taskId}>
+                <span><b>{m.title}</b><small>was due {nice(m.date)}</small></span>
+                <span className="row-actions">
+                  <button className="btn ghost sm" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
+                  <label className="btn ghost sm date-btn">Pick date<input type="date" min={ref} onChange={(e) => { if (e.target.value) { move(m.taskId, e.target.value); toast(`Moved to ${nice(e.target.value)}`) } }} /></label>
+                  <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button>
+                </span>
+              </li>
+            ))}</ul>
+          )}
+        </div>
+      </div>
+      <div className="card enter" style={stagger(6)}>
+        <h3 className="sub-title">Notes for this week</h3>
+        <textarea rows={3} value={note} placeholder="What went well? What will you change next week?"
+          onChange={(e) => update((d) => { d.reviews = (d.reviews ?? []).filter((x) => x.id !== from); if (e.target.value) d.reviews.push({ id: from, notes: e.target.value }) })} />
+      </div>
+    </>
+  )
+}
+
+export default function Track() {
+  const { focus } = useApp()
+  const [view, setView] = useState<'habits' | 'focus' | 'review'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : 'habits')
+  return (
+    <div className="page">
+      <div className="toolbar">
+        <div className="tabs" role="tablist">
+          {([['habits', 'Habits'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
+            <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
+    </div>
+  )
+}
+

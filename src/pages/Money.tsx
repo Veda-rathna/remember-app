@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
+import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
 import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
 
@@ -46,6 +47,7 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
         <Field label="Category"><CategorySelect value={s.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Paid with" hint="A label only, never a full card number"><input value={s.paymentLabel ?? ''} onChange={(e) => set({ paymentLabel: e.target.value.replace(/\d{9,}/g, '') || undefined })} placeholder="e.g. HDFC card, UPI" /></Field>
       </div>
+      <label className="check"><input type="checkbox" checked={!!s.autopay} onChange={(e) => set({ autopay: e.target.checked })} /> Autopay: paid automatically by bank or card (recorded as paid on the renewal date)</label>
       <Field label="Remind me (days before)"><OffsetsInput value={s.reminders} onChange={(v) => set({ reminders: v })} /></Field>
       {sub && sub.payments.length > 0 && <>
         <h3 className="sub-title">Payments</h3>
@@ -215,8 +217,8 @@ function BudgetCard({ b, i, onOpen }: { b: Budget; i: number; onOpen: () => void
 
 /* ---------- Page ---------- */
 
-type View = 'overview' | 'budgets' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['budgets', 'Budgets'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'income' | 'expenses' | 'subs'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Goals'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -259,6 +261,8 @@ export default function Money() {
     const inc = state.incomes.find((x) => x.id === focus)
     if (inc) { setView('income'); return }
     if (state.budgets.some((x) => x.id === focus)) setView('budgets')
+    if (state.savingsGoals?.some((x) => x.id === focus)) setView('goals')
+    if (focus === 'bills' || focus === 'report') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -286,8 +290,9 @@ export default function Money() {
   const live = subs.filter((s) => s.status === 'active' || s.status === 'trial')
   const monthlySubs = live.reduce((t, s) => t + monthlyEquivalent(s), 0)
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
-  const addLabel = { overview: '+ Add expense', budgets: '+ New budget', income: '+ Add income', expenses: '+ Add expense', subs: '+ Add subscription' }[view]
-  const add = () => setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' ? { sub: undefined } : { expense: undefined })
+  const [addingGoal, setAddingGoal] = useState(false)
+  const addLabel = { overview: '+ Add expense', report: '+ Add expense', bills: '+ Add subscription', goals: '+ New goal', budgets: '+ New budget', income: '+ Add income', expenses: '+ Add expense', subs: '+ Add subscription' }[view]
+  const add = () => (view === 'goals' ? setAddingGoal(true) : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
 
   return (
     <div className="page">
@@ -406,6 +411,10 @@ export default function Money() {
           </ul>
         )}
       </>}
+
+      {view === 'report' && <ReportView />}
+      {view === 'bills' && <BillsView onEditSub={(id) => setEdit({ sub: state.subscriptions.find((x) => x.id === id) })} />}
+      {view === 'goals' && <GoalsView adding={addingGoal} setAdding={setAddingGoal} />}
 
       {view === 'subs' && <>
         <div className="cards">

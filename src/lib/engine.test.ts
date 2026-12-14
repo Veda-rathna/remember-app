@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { addInterval, addMonths } from './dates'
-import { completeTask, maintInfo, renewSub, checkReading, generateNotifications } from './engine'
-import { emptyState } from './store'
-import type { Asset, Schedule, Subscription, Task } from './types'
+import { addInterval, addMonths } from './dates.js'
+import { completeTask, maintInfo, renewSub, checkReading, generateNotifications } from './engine.js'
+import { emptyState } from './store.js'
+import type { Asset, Schedule, Subscription, Task } from './types.js'
 
 const task = (p: Partial<Task>): Task => ({ id: 't', title: 'T', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: '2026-01-01', ...p })
 
@@ -75,7 +75,7 @@ describe('subscriptions and reminders', () => {
   })
 })
 
-import { periodRange, budgetInfo, receiveIncome } from './finance'
+import { periodRange, budgetInfo, receiveIncome } from './finance.js'
 describe('finance', () => {
   it('computes period windows', () => {
     expect(periodRange('week', '2026-12-10')).toEqual({ from: '2026-12-07', to: '2026-12-13' })

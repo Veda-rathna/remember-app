@@ -41,7 +41,9 @@ export default function apiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url || '/', 'http://x')
         if (!url.pathname.startsWith('/api/')) return next()
-        const file = path.resolve(`.${url.pathname}.ts`)
+        let file = path.resolve(`.${url.pathname}.ts`)
+        // dynamic routes like api/push/[action].ts, as Vercel serves them
+        if (!existsSync(file)) file = path.resolve(`.${url.pathname.replace(/\/[^/]+$/, '')}/[action].ts`)
         if (url.pathname.includes('/_') || !existsSync(file)) return send(res, Response.json({ error: 'Not found' }, { status: 404 }))
         try {
           await useLocalDb()

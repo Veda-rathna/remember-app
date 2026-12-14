@@ -1,6 +1,6 @@
 // Time blocks, clash checks and the schedule health meter.
-import { addDays, addInterval, diffDays, nice, parse, today } from './dates'
-import type { Plan, Recurrence, RepeatKind, State, Task } from './types'
+import { addDays, addInterval, diffDays, nice, parse, today } from './dates.js'
+import type { Plan, Recurrence, RepeatKind, State, Task } from './types.js'
 
 export const DEFAULT_DURATION = 60
 

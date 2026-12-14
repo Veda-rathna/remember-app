@@ -2,15 +2,37 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // start loading the account and data while the app code downloads
+      (function () {
+        try {
+          var get = function (u) { return fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {} }).then(function (b) { return { status: r.status, body: b } }) }) }
+          window.__boot = { '/api/me': get('/api/me') }
+          if (localStorage.getItem('remember.user')) window.__boot['/api/state'] = get('/api/state')
+        } catch (e) {}
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0a0e13" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Tasks, bills, habits, money and reminders in one place." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Remember" />
     <title>Remember – life management</title>
+    <style>
+      /* shown until the app starts, so the first paint is instant */
+      html, body { margin: 0; background: #0a0e13; color: #e8eef3; }
+      .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; font: 600 15px/1 system-ui, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #6fd6ff; }
+      .boot span { display: flex; align-items: center; gap: 14px; animation: boot 1.4s ease-in-out infinite alternate; }
+      @keyframes boot { from { opacity: .45 } to { opacity: 1 } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><path d="M12 7.5v9M8 9.8l8 4.4M16 9.8l-8 4.4"/></svg>Remember</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

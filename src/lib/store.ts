@@ -1,47 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addDays, addMonths, today } from './dates'
-import { uid } from './engine'
-import type { Category, MeterUnit, State } from './types'
-import type { Unit } from './dates'
-import { ApiError, api, mergeStates, type User } from './sync'
+import { addDays, addMonths, today } from './dates.js'
+import { uid } from './engine.js'
+import type { MeterUnit, State } from './types.js'
+import { emptyState, normalize } from './state.js'
+import type { Unit } from './dates.js'
+import { ApiError, api, mergeStates, type User } from './sync.js'
 
 const KEY = 'remember.v1'
 
-export const DEFAULT_CATEGORIES: Category[] = [
-  { id: 'vehicle', name: 'Vehicle', color: '#1f77b4' },
-  { id: 'home', name: 'Home', color: '#2ca02c' },
-  { id: 'bills', name: 'Bills', color: '#d62728' },
-  { id: 'health', name: 'Health', color: '#e377c2' },
-  { id: 'insurance', name: 'Insurance', color: '#9467bd' },
-  { id: 'entertainment', name: 'Entertainment', color: '#ff7f0e' },
-  { id: 'education', name: 'Education', color: '#17becf' },
-  { id: 'food', name: 'Food & groceries', color: '#8c564b' },
-  { id: 'transport', name: 'Fuel & transport', color: '#bcbd22' },
-  { id: 'shopping', name: 'Shopping', color: '#f2a0c0' },
-  { id: 'other', name: 'Other', color: '#7f7f7f' },
-]
-
-export function emptyState(): State {
-  return {
-    version: 1,
-    categories: DEFAULT_CATEGORIES,
-    tasks: [],
-    assets: [],
-    schedules: [],
-    subscriptions: [],
-    incomes: [],
-    manualExpenses: [],
-    budgets: [],
-    plans: [],
-    notifications: [],
-    settings: { currency: 'INR', taskReminders: [0], subReminders: [7, 1], dismissedWarranty: [], onboarded: false },
-  }
-}
-
-export function normalize(s: Partial<State> | null | undefined): State {
-  if (!s) return emptyState()
-  return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings } } as State
-}
+export { DEFAULT_CATEGORIES, emptyState, normalize } from './state.js'
 
 /* ---------- Local copy on this device ---------- */
 // Before accounts existed all data lived only in this browser under LEGACY_KEY.
@@ -221,7 +188,10 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
   const flush = useCallback(async () => { if (s.timer) { clearTimeout(s.timer); s.timer = 0 } return push() }, [s, push])
   const retry = useCallback(() => { setLoadError(''); void pull() }, [pull])
 
-  return { state, update, replace, status, ready, loadError, flush, retry }
+  /** Fetch the latest copy now (e.g. after the server changed it during a Google sync). */
+  const refresh = useCallback(() => (s.dirty ? push() : pull()), [s, push, pull])
+
+  return { state, update, replace, status, ready, loadError, flush, retry, refresh }
 }
 
 export function validateImport(data: unknown): State {

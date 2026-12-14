@@ -2,7 +2,7 @@ import type React from 'react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Status } from './lib/engine'
 import type { State } from './lib/types'
-import type { User } from './lib/sync'
+import type { GoogleStatus, User } from './lib/sync'
 import type { SyncStatus } from './lib/store'
 
 export interface Ctx {
@@ -15,8 +15,15 @@ export interface Ctx {
   user?: User
   sync?: SyncStatus
   signOut?: () => void
+  /** fetch the latest data from the server now */
+  refresh?: () => void
+  google?: GoogleStatus | null
+  setGoogle?: (g: GoogleStatus | null) => void
+  /** open a modal that lives in the app shell (search, auto-plan) */
+  open?: (what: ShellModal) => void
 }
-export type Tab = 'home' | 'calendar' | 'tasks' | 'assets' | 'money' | 'more'
+export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number }
+export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'more'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
 export const useApp = () => useContext(AppCtx)
@@ -206,6 +213,19 @@ const LINE_ICONS = {
   bank: <><path d="M3 9.5 12 4l9 5.5z" /><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   dot: <circle cx="12" cy="12" r="2" />,
+  flame: <><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.6 1.9 1.6 3 2.9 3.6.2-2.8 1.3-5 3.3-6.6-.1 3.4 3.2 5.9 3.2 10.8 0 3.9-2.7 6.7-6.5 6.7z" /><path d="M12 21c-1.6 0-2.7-1.1-2.7-2.7 0-1.8 1.6-2.6 2.2-4.3 1 1 3.2 2.3 3.2 4.3 0 1.6-1.1 2.7-2.7 2.7z" /></>,
+  target: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></>,
+  timer: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3M18.5 6.5l1.5-1.5" /></>,
+  tag: <><path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z" /><circle cx="8" cy="8.5" r="1.3" /></>,
+  clip: <path d="M19 11.5 11.8 18.7a4.6 4.6 0 0 1-6.5-6.5l7.6-7.6a3.1 3.1 0 0 1 4.4 4.4l-7.4 7.4a1.5 1.5 0 0 1-2.2-2.2l6.8-6.8" />,
+  wand: <><path d="M4 20 15 9M13 7l4 4" /><path d="M18 3v3M16.5 4.5h3M20 9v2M19 10h2M9 3v2M8 4h2" /></>,
+  sync: <><path d="M4.5 11a7.5 7.5 0 0 1 13.2-4.8L20 8.5" /><path d="M20 4v4.5h-4.5" /><path d="M19.5 13a7.5 7.5 0 0 1-13.2 4.8L4 15.5" /><path d="M4 20v-4.5h4.5" /></>,
+  piggy: <><path d="M5 11a7 6 0 0 1 12.5-3.5L20 7v4l1.5 1v3l-2 .5-1.5 2.5v2.5h-3V18h-4v2.5H8V18a6 6 0 0 1-3-7z" /><path d="M10 7.5h4" /><circle cx="16" cy="11" r=".6" /></>,
+  card: <><rect x="3" y="6" width="18" height="12.5" /><path d="M3 10h18M6.5 15h4" /></>,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" />,
+  phone: <><rect x="7" y="3" width="10" height="18" /><path d="M11 18h2" /></>,
+  review: <><path d="M4 4.5h16v11H8.5L4 19.5z" /><path d="m8.5 10 2.3 2.3L15.5 8" /></>,
+  skip: <><path d="M6 5.5v13l9-6.5z" /><path d="M18 5.5v13" /></>,
   calendar: <><rect x="3.5" y="5" width="17" height="15.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M7.5 13.5h3v3h-3z" /></>,
   chevLeft: <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />,
   chevRight: <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />,

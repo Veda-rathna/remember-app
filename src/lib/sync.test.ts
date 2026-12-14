@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from './sync'
-import { emptyState } from './store'
-import type { State, Task } from './types'
+import { mergeStates } from './sync.js'
+import { emptyState } from './store.js'
+import type { State, Task } from './types.js'
 
 const task = (id: string, title: string) => ({ id, title, categoryId: 'other', priority: 'low', status: 'active', reminders: [], history: [], createdAt: '2026-01-01' }) as unknown as Task
 const withTasks = (...t: Task[]): State => ({ ...emptyState(), tasks: t })

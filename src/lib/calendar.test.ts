@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildEvents, hourRange, isoWeek, layoutDay, moveTask, parseQuickAdd, stepView, viewRange, weekStart, type CalEvent } from './calendar'
-import { emptyState } from './store'
-import type { Task } from './types'
+import { buildEvents, hourRange, isoWeek, layoutDay, moveTask, parseQuickAdd, stepView, viewRange, weekStart, type CalEvent } from './calendar.js'
+import { emptyState } from './store.js'
+import type { Task } from './types.js'
 
 const REF = '2026-12-14' // a Monday
 const cats = [{ id: 'health', name: 'Health' }, { id: 'bills', name: 'Bills' }]

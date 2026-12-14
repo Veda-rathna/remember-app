@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import App, { Splash } from './App'
-import Login from './pages/Login'
 import { api, type User } from './lib/sync'
 import { clearCache } from './lib/store'
+
+const Login = lazy(() => import('./pages/Login'))
 
 const USER_KEY = 'remember.user'
 const savedUser = (): User | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null') } catch { return null } }
@@ -32,6 +33,6 @@ export default function Root() {
   }, [user, onSignedOut])
 
   if (user === undefined) return <Splash error={error} onRetry={check} />
-  if (user === null) return <Login onSignedIn={signedIn} />
+  if (user === null) return <Suspense fallback={<Splash />}><Login onSignedIn={signedIn} /></Suspense>
   return <App key={user.id} user={user} onSignedOut={onSignedOut} signOut={signOut} />
 }

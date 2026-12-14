@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
 import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Ring, money, stagger, useApp } from '../ui'
 import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
-import { RecordServiceModal } from './Assets'
+import BriefCard from './Brief'
 import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
+
+const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
 function Meter({ label, h, onOpen }: { label: string; h: Health; onOpen: () => void }) {
   return (
@@ -133,7 +135,7 @@ export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
         )}
         {item.kind !== 'warranty' && item.kind !== 'budget' && <SnoozeButtons onSnooze={snooze} />}
       </span>
-      {service && <RecordServiceModal scheduleId={item.id} onClose={() => setService(false)} />}
+      {service && <Suspense fallback={null}><RecordServiceModal scheduleId={item.id} onClose={() => setService(false)} /></Suspense>}
     </li>
   )
 }
@@ -186,6 +188,8 @@ export default function Home() {
           </button>
         )}
       </section>
+
+      {!(empty && !state.settings.onboarded) && <BriefCard />}
 
       <div className="quick">
         <button className="quick-btn enter" style={stagger(0)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'expense' }))}><span><LineIcon name="receipt" /></span>Expense</button>

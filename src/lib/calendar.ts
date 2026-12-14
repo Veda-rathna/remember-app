@@ -1,9 +1,9 @@
 // Calendar model: turns tasks, subscriptions, income, maintenance and warranties
 // into dated events, lays timed events out side by side, and parses quick-add text.
-import { addDays, addInterval, diffDays, fmt, parse, today, type Unit } from './dates'
-import { maintInfo, subDue, taskStatus, type Status } from './engine'
-import { DEFAULT_DURATION, occurrences, pausedPlanIds, toMin } from './schedule'
-import type { ItemKind, Priority, Recurrence, State, Task } from './types'
+import { addDays, addInterval, diffDays, fmt, parse, today, type Unit } from './dates.js'
+import { maintInfo, subDue, taskStatus, type Status } from './engine.js'
+import { DEFAULT_DURATION, occurrences, pausedPlanIds, toMin } from './schedule.js'
+import type { ItemKind, Priority, Recurrence, State, Task } from './types.js'
 
 export type CalView = 'day' | '3day' | 'week' | 'month' | 'year' | 'agenda'
 
