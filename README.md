@@ -2,8 +2,6 @@
 
 **A personal life-management app: tasks, study and work plans, calendar, habits, money, and the things you own, all in one place.**
 
-Live app: [remember-life-app.vercel.app](https://remember-life-app.vercel.app)
-
 Remember is an installable web app (PWA) that keeps track of what you need to do, what you spend, and when your things need attention. It works offline, syncs to your account when you are back online, and sends push reminders before things are due.
 
 <p align="center">
