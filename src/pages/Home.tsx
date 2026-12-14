@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { AnimatedNumber, Empty, Pill, Ring, money, stagger, useApp } from '../ui'
+import { AnimatedNumber, Empty, Pill, PixelIcon, Ring, money, stagger, useApp } from '../ui'
 import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { RecordServiceModal } from './Assets'
 import { sampleState } from '../lib/store'
@@ -188,11 +188,11 @@ export default function Home() {
       </section>
 
       <div className="quick">
-        <button className="quick-btn enter" style={stagger(0)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'expense' }))}><span>🧾</span>Expense</button>
-        <button className="quick-btn enter" style={stagger(1)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'income' }))}><span>💼</span>Income</button>
-        <button className="quick-btn enter" style={stagger(2)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))}><span>✓</span>Task</button>
-        <button className="quick-btn enter" style={stagger(3)} onClick={() => go('assets')}><span>🔧</span>Reading</button>
-        <button className="quick-btn enter" style={stagger(4)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'import' }))}><span>📥</span>Plan</button>
+        <button className="quick-btn enter" style={stagger(0)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'expense' }))}><span><PixelIcon name="receipt" size={28} /></span>Expense</button>
+        <button className="quick-btn enter" style={stagger(1)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'income' }))}><span><PixelIcon name="chest" size={28} /></span>Income</button>
+        <button className="quick-btn enter" style={stagger(2)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))}><span><PixelIcon name="tasks" size={28} /></span>Task</button>
+        <button className="quick-btn enter" style={stagger(3)} onClick={() => go('assets')}><span><PixelIcon name="assets" size={28} /></span>Reading</button>
+        <button className="quick-btn enter" style={stagger(4)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'import' }))}><span><PixelIcon name="scroll" size={28} /></span>Plan</button>
       </div>
 
       <div className="cards">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { today } from './lib/dates'
 import { generateNotifications, visibleNotifications } from './lib/engine'
 import { useStore } from './lib/store'
-import { AppCtx, type Tab } from './ui'
+import { AppCtx, PixelIcon, type PixelName, type Tab } from './ui'
 import Home from './pages/Home'
 import Tasks, { TaskForm } from './pages/Tasks'
 import Assets, { AssetForm } from './pages/Assets'
@@ -10,12 +10,12 @@ import Money, { ExpenseForm, IncomeForm, SubscriptionForm } from './pages/Money'
 import More from './pages/More'
 import { ImportPlan } from './pages/Plans'
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Home', icon: '⌂' },
-  { id: 'tasks', label: 'Tasks', icon: '✓' },
-  { id: 'assets', label: 'Assets', icon: '🔧' },
-  { id: 'money', label: 'Money', icon: '₹' },
-  { id: 'more', label: 'More', icon: '☰' },
+const TABS: { id: Tab; label: string; icon: PixelName }[] = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' },
+  { id: 'assets', label: 'Assets', icon: 'assets' },
+  { id: 'money', label: 'Money', icon: 'money' },
+  { id: 'more', label: 'More', icon: 'more' },
 ]
 
 export default function App() {
@@ -64,10 +64,10 @@ export default function App() {
     <AppCtx.Provider value={{ state, update, replace, toast, go, focus }}>
       <div className="shell">
         <nav className="nav" aria-label="Main">
-          <div className="brand"><img src="/icon.svg" alt="" width={28} height={28} /> Remember</div>
+          <div className="brand"><PixelIcon name="sapling" size={30} /> Remember</div>
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-              <span className="nav-icon" aria-hidden>{t.icon}</span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
+              <span className="nav-icon" aria-hidden><PixelIcon name={t.icon} size={24} /></span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
             </button>
           ))}
         </nav>
@@ -75,7 +75,7 @@ export default function App() {
           <header className="top">
             <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
             <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
-              🔔{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
+              <PixelIcon name="bell" size={24} />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
             </button>
           </header>
           <div className="page-wrap" key={tab + (focus ?? '')}><Page /></div>
@@ -86,13 +86,13 @@ export default function App() {
             <div className="sheet" role="dialog" aria-label="Add new">
               <h2>Add new</h2>
               <div className="sheet-grid">
-                <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b>🧾 Expense</b><span>Groceries, fuel, shopping</span></button>
-                <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b>💼 Income</b><span>Salary, rent, business</span></button>
+                <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><PixelIcon name="receipt" size={20} /> Expense</b><span>Groceries, fuel, shopping</span></button>
+                <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><PixelIcon name="chest" size={20} /> Income</b><span>Salary, rent, business</span></button>
               </div>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b>✓ Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b>🔧 Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b>↻ Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
-              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b>📥 Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b><PixelIcon name="tasks" size={20} /> Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><PixelIcon name="assets" size={20} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><PixelIcon name="money" size={20} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><PixelIcon name="scroll" size={20} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
               <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
             </div>
           </div>

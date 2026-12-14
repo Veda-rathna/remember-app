@@ -159,3 +159,10 @@ export function Progress({ pct, tone = 'brand' }: { pct: number; tone?: string }
 
 /** Stagger index for list entry animations. */
 export const stagger = (i: number) => ({ ['--i' as string]: Math.min(i, 12) }) as React.CSSProperties
+
+/* ---------- Pixel art icons (original art, see src/pixel) ---------- */
+const PIXEL_ICONS = import.meta.glob('./pixel/i-*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+export type PixelName = 'home' | 'tasks' | 'assets' | 'money' | 'more' | 'bell' | 'receipt' | 'chest' | 'scroll' | 'sapling'
+export function PixelIcon({ name, size = 24, className }: { name: PixelName; size?: number; className?: string }) {
+  return <img className={`px-icon ${className ?? ''}`} src={PIXEL_ICONS[`./pixel/i-${name}.svg`]} width={size} height={size} alt="" aria-hidden draggable={false} />
+}
