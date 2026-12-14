@@ -578,3 +578,27 @@ section > .toolbar:first-child { margin-top: 8px; }
 .calx-side .cals ul { overflow-y: auto; max-height: 170px; }
 .calx-side .cals:not([open]) { flex: none; }
 @media (max-width: 1099px) { .calx-bar .qa { width: 200px; } .cal-search-wrap { width: 150px; } }
+
+/* ---------- Accounts: login page, sync status ---------- */
+.auth-wrap { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.auth-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px 24px;
+  background: rgba(17, 24, 32, .82); border: 1px solid var(--line-2); border-radius: 2px; backdrop-filter: blur(8px); }
+.auth-card.splash { align-items: flex-start; }
+.auth-brand { display: flex; align-items: center; gap: 10px; font-family: 'Barlow Condensed', sans-serif; font-size: 30px; font-weight: 600; letter-spacing: .04em; color: var(--ink); }
+.auth-brand .line-icon { color: var(--brand); }
+.auth-tag { margin: -8px 0 0; color: var(--muted); }
+.auth-tabs { margin: 4px 0 0; }
+.auth-tabs .tab { flex: 1; }
+.auth-card input { width: 100%; }
+.pw-row { display: flex; gap: 8px; }
+.pw-row input { flex: 1; min-width: 0; }
+.auth-submit { width: 100%; margin-top: 4px; }
+.auth-error { margin: 0; padding: 10px 12px; border: 1px solid var(--bad); color: var(--bad); border-radius: 2px; background: var(--bad-bg); }
+.auth-note { margin: 0; }
+.sync-chip { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 2px; color: var(--muted); margin-left: auto; margin-right: 8px; align-self: center; }
+.sync-chip.sync-offline, .sync-chip.sync-error { color: var(--warn); border-color: var(--warn); }
+.account-card { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.account-who { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.sync-line { font-size: 14px; color: var(--muted); }
+.sync-line.sync-saved { color: var(--ok); }
+.sync-line.sync-offline, .sync-line.sync-error { color: var(--warn); }

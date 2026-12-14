@@ -1,0 +1,37 @@
+import { useCallback, useEffect, useState } from 'react'
+import App, { Splash } from './App'
+import Login from './pages/Login'
+import { api, type User } from './lib/sync'
+import { clearCache } from './lib/store'
+
+const USER_KEY = 'remember.user'
+const savedUser = (): User | null => { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null') } catch { return null } }
+
+/** Decides between the login page and the app. Offline, a user who signed in before goes straight in. */
+export default function Root() {
+  const [user, setUser] = useState<User | null | undefined>(savedUser() ?? undefined)
+  const [error, setError] = useState('')
+
+  const check = useCallback(() => {
+    setError('')
+    api.me().then(({ user }) => { localStorage.setItem(USER_KEY, JSON.stringify(user)); setUser(user) }).catch((e) => {
+      if (e.status === 401) { localStorage.removeItem(USER_KEY); setUser(null) }
+      else if (!savedUser()) setError(e.status === 0 ? 'No internet connection. Connect and try again.' : e.message)
+    })
+  }, [])
+  useEffect(check, [check])
+
+  const signedIn = (u: User) => { localStorage.setItem(USER_KEY, JSON.stringify(u)); setUser(u) }
+  const onSignedOut = useCallback(() => { localStorage.removeItem(USER_KEY); setUser(null) }, [])
+  const signOut = useCallback(async (flush: () => Promise<boolean>) => {
+    const saved = await flush().catch(() => false)
+    if (!saved && !confirm('Some changes have not reached the server yet (no internet?). Sign out anyway and lose them?')) return
+    await api.logout().catch(() => {})
+    if (user) clearCache(user.id)
+    onSignedOut()
+  }, [user, onSignedOut])
+
+  if (user === undefined) return <Splash error={error} onRetry={check} />
+  if (user === null) return <Login onSignedIn={signedIn} />
+  return <App key={user.id} user={user} onSignedOut={onSignedOut} signOut={signOut} />
+}

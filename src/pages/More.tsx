@@ -48,7 +48,7 @@ function Notifications() {
 }
 
 function Settings() {
-  const { state, update, replace, toast } = useApp()
+  const { state, update, replace, toast, user, sync, signOut } = useApp()
   const file = useRef<HTMLInputElement>(null)
   const [newCat, setNewCat] = useState('')
   const exportJson = () => {
@@ -62,6 +62,16 @@ function Settings() {
   }
   return (
     <section>
+      <h2 className="section-title">Account</h2>
+      <div className="card account-card">
+        <div className="account-who">
+          <b>{user?.name || user?.email}</b>
+          {user?.name && <span className="muted">{user.email}</span>}
+          <span className={`sync-line sync-${sync}`}>{{ saved: 'All changes saved to your account', saving: 'Saving changes…', loading: 'Loading…', offline: 'Offline: changes are kept on this device and saved when you are back online', error: 'Could not save. Retrying shortly.' }[sync ?? 'saved']}</span>
+        </div>
+        <button className="btn ghost" onClick={signOut}>Sign out</button>
+      </div>
+
       <h2 className="section-title">Settings</h2>
       <div className="card">
         <div className="grid2">
@@ -94,7 +104,7 @@ function Settings() {
 
       <h3 className="sub-title">Backup</h3>
       <div className="card">
-        <p>Your data is stored only in this browser on this device. Download a backup regularly{state.settings.lastBackup ? ` (last: ${nice(state.settings.lastBackup, true)})` : ''}.</p>
+        <p>Your data is saved in your account and available on any device you sign in to. You can also download a copy{state.settings.lastBackup ? ` (last: ${nice(state.settings.lastBackup, true)})` : ''}.</p>
         <div className="toolbar">
           <button className="btn primary" onClick={exportJson}>Download backup</button>
           <button className="btn ghost" onClick={() => file.current?.click()}>Restore from file</button>
@@ -108,10 +118,10 @@ function Settings() {
             e.target.value = ''
           }} />
           <span className="spacer" />
-          <button className="btn danger ghost" onClick={() => { if (confirm('Erase ALL data on this device? This cannot be undone.')) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
+          <button className="btn danger ghost" onClick={() => { if (confirm('Erase ALL data in your account, on every device? This cannot be undone.')) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
         </div>
       </div>
-      <p className="hint">Remember MVP · data stays on your device · {addDays(today(), 0)}</p>
+      <p className="hint">Remember · signed in as {user?.email} · {addDays(today(), 0)}</p>
     </section>
   )
 }

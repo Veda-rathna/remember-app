@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, addMonths, today } from './dates'
 import { uid } from './engine'
 import type { Category, MeterUnit, State } from './types'
 import type { Unit } from './dates'
+import { ApiError, api, mergeStates, type User } from './sync'
 
 const KEY = 'remember.v1'
 
@@ -37,38 +38,197 @@ export function emptyState(): State {
   }
 }
 
-export function load(): State {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return emptyState()
-    const s = JSON.parse(raw) as State
-    return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings } }
-  } catch {
-    return emptyState()
-  }
+export function normalize(s: Partial<State> | null | undefined): State {
+  if (!s) return emptyState()
+  return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings } } as State
 }
 
-export function useStore() {
-  const [state, setState] = useState<State>(load)
-  useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state))
-  }, [state])
-  const update = useCallback((fn: (draft: State) => void) => {
-    setState((prev) => {
-      const next = structuredClone(prev)
-      fn(next)
-      return next
-    })
+/* ---------- Local copy on this device ---------- */
+// Before accounts existed all data lived only in this browser under LEGACY_KEY.
+// On the first sign-in it is moved into the account and kept as a backup copy.
+const LEGACY_BACKUP = 'remember.v1.backup'
+const cacheKey = (userId: string) => `remember.cache.${userId}`
+interface Cache { data: State; base: State; rev: number; dirty: boolean }
+
+function readCache(userId: string): Cache | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(userId))
+    if (!raw) return null
+    const c = JSON.parse(raw) as Cache
+    return { ...c, data: normalize(c.data), base: normalize(c.base) }
+  } catch { return null }
+}
+function writeCache(userId: string, c: Cache) {
+  try { localStorage.setItem(cacheKey(userId), JSON.stringify(c)) } catch { /* storage full: the server still has it */ }
+}
+export function clearCache(userId: string) { localStorage.removeItem(cacheKey(userId)) }
+
+function takeLegacy(): State | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const s = normalize(JSON.parse(raw) as State)
+    localStorage.setItem(LEGACY_BACKUP, raw)
+    localStorage.removeItem(KEY)
+    const empty = !s.tasks.length && !s.assets.length && !s.subscriptions.length && !s.manualExpenses.length && !s.incomes.length && !s.plans.length
+    return empty ? null : s
+  } catch { return null }
+}
+
+export type SyncStatus = 'loading' | 'saved' | 'saving' | 'offline' | 'error'
+
+/**
+ * App data for the signed-in user. The Neon database (through /api/state) is the source of
+ * truth; a copy is kept on the device so the app opens instantly and works offline. Edits
+ * are saved to the server a moment after they happen; edits from two devices are merged.
+ */
+export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNotice: (msg: string) => void }) {
+  const [cache] = useState(() => readCache(user.id))
+  const [state, setState] = useState<State>(() => cache?.data ?? emptyState())
+  const [status, setStatus] = useState<SyncStatus>('loading')
+  const [ready, setReady] = useState(!!cache)
+  const [loadError, setLoadError] = useState('')
+  const stateRef = useRef(state)
+  const optsRef = useRef(opts)
+  optsRef.current = opts
+  const s = useRef({ rev: cache?.rev ?? -1, base: cache?.base ?? emptyState(), dirty: cache?.dirty ?? false, loaded: !!cache, busy: false, timer: 0 as ReturnType<typeof setTimeout> | 0 }).current
+
+  const set = useCallback((next: State) => { stateRef.current = next; setState(next) }, [])
+  const persist = useCallback(() => {
+    if (s.loaded) writeCache(user.id, { data: stateRef.current, base: s.base, rev: s.rev, dirty: s.dirty })
+  }, [s, user.id])
+
+  const applyServer = useCallback((data: State | null, rev: number) => {
+    const server = normalize(data)
+    if (data === null) { s.rev = 0; s.base = emptyState(); s.dirty = true; return }
+    if (s.dirty) {
+      const merged = mergeStates(s.base, stateRef.current, server)
+      set(merged)
+      s.dirty = JSON.stringify(merged) !== JSON.stringify(server)
+    } else set(server)
+    s.base = server
+    s.rev = rev
+  }, [s, set])
+
+  const fail = useCallback((e: unknown) => {
+    const err = e as ApiError
+    if (err.status === 401) optsRef.current.onSignedOut()
+    else setStatus(err.status === 0 ? 'offline' : 'error')
   }, [])
-  const replace = useCallback((s: State) => setState(s), [])
-  return { state, update, replace }
+
+  const push = useCallback(async (): Promise<boolean> => {
+    if (s.busy || !s.loaded || s.rev < 0) return false
+    if (!s.dirty) { setStatus('saved'); return true }
+    s.busy = true
+    setStatus('saving')
+    const sent = stateRef.current
+    let again = false
+    try {
+      const { rev } = await api.putState(sent, s.rev)
+      s.rev = rev
+      s.base = sent
+      s.dirty = stateRef.current !== sent
+      again = s.dirty
+      if (!again) setStatus('saved')
+    } catch (e) {
+      const err = e as ApiError
+      if (err.status === 409) {
+        const b = err.body as { data: State | null; rev: number }
+        applyServer(b.data, b.rev)
+        again = true
+      } else fail(e)
+    } finally {
+      s.busy = false
+      persist()
+    }
+    if (again) return push()
+    return !s.dirty
+  }, [s, applyServer, fail, persist])
+
+  const schedule = useCallback((ms = 1200) => {
+    if (s.timer) clearTimeout(s.timer)
+    s.timer = setTimeout(() => { s.timer = 0; void push() }, ms)
+  }, [s, push])
+
+  const pull = useCallback(async () => {
+    if (s.busy) return
+    s.busy = true
+    try {
+      const { data, rev } = await api.getState()
+      if (!s.loaded) {
+        // First time on this device for this account.
+        const legacy = takeLegacy()
+        if (data === null) {
+          s.rev = 0
+          s.base = emptyState()
+          set(legacy ?? stateRef.current)
+          s.dirty = true
+        } else {
+          const server = normalize(data)
+          s.rev = rev
+          s.base = server
+          if (legacy) { set(mergeStates(emptyState(), legacy, server)); s.dirty = true } else set(server)
+        }
+        if (legacy) optsRef.current.onNotice('Your data saved on this device has been moved into your account.')
+        s.loaded = true
+        setReady(true)
+        setLoadError('')
+      } else if (data === null || rev > s.rev) applyServer(data, rev)
+      setStatus(s.dirty ? 'saving' : 'saved')
+    } catch (e) {
+      if (!s.loaded) setLoadError((e as ApiError).status === 0 ? 'No internet connection. Your data needs the internet the first time on a new device.' : (e as Error).message)
+      fail(e)
+    } finally {
+      s.busy = false
+      persist()
+    }
+    if (s.dirty) void push()
+  }, [s, set, applyServer, fail, persist, push])
+
+  // Load once, then keep in step with other devices.
+  useEffect(() => {
+    void pull()
+    const again = () => { if (document.visibilityState === 'visible') { if (s.dirty) void push(); else void pull() } }
+    const t = setInterval(again, 60_000)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('online', again)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('online', again) }
+  }, [s, pull, push])
+
+  // Retry while offline or after an error.
+  useEffect(() => {
+    if (status !== 'offline' && status !== 'error') return
+    const t = setTimeout(() => (s.dirty ? push() : pull()), 20_000)
+    return () => clearTimeout(t)
+  }, [status, s, push, pull])
+
+  const change = useCallback((next: State) => {
+    set(next)
+    s.dirty = true
+    persist()
+    setStatus('saving')
+    schedule()
+  }, [s, set, persist, schedule])
+
+  const update = useCallback((fn: (draft: State) => void) => {
+    const next = structuredClone(stateRef.current)
+    fn(next)
+    change(next)
+  }, [change])
+  const replace = useCallback((next: State) => change(next), [change])
+
+  /** Save anything pending now (used before signing out). */
+  const flush = useCallback(async () => { if (s.timer) { clearTimeout(s.timer); s.timer = 0 } return push() }, [s, push])
+  const retry = useCallback(() => { setLoadError(''); void pull() }, [pull])
+
+  return { state, update, replace, status, ready, loadError, flush, retry }
 }
 
 export function validateImport(data: unknown): State {
   const s = data as State
   if (!s || typeof s !== 'object' || !Array.isArray(s.tasks) || !Array.isArray(s.assets) || !Array.isArray(s.subscriptions))
     throw new Error('This file is not a Remember backup.')
-  return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings } }
+  return normalize(s)
 }
 
 /* ---------- Maintenance templates ---------- */

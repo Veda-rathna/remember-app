@@ -2,6 +2,8 @@ import type React from 'react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Status } from './lib/engine'
 import type { State } from './lib/types'
+import type { User } from './lib/sync'
+import type { SyncStatus } from './lib/store'
 
 export interface Ctx {
   state: State
@@ -10,6 +12,9 @@ export interface Ctx {
   toast: (msg: string, undo?: () => void) => void
   go: (tab: Tab, focus?: string) => void
   focus?: string
+  user?: User
+  sync?: SyncStatus
+  signOut?: () => void
 }
 export type Tab = 'home' | 'calendar' | 'tasks' | 'assets' | 'money' | 'more'
 

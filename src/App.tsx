@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { today } from './lib/dates'
 import { generateNotifications, visibleNotifications } from './lib/engine'
-import { useStore } from './lib/store'
+import { useCloudStore } from './lib/store'
+import type { User } from './lib/sync'
 import { AppCtx, LineIcon, type LineName, type Tab } from './ui'
 import Home from './pages/Home'
 import Tasks, { TaskForm } from './pages/Tasks'
@@ -20,8 +21,11 @@ const TABS: { id: Tab; label: string; icon: LineName }[] = [
   { id: 'more', label: 'More', icon: 'more' },
 ]
 
-export default function App() {
-  const { state, update, replace } = useStore()
+const SYNC_LABEL = { loading: 'Loading', saving: 'Saving', offline: 'Offline', error: 'Not saved', saved: '' } as const
+
+export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>) => void }) {
+  const toastRef = useRef<(msg: string) => void>(() => {})
+  const { state, update, replace, status, ready, loadError, flush, retry } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
   const [tab, setTab] = useState<Tab>('home')
   const [focus, setFocus] = useState<string | undefined>()
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
@@ -34,6 +38,7 @@ export default function App() {
     setToast({ msg, undo, id })
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 6000 : 3000)
   }, [])
+  toastRef.current = toast
   const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); window.scrollTo(0, 0) }, [])
 
   useEffect(() => {
@@ -44,6 +49,7 @@ export default function App() {
 
   // Reminder engine: check now and every minute while the app is open.
   useEffect(() => {
+    if (!ready) return
     const tick = () => {
       const fresh = generateNotifications(stateRef.current, today())
       if (!fresh.length) return
@@ -57,13 +63,15 @@ export default function App() {
     const vis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', vis)
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis) }
-  }, [update, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
+  }, [ready, update, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
+
+  if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = { home: Home, calendar: CalendarPage, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
 
   return (
-    <AppCtx.Provider value={{ state, update, replace, toast, go, focus }}>
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush) }}>
       <div className="shell">
         <nav className="nav" aria-label="Main">
           <div className="brand"><LineIcon name="logo" size={26} /> Remember</div>
@@ -76,6 +84,7 @@ export default function App() {
         <main className={tab === 'calendar' ? 'main main-cal' : 'main'}>
           <header className="top">
             <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
+            {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
             <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
               <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
             </button>
@@ -113,5 +122,24 @@ export default function App() {
         )}
       </div>
     </AppCtx.Provider>
+  )
+}
+
+export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?: () => void; onSignOut?: () => void }) {
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card splash">
+        <div className="auth-brand"><LineIcon name="logo" size={34} /> Remember</div>
+        {error ? (
+          <>
+            <p className="auth-error" role="alert">{error}</p>
+            <div className="toolbar">
+              {onRetry && <button className="btn primary" onClick={onRetry}>Try again</button>}
+              {onSignOut && <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
+            </div>
+          </>
+        ) : <p className="hint">Loading your data…</p>}
+      </div>
+    </div>
   )
 }
