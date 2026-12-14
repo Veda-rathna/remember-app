@@ -3,7 +3,7 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 
 export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClose: () => void; presetAssetId?: string }) {
@@ -168,7 +168,7 @@ export default function Tasks() {
       <div className="toolbar">
         <div className="tabs" role="tablist">
           {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? '📋 Plans' : x[0].toUpperCase() + x.slice(1)}</button>
+            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}</button>
           ))}
         </div>
         {tab !== 'plans' && <>
@@ -190,7 +190,7 @@ export default function Tasks() {
             const isPaused = !!t.planId && paused.has(t.planId)
             return (
               <li key={t.id} className={`row row-${st} enter`} style={stagger(k)}>
-                <span className="row-icon" aria-hidden>{t.recurrence ? '↻' : '✓'}</span>
+                <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
                   <span className="row-sub">
@@ -198,7 +198,7 @@ export default function Tasks() {
                     {t.dueDate ? ` Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : ' No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
-                    {t.planId ? ` · 📋 ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
+                    {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
                     {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
                     {t.history.length ? ` · done ${t.history.length}×` : ''}
                   </span>

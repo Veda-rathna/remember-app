@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { addDays, daysInMonth, fmt, nice, parse, relative, today } from '../lib/dates'
 import { allItems, uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
-import { Field, OffsetsInput, Pill, stagger, useApp } from '../ui'
+import { Field, LineIcon, OffsetsInput, Pill, stagger, useApp } from '../ui'
 
 function Notifications() {
   const { state, update, go } = useApp()
@@ -24,7 +24,7 @@ function Notifications() {
         <ul className="list">
           {list.slice(0, 60).map((n, k) => (
             <li key={n.id} className={`row ${n.read ? 'read' : 'unread'} enter`} style={stagger(k)}>
-              <span className="row-icon" aria-hidden>{n.read ? '·' : '●'}</span>
+              <span className="row-icon" aria-hidden><LineIcon name={n.read ? 'check' : 'bell'} size={20} /></span>
               <button className="row-main linklike" onClick={() => {
                 update((d) => { d.notifications.find((x) => x.id === n.id)!.read = true })
                 const kind = n.ref.kind
@@ -119,7 +119,7 @@ function Settings() {
             <span key={c.id} className="chip">
               <input type="color" value={c.color} aria-label={`${c.name} colour`} onChange={(e) => update((d) => { d.categories.find((x) => x.id === c.id)!.color = e.target.value })} />
               {c.name}
-              <button className="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => update((d) => { d.categories = d.categories.filter((x) => x.id !== c.id) })}>✕</button>
+              <button className="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => update((d) => { d.categories = d.categories.filter((x) => x.id !== c.id) })}><LineIcon name="close" size={16} /></button>
             </span>
           ))}
         </div>

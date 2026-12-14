@@ -282,3 +282,58 @@ select option { background: #111820; }
 .bulk:not([open]) { gap: 0; }
 /* When the Add sheet is open, the sheet's own Cancel closes it, so the floating button steps aside on phones */
 @media (max-width: 899px) { .fab.open { display: none; } }
+
+/* ---------- Icons in text + spacing rhythm ---------- */
+.icon-text { display: inline-flex; align-items: center; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn .line-icon, .tab .line-icon { opacity: .9; }
+.tab .icon-text { gap: 6px; }
+.row-icon { color: var(--brand); }
+.row-overdue .row-icon { color: var(--bad); }
+.alert { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; line-height: 1.4; }
+.alert .line-icon { margin-top: 1px; }
+.history .cause { display: flex; gap: 8px; align-items: flex-start; list-style: none; }
+.history .cause .line-icon { margin-top: 2px; color: var(--warn); }
+.history:has(.cause) { padding-left: 0; }
+.drop { gap: 8px; color: var(--ink); }
+.drop .line-icon { color: var(--brand); }
+.plan-head h3 { gap: 10px; }
+.plan-head h3 .line-icon { color: var(--brand); }
+.asset-name .line-icon, .detail-head h2 .line-icon { color: var(--brand); }
+.clash-box h3 .line-icon { color: var(--warn); }
+.icon-btn { display: inline-grid; place-items: center; }
+
+/* Consistent vertical rhythm: 16px between blocks, 28px before sections */
+.page > * + * { margin-top: 0; }
+.hero, .quick, .cards, .alerts, .health, .toolbar, .period, .tabs, .chips { margin-bottom: 16px; }
+.tabs + * { margin-top: 4px; }
+.cards { gap: 10px; }
+.section-title { margin: 28px 0 12px; }
+.page > .section-title:first-child, .page > .tabs + .section-title { margin-top: 8px; }
+.row { row-gap: 10px; }
+.row-main { gap: 4px; }
+.row-actions { gap: 8px; }
+.card { padding: 18px; }
+.plan-card { gap: 12px; padding: 18px; }
+.modal-body { gap: 16px; }
+.sheet { gap: 10px; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); }
+.sheet-grid { gap: 10px; }
+.field { gap: 8px; }
+.hint { line-height: 1.45; }
+.empty { padding: 36px 22px; }
+.empty p { margin: 10px 0 0; line-height: 1.5; }
+.empty .btn { margin-top: 14px; }
+.toolbar { gap: 10px; }
+.toolbar > * { min-width: 0; }
+@media (max-width: 520px) {
+  .toolbar > select, .toolbar > .search { flex: 1 1 100%; width: 100% !important; }
+  .row { padding: 14px 14px 14px 18px; }
+  .row-actions .btn { flex: 0 0 auto; }
+  .detail-head { gap: 12px; }
+  .head-actions .btn { flex: 1 1 auto; }
+}
+.tab { display: inline-flex; align-items: center; justify-content: center; }
+.toolbar > .section-title { margin: 0; }
+.toolbar > .section-title::after { display: none; }
+section > .toolbar:first-child { margin-top: 8px; }
+.cal + * { margin-top: 14px; }

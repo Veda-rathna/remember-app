@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { AnimatedNumber, Empty, LineIcon, Pill, Ring, money, stagger, useApp } from '../ui'
+import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Ring, money, stagger, useApp } from '../ui'
 import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { RecordServiceModal } from './Assets'
 import { sampleState } from '../lib/store'
@@ -36,8 +36,8 @@ export function HealthCard() {
         <Modal title={`${open === 'day' ? 'Today' : 'This week'}: ${h.label}`} onClose={() => setOpen(null)}>
           <span className={`meter meter-${h.level}`}><span className="meter-bar"><span className="meter-fill" style={{ clipPath: `inset(0 ${100 - Math.max(4, h.score)}% 0 0 round 999px)` }} /></span></span>
           <p className="muted">Score {h.score} of 100. Lower is better.</p>
-          {h.causes.length === 0 ? <p>Nothing overlaps and no day is overloaded. 👍</p> : (
-            <ul className="history">{h.causes.map((c, i) => <li key={i}>{c.kind === 'overlap' ? '⚠' : c.kind === 'overdue' ? '⏰' : '•'} {c.text}</li>)}</ul>
+          {h.causes.length === 0 ? <p>Nothing overlaps and no day is overloaded.</p> : (
+            <ul className="history">{h.causes.map((c, i) => <li key={i} className="cause"><LineIcon name={c.kind === 'overlap' ? 'warn' : c.kind === 'overdue' ? 'clock' : 'dot'} size={16} /><span>{c.text}</span></li>)}</ul>
           )}
           <p className="hint">Counts: overlapping items, more than 8 hours planned, 3+ hours with no break, 3+ deadlines on one day, and overdue tasks. Items without a time are not checked for overlaps.</p>
         </Modal>
@@ -46,7 +46,7 @@ export function HealthCard() {
   )
 }
 
-const KIND_ICON: Record<Item['kind'], string> = { task: '✓', maintenance: '🔧', subscription: '↻', warranty: '🛡', income: '💼', budget: '📊' }
+const KIND_ICON: Record<Item['kind'], LineName> = { task: 'check', maintenance: 'wrench', subscription: 'repeat', warranty: 'shield', income: 'income', budget: 'chart' }
 
 export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -102,7 +102,7 @@ export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
       toast('Subscription updated')
     } else if (item.kind === 'income') {
       update((d) => { const i = d.incomes.findIndex((x) => x.id === item.id); d.incomes[i] = receiveIncome(d.incomes[i], ref) })
-      toast('Income received 🎉')
+      toast('Income received')
     } else if (item.kind === 'budget') {
       go('money', item.id)
     } else if (item.kind === 'warranty') {
@@ -116,7 +116,7 @@ export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
 
   return (
     <li className={`row row-${item.status} enter`} style={stagger(i)}>
-      <span className="row-icon" aria-hidden>{KIND_ICON[item.kind]}</span>
+      <span className="row-icon" aria-hidden><LineIcon name={KIND_ICON[item.kind]} size={20} /></span>
       <button className="row-main linklike" onClick={() => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)}>
         <span className="row-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
         <span className="row-sub">
@@ -207,7 +207,7 @@ export default function Home() {
       {budgetAlerts.length > 0 && (
         <div className="alerts">
           {budgetAlerts.map((b, k) => (
-            <button key={b.key} className={`alert alert-${b.status} enter`} style={stagger(k)} onClick={() => go('money', b.id)}>📊 {b.title} <span className="muted">· {b.detail}</span></button>
+            <button key={b.key} className={`alert alert-${b.status} enter`} style={stagger(k)} onClick={() => go('money', b.id)}><LineIcon name="chart" size={18} /><span>{b.title} <span className="muted">· {b.detail}</span></span></button>
           ))}
         </div>
       )}
@@ -222,7 +222,7 @@ export default function Home() {
           <p className="hint">Your data stays on this device. Use More → Settings → Backup to save a copy.</p>
         </Empty>
       ) : attention.length === 0 ? (
-        <Empty title="All clear ✨">
+        <Empty title="All clear">
           <p>Nothing needs you in the next 7 days.</p>
         </Empty>
       ) : (

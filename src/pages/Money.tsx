@@ -3,7 +3,7 @@ import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from 
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -117,7 +117,7 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
 }
 
 const INCOME_LABEL: Record<IncomeType, string> = { salary: 'Salary', business: 'Business', freelance: 'Freelance', rent: 'Rent', interest: 'Interest', other: 'Other income' }
-const INCOME_ICON: Record<IncomeType, string> = { salary: '💼', business: '🏪', freelance: '🧑‍💻', rent: '🏠', interest: '🏦', other: '➕' }
+const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 'store', freelance: 'code', rent: 'building', interest: 'bank', other: 'plus' }
 
 /* ---------- Expenses ---------- */
 
@@ -367,13 +367,13 @@ export default function Money() {
           <ul className="list">
             {state.incomes.map((i, k) => (
               <li key={i.id} className="row row-ok enter" style={stagger(k)}>
-                <span className="row-icon big" aria-hidden>{INCOME_ICON[i.type]}</span>
+                <span className="row-icon big" aria-hidden><LineIcon name={INCOME_ICON[i.type]} size={20} /></span>
                 <button className="row-main linklike" onClick={() => setEdit({ income: i })}>
                   <span className="row-title">{i.name} <span className="muted">{money(i.amount, cur)}{i.every && i.unit ? ` / ${unitLabel(i.every, i.unit).replace(/^1 /, '')}` : ''}</span></span>
                   <span className="row-sub">{i.nextDate && i.active ? `Next ${nice(i.nextDate)} (${relative(i.nextDate, ref)})` : 'One-time'}{i.receipts[0] ? ` · last received ${nice(i.receipts[0].date)}` : ''}</span>
                 </button>
                 <span className="row-actions">
-                  {i.active && i.nextDate && <button className="btn primary sm" onClick={() => { update((d) => { const x = d.incomes.findIndex((y) => y.id === i.id); d.incomes[x] = receiveIncome(d.incomes[x], ref) }); toast(`${i.name} received 🎉`) }}>Received</button>}
+                  {i.active && i.nextDate && <button className="btn primary sm" onClick={() => { update((d) => { const x = d.incomes.findIndex((y) => y.id === i.id); d.incomes[x] = receiveIncome(d.incomes[x], ref) }); toast(`${i.name} received`) }}>Received</button>}
                 </span>
               </li>
             ))}
@@ -395,7 +395,7 @@ export default function Money() {
           <ul className="list">
             {spent.map((e, k) => (
               <li key={(e.id ?? '') + k} className="row enter" style={stagger(k)}>
-                <span className="row-icon" aria-hidden>{e.source === 'manual' ? '🧾' : e.source === 'service' ? '🔧' : e.source === 'subscription' ? '↻' : '✓'}</span>
+                <span className="row-icon" aria-hidden><LineIcon name={e.source === 'manual' ? 'receipt' : e.source === 'service' ? 'wrench' : e.source === 'subscription' ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => { const m = state.manualExpenses.find((x) => x.id === e.id); if (m) setEdit({ expense: m }) }}>
                   <span className="row-title">{e.label}</span>
                   <span className="row-sub"><CatDot id={e.categoryId} /> · {nice(e.date)}{e.source !== 'manual' ? ` · from ${e.source}` : ''}</span>
@@ -420,7 +420,7 @@ export default function Money() {
               const due = subDue(s)
               return (
                 <li key={s.id} className={`row row-${st} enter`} style={stagger(k)}>
-                  <span className="row-icon" aria-hidden>↻</span>
+                  <span className="row-icon" aria-hidden><LineIcon name="repeat" size={20} /></span>
                   <button className="row-main linklike" onClick={() => setEdit({ sub: s })}>
                     <span className="row-title">{s.name} <span className="muted">{money(s.amount, cur)} / {unitLabel(s.cycleEvery, s.cycleUnit).replace(/^1 /, '')}</span></span>
                     <span className="row-sub"><CatDot id={s.categoryId} /> {s.status === 'trial' ? `Trial ends ${nice(due)} (${relative(due!, ref)})` : s.status === 'cancelled' ? `Cancelled ${nice(s.cancelledAt)}` : s.status === 'paused' ? 'Paused' : `Renews ${nice(due)} (${relative(due!, ref)})`}{s.paymentLabel ? ` · ${s.paymentLabel}` : ''}</span>

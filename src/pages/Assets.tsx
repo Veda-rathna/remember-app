@@ -3,10 +3,10 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/engine'
 import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
-import { CategorySelect, Empty, Field, Modal, Pill, money, num, stagger, useApp } from '../ui'
+import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp } from '../ui'
 import { TaskForm } from './Tasks'
 
-const TYPE_ICON: Record<AssetType, string> = { vehicle: '🏍', appliance: '🔌', electronics: '💻', property: '🏠', machine: '⚙', other: '📦' }
+const TYPE_ICON: Record<AssetType, LineName> = { vehicle: 'bike', appliance: 'plug', electronics: 'laptop', property: 'home', machine: 'assets', other: 'box' }
 
 export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose: () => void; onSaved?: (id: string) => void }) {
   const { update, toast } = useApp()
@@ -207,10 +207,10 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
 
   return (
     <div className="page">
-      <button className="btn ghost back" onClick={onBack}>← All assets</button>
+      <button className="btn ghost back" onClick={onBack}><IconText name="back">All assets</IconText></button>
       <div className="card detail-head enter">
         <div>
-          <h2>{TYPE_ICON[asset.type]} {asset.name}</h2>
+          <h2 className="icon-text"><LineIcon name={TYPE_ICON[asset.type]} size={24} />{asset.name}</h2>
           <p className="muted">{[asset.make, asset.model, asset.identifier].filter(Boolean).join(' · ') || asset.type}</p>
           <dl className="facts">
             {asset.meterUnit && <><dt>Meter</dt><dd>{lr ? `${lr.value.toLocaleString('en-IN')} ${asset.meterUnit} (${relative(lr.date, ref)})` : 'No reading yet'}</dd></>}
@@ -241,7 +241,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
             const rule = [s.meterEvery && asset.meterUnit ? `${s.meterEvery.toLocaleString('en-IN')} ${asset.meterUnit}` : null, s.timeEvery && s.timeUnit ? unitLabel(s.timeEvery, s.timeUnit) : null].filter(Boolean).join(' or ')
             return (
               <li key={s.id} className={`row row-${m.status} enter`} style={stagger(k)}>
-                <span className="row-icon" aria-hidden>🔧</span>
+                <span className="row-icon" aria-hidden><LineIcon name="wrench" size={20} /></span>
                 <button className="row-main linklike" onClick={() => setModal({ schedule: s })}>
                   <span className="row-title">{s.title}</span>
                   <span className="row-sub">Every {rule} · last {nice(m.lastDate)}{m.lastReading !== undefined && asset.meterUnit ? ` at ${m.lastReading.toLocaleString('en-IN')}` : ''}</span>
@@ -261,7 +261,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
 
       {tasks.length > 0 && <>
         <h2 className="section-title">Tasks</h2>
-        <ul className="list">{tasks.map((t) => <li key={t.id} className="row"><span className="row-icon">✓</span><span className="row-main"><span className="row-title">{t.title}</span><span className="row-sub">Due {nice(t.dueDate)}</span></span></li>)}</ul>
+        <ul className="list">{tasks.map((t) => <li key={t.id} className="row"><span className="row-icon"><LineIcon name="check" size={20} /></span><span className="row-main"><span className="row-title">{t.title}</span><span className="row-sub">Due {nice(t.dueDate)}</span></span></li>)}</ul>
       </>}
 
       <h2 className="section-title">Service history</h2>
@@ -323,7 +323,7 @@ export default function Assets() {
             return (
               <div key={a.id} className={`card asset-card lift enter row-${worst?.m.status ?? 'none'}`} style={stagger(k)}>
                 <button className="linklike asset-open" onClick={() => setSel(a.id)}>
-                  <span className="asset-name">{TYPE_ICON[a.type]} {a.name}</span>
+                  <span className="asset-name icon-text"><LineIcon name={TYPE_ICON[a.type]} size={20} />{a.name}</span>
                   {lr && <span className="muted">{lr.value.toLocaleString('en-IN')} {a.meterUnit}</span>}
                   {worst ? <span className="asset-next">{worst.s.title}: {worst.m.effectiveDate ? relative(worst.m.effectiveDate, ref) : worst.m.remainingUnits !== null ? `${Math.round(worst.m.remainingUnits)} ${a.meterUnit} left` : ''}</span> : <span className="muted">No schedules</span>}
                 </button>

@@ -46,7 +46,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
       <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
@@ -161,7 +161,7 @@ export function Progress({ pct, tone = 'brand' }: { pct: number; tone?: string }
 export const stagger = (i: number) => ({ ['--i' as string]: Math.min(i, 12) }) as React.CSSProperties
 
 /* ---------- Thin line icons (original, 24px grid, 1.6 stroke) ---------- */
-const LINE_ICONS: Record<string, ReactNode> = {
+const LINE_ICONS = {
   home: <><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 9.8V20h13V9.8" /><path d="M10 20v-5.5h4V20" /></>,
   tasks: <><rect x="4" y="4" width="16" height="16" rx="1" /><path d="m8 12.2 2.8 2.8L16.5 9" /></>,
   assets: <><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
@@ -172,8 +172,41 @@ const LINE_ICONS: Record<string, ReactNode> = {
   income: <><path d="M12 20V6M6.5 11.5 12 6l5.5 5.5" /><path d="M4 20h16" /></>,
   scroll: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15v5h16v-5" /></>,
   logo: <><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z" /><path d="M12 7.5v9M8 9.8l8 4.4M16 9.8l-8 4.4" /></>,
+  check: <path d="M5 12.5 9.5 17 19 7.5" />,
+  repeat: <><path d="M4.5 11a7.5 7.5 0 0 1 13-4.6" /><path d="M18 3v4h-4" /><path d="M19.5 13a7.5 7.5 0 0 1-13 4.6" /><path d="M6 21v-4h4" /></>,
+  wrench: <path d="M20 7.5a4 4 0 0 1-5.5 3.7L7 18.7a1.9 1.9 0 0 1-2.7-2.7l7.5-7.5A4 4 0 0 1 16.5 4l-2.3 2.3.6 2.9 2.9.6z" />,
+  shield: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
+  chart: <><path d="M5 20v-8M11 20V5M17 20v-5" /><path d="M3 20.5h18" /></>,
+  plan: <><rect x="5" y="4.5" width="14" height="16.5" /><path d="M9 4.5V3h6v1.5" /><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4" /></>,
+  file: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /></>,
+  copy: <><rect x="8.5" y="8.5" width="11.5" height="11.5" /><path d="M15.5 8.5V4H4v11.5h4.5" /></>,
+  download: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15v5h16v-5" /></>,
+  back: <><path d="M20 12H4.5" /><path d="m10 6-6 6 6 6" /></>,
+  up: <><path d="M12 20V4.5" /><path d="m6 10 6-6 6 6" /></>,
+  down: <><path d="M12 4v15.5" /><path d="m6 14 6 6 6-6" /></>,
+  undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>,
+  redo: <><path d="m15 14 5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  warn: <><path d="M12 3.5 21.5 20h-19z" /><path d="M12 9.5v5M12 16.8v.4" /></>,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>,
+  play: <path d="M7.5 5v14l11-7z" />,
+  pause: <path d="M8.5 5v14M15.5 5v14" />,
+  bike: <><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="m6 16 4-7h5l3 7" /><path d="M8.5 9h3M14 9l-1.5-3h3" /></>,
+  plug: <><path d="M9 3v5M15 3v5" /><path d="M6 8h12v3a6 6 0 0 1-12 0z" /><path d="M12 17v4" /></>,
+  laptop: <><rect x="5" y="5" width="14" height="10" /><path d="M2.5 19h19" /></>,
+  building: <><path d="M4.5 21V5h9.5v16M14 9.5h5.5V21" /><path d="M2.5 21h19M7.5 9h3.5M7.5 12.5h3.5M7.5 16h3.5" /></>,
+  box: <><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z" /><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" /></>,
+  store: <><path d="M4 9.5 5.5 4h13L20 9.5zM5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></>,
+  code: <path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" />,
+  bank: <><path d="M3 9.5 12 4l9 5.5z" /><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  dot: <circle cx="12" cy="12" r="2" />,
+} satisfies Record<string, ReactNode>
+export type LineName = keyof typeof LINE_ICONS
+/** Icon followed by text, nicely spaced. */
+export function IconText({ name, children, size = 18 }: { name: LineName; children?: ReactNode; size?: number }) {
+  return <span className="icon-text"><LineIcon name={name} size={size} />{children}</span>
 }
-export type LineName = 'home' | 'tasks' | 'assets' | 'money' | 'more' | 'bell' | 'receipt' | 'income' | 'scroll' | 'logo'
 export function LineIcon({ name, size = 22 }: { name: LineName; size?: number }) {
   return (
     <svg className="line-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden>

@@ -10,7 +10,7 @@ import {
   HORIZON_DAYS, describeClash, niceStamp, findClashes, nextFreeSlot, planRecurrence, stateBlocks, taskBlocks, type Block, type Clash,
 } from '../lib/schedule'
 import type { Plan, State, Task } from '../lib/types'
-import { Empty, Field, Modal, Progress, stagger, useApp } from '../ui'
+import { Empty, Field, IconText, LineIcon, Modal, Progress, stagger, useApp } from '../ui'
 
 function download(name: string, text: string, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([text], { type }))
@@ -176,13 +176,13 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         <p className="muted">Bring a plan from a CSV or Excel file, for example a DSA prep schedule from ChatGPT or Claude. You can check and change everything before anything is saved.</p>
         <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]) }}>
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xlsm,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => onFile(e.target.files?.[0])} hidden />
-          <b>📄 Choose a CSV or Excel (.xlsx) file</b>
+          <LineIcon name="file" size={28} /><b>Choose a CSV or Excel (.xlsx) file</b>
           <span className="muted">or drop it here</span>
         </label>
         {err && <p className="neg">{err}</p>}
         <div className="grid2">
-          <button className="btn ghost" onClick={async () => toast((await copy(AI_PROMPT)) ? 'Prompt copied. Paste it into ChatGPT or Claude.' : 'Could not copy. Select the text below instead.')}>🤖 Copy prompt for ChatGPT / Claude</button>
-          <button className="btn ghost" onClick={() => download('remember-plan-template.csv', TEMPLATE_CSV)}>⬇ Download template CSV</button>
+          <button className="btn ghost" onClick={async () => toast((await copy(AI_PROMPT)) ? 'Prompt copied. Paste it into ChatGPT or Claude.' : 'Could not copy. Select the text below instead.')}><IconText name="copy">Copy prompt for ChatGPT / Claude</IconText></button>
+          <button className="btn ghost" onClick={() => download('remember-plan-template.csv', TEMPLATE_CSV)}><IconText name="download">Download template CSV</IconText></button>
         </div>
         <details className="prompt-box"><summary>See the prompt</summary><pre>{AI_PROMPT}</pre></details>
         <Field label="Or paste CSV text" hint="Paste what the AI replied, including the header row.">
@@ -200,7 +200,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Check and edit before importing" onClose={onClose} wide
       footer={<>
-        <button className="btn ghost" onClick={() => { setLoaded(false); setRowsRaw([]) }}>← Back</button>
+        <button className="btn ghost" onClick={() => { setLoaded(false); setRowsRaw([]) }}><IconText name="back">Back</IconText></button>
         <span className="spacer" />
         <span className="foot-sum">
           {good.length} ready{bad.length ? <b className="neg"> · {bad.length} need fixing</b> : ''}{clashes.size ? <b className="warn-text"> · {[...clashes.keys()].filter((id) => byId.get(id)?.ok).length} clash</b> : ''}
@@ -270,14 +270,14 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         <div className="bulk-group">
           <button className="btn ghost sm" onClick={() => setRows((rs) => [...rs, blankRow({ day: String(rs.length + 1) })])}>+ Row</button>
           <button className="btn ghost sm" disabled={!sel.size} onClick={() => setRows((rs) => rs.flatMap((r) => (sel.has(r.id) ? [r, { ...r, id: crypto.randomUUID?.() ?? String(Math.random()) }] : [r])))}>Duplicate</button>
-          <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(-1)} aria-label="Move up">↑</button>
-          <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(1)} aria-label="Move down">↓</button>
+          <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(-1)} aria-label="Move up"><LineIcon name="up" size={18} /></button>
+          <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(1)} aria-label="Move down"><LineIcon name="down" size={18} /></button>
           <button className="btn ghost sm" disabled={!sel.size} onClick={() => setRows((rs) => rs.map((r) => (sel.has(r.id) ? { ...r, skip: !r.skip } : r)))}>Skip / unskip</button>
           <button className="btn ghost sm danger" disabled={!sel.size} onClick={() => { setRows((rs) => rs.filter((r) => !sel.has(r.id))); setSel(new Set()) }}>Delete</button>
           {bad.length > 0 && <button className="btn ghost sm" onClick={() => setRows((rs) => rs.map((r) => (byId.get(r.id)?.ok ? r : { ...r, skip: true })))}>Skip {bad.length} invalid</button>}
           <span className="spacer" />
-          <button className="btn ghost sm" disabled={!past.length} onClick={undo}>↶ Undo</button>
-          <button className="btn ghost sm" disabled={!future.length} onClick={redo}>↷ Redo</button>
+          <button className="btn ghost sm" disabled={!past.length} onClick={undo}><IconText name="undo" size={16}>Undo</IconText></button>
+          <button className="btn ghost sm" disabled={!future.length} onClick={redo}><IconText name="redo" size={16}>Redo</IconText></button>
         </div>
       </details>
 
@@ -314,9 +314,9 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
                   ))}
                   <td className="g-status">
                     {r.skip ? <span className="muted">Skipped</span>
-                      : !res.ok ? <span className="neg">✕ {Object.values(res.errors)[0]}</span>
-                        : cl ? <span className="warn-text">⚠ Clashes with {describeClash(cl[0])}{cl.length > 1 ? ` +${cl.length - 1} more` : ''}</span>
-                          : <span className="ok-text">✓ {nice(res.date)}{res.time ? ` ${res.time}` : ''}{res.deadline ? ` · by ${niceStamp(res.deadline)}` : ''}</span>}
+                      : !res.ok ? <span className="neg icon-text"><LineIcon name="close" size={14} />{Object.values(res.errors)[0]}</span>
+                        : cl ? <span className="warn-text icon-text"><LineIcon name="warn" size={14} />Clashes with {describeClash(cl[0])}{cl.length > 1 ? ` +${cl.length - 1} more` : ''}</span>
+                          : <span className="ok-text icon-text"><LineIcon name="check" size={14} />{nice(res.date)}{res.time ? ` ${res.time}` : ''}{res.deadline ? ` · by ${niceStamp(res.deadline)}` : ''}</span>}
                   </td>
                 </tr>
               )
@@ -343,7 +343,7 @@ export function ClashDialog({ count, sample, onKeep, onMove, onCancel, single }:
   return createPortal(
     <div className="backdrop clash-back" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="clash-box" role="alertdialog" aria-label="Schedule clash">
-        <h3>⚠ {single ? 'This clashes with your schedule' : `${count} item${count > 1 ? 's' : ''} clash with your schedule`}</h3>
+        <h3 className="icon-text"><LineIcon name="warn" size={20} />{single ? 'This clashes with your schedule' : `${count} item${count > 1 ? 's' : ''} clash with your schedule`}</h3>
         <p>Overlaps {sample}.</p>
         <div className="clash-actions">
           <button className="btn ghost" onClick={onKeep}>Keep both</button>
@@ -374,7 +374,7 @@ function PlanCard({ plan, i }: { plan: Plan; i: number }) {
     <li className={`card plan-card enter ${plan.paused ? 'paused' : ''}`} style={stagger(i)}>
       <div className="plan-head">
         <div>
-          <h3>📋 {plan.name} {plan.paused && <span className="pill pill-none">Paused</span>}</h3>
+          <h3><LineIcon name="plan" size={20} />{plan.name} {plan.paused && <span className="pill pill-none">Paused</span>}</h3>
           <span className="muted small">{dates.length ? `${nice(dates[0])} – ${nice(dates.at(-1))}` : 'No dated items'} · {tasks.length} items{plan.loop ? ` · loops every ${plan.cycleDays} days` : ''}</span>
         </div>
         <b className="plan-pct">{p.total ? Math.round((p.done / p.total) * 100) : 0}%</b>
@@ -387,12 +387,12 @@ function PlanCard({ plan, i }: { plan: Plan; i: number }) {
         {plan.loop && <label className="check">every <input className="w-num" type="number" min={1} value={plan.cycleDays} onChange={(e) => setPlan({ cycleDays: Math.max(1, Number(e.target.value) || 7) })} /> days</label>}
       </div>
       <div className="row-btns">
-        <button className="btn ghost sm" onClick={() => { setPlan({ paused: !plan.paused }); toast(plan.paused ? 'Plan resumed' : 'Plan paused. Its reminders are hidden.') }}>{plan.paused ? '▶ Resume' : '❚❚ Pause'}</button>
+        <button className="btn ghost sm" onClick={() => { setPlan({ paused: !plan.paused }); toast(plan.paused ? 'Plan resumed' : 'Plan paused. Its reminders are hidden.') }}>{plan.paused ? <IconText name="play" size={16}>Resume</IconText> : <IconText name="pause" size={16}>Pause</IconText>}</button>
         <span className="shift-inline">
           <input className="sm-input w-num" type="number" value={shift} onChange={(e) => setShift(e.target.value)} aria-label="Days to shift" />
           <button className="btn ghost sm" onClick={() => { const n = Number(shift) || 0; if (!n) return; update((d) => { d.tasks = shiftPlan(plan.id, d.tasks, n) }); toast(`Open items moved ${n > 0 ? 'later' : 'earlier'} by ${Math.abs(n)} day${Math.abs(n) > 1 ? 's' : ''}`) }}>Shift days</button>
         </span>
-        <button className="btn ghost sm" onClick={() => download(`${plan.name.replace(/[^\w-]+/g, '_')}.csv`, exportPlanCSV(plan, state.tasks, state.categories))}>⬇ Export CSV</button>
+        <button className="btn ghost sm" onClick={() => download(`${plan.name.replace(/[^\w-]+/g, '_')}.csv`, exportPlanCSV(plan, state.tasks, state.categories))}><IconText name="download" size={16}>Export CSV</IconText></button>
         <button className="btn ghost sm danger" onClick={() => {
           if (!confirm(`Delete the plan “${plan.name}” and its ${tasks.length} items?`)) return
           const snapshot: State = structuredClone(state)
@@ -412,7 +412,7 @@ export function PlansSection({ onImport }: { onImport: () => void }) {
       <div className="toolbar">
         <p className="muted small" style={{ margin: 0 }}>Plans are schedules you import from CSV or Excel. Their items show up in Tasks and Home, and missed ones stay overdue until you do them.</p>
         <span className="spacer" />
-        <button className="btn primary sm" onClick={onImport}>📥 Import schedule</button>
+        <button className="btn primary sm" onClick={onImport}><IconText name="scroll" size={16}>Import schedule</IconText></button>
       </div>
       {plans.length === 0 ? (
         <Empty title="No plans yet"><p>Ask ChatGPT or Claude for a schedule as CSV, then import it here. Tap Import schedule to get the exact prompt.</p></Empty>

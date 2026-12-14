@@ -216,7 +216,7 @@ export function allItems(st: State, ref = today()): Item[] {
     if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
     out.push({
       key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title,
-      detail: [t.planId ? `📋 ${planName.get(t.planId) ?? 'Plan'}` : t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',
+      detail: [t.planId ? `Plan: ${planName.get(t.planId) ?? 'Plan'}` : t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',
         niceTime(t.dueTime), t.deadline ? `deadline ${niceStamp(t.deadline)}` : ''].filter(Boolean).join(' · '),
       date: t.dueDate, status: taskStatus(t, ref), snoozedUntil: t.snoozedUntil, priority: t.priority,
     })
