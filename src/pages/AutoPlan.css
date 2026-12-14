@@ -2,10 +2,10 @@
 .autoplan-opts { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0; }
 .autoplan-opts .field { width: 130px; margin: 0; }
 .plan-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.plan-day { font-family: var(--cond); text-transform: uppercase; letter-spacing: .14em; color: var(--brand); margin: 12px 0 6px; font-size: 14px; }
-.plan-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); background: rgba(17, 24, 32, .6); cursor: pointer; }
+.plan-day { font-family: var(--cond); text-transform: none; letter-spacing: 0; color: var(--brand); margin: 12px 0 6px; font-size: 14px; }
+.plan-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
 .plan-row.off { opacity: .55; }
-.plan-time { font-family: var(--cond); font-weight: 600; width: 70px; flex: none; color: var(--brand); letter-spacing: .06em; }
+.plan-time { font-family: var(--cond); font-weight: 600; width: 70px; flex: none; color: var(--brand); letter-spacing: 0; }
 .plan-main { display: flex; flex-direction: column; min-width: 0; }
 .plan-main small { color: var(--muted); font-size: 13px; }
 

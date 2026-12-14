@@ -3,12 +3,12 @@ import { today } from './lib/dates'
 import { generateNotifications, visibleNotifications } from './lib/engine'
 import { processAutopay } from './lib/bills'
 import { notify, pushState, registerSW } from './lib/device'
-import { fmtClock } from './lib/focus'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
-import { FocusProvider, useFocus } from './focusTimer'
-import { AppCtx, LineIcon, type LineName, type ShellModal, type Tab } from './ui'
+import { FocusProvider } from './focusTimer'
+import { AppCtx, LineIcon, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
+import { NowBar, SideNav, SidePanel, TabBar, TABS } from './Shell'
 
 // Pages and forms load on demand; Home is in the first download because it opens first.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,15 +37,6 @@ const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown
 const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
 
-const TABS: { id: Tab; label: string; icon: LineName }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'calendar', label: 'Calendar', icon: 'calendar' },
-  { id: 'tasks', label: 'Tasks', icon: 'tasks' },
-  { id: 'track', label: 'Track', icon: 'flame' },
-  { id: 'money', label: 'Money', icon: 'money' },
-  { id: 'assets', label: 'Assets', icon: 'assets' },
-  { id: 'more', label: 'More', icon: 'more' },
-]
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
 type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'
 
@@ -73,6 +64,12 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [add, setAdd] = useState<AddKind>((['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
   const [modal, setModal] = useState<ShellModal | null>(null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
+  const wide = useWide()
+  const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
+  const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
+  const [calPanel, setCalPanel] = useState(false)
+  const [panelView, setPanelView] = useState<'today' | 'focus'>('today')
+  const [sheet, setSheet] = useState<null | 'today' | 'focus'>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -82,7 +79,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 6000 : 3000)
   }, [])
   toastRef.current = toast
-  const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); window.scrollTo(0, 0) }, [])
+  const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); document.querySelector('.app-main')?.scrollTo(0, 0); setSheet(null) }, [])
 
   useEffect(() => {
     const h = (e: Event) => setAdd((e as CustomEvent).detail)
@@ -187,37 +184,37 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = PAGES[tab]
+  // the calendar needs the width, so there the panel opens only on request
+  const showPanel = wide && (tab === 'calendar' ? calPanel : panel)
 
   return (
     <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal }}>
       <FocusProvider>
-        <div className="shell">
-          <nav className="nav" aria-label="Main">
-            <div className="brand"><LineIcon name="logo" size={26} /> Remember</div>
-            {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? 'nav-btn on' : 'nav-btn'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}
-                onPointerEnter={() => { if (t.id !== 'home') void loaders[t.id]() }}>
-                <span className="nav-icon" aria-hidden><LineIcon name={t.icon} /></span><span>{t.label}</span>{t.id === 'more' && unread > 0 && <span className="nav-dot" />}
-              </button>
-            ))}
-          </nav>
-          <main className={tab === 'calendar' ? 'main main-cal' : 'main'}>
+        <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
+          <SideNav tab={tab} unread={unread} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
+          <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
             <header className="top">
-              <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
+              <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
               <span className="top-tools">
                 {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
-                <FocusChip onOpen={() => go('track', 'timer')} />
-                <button className="bell" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
+                <button className="bell top-search" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
                 <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
                   <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
                 </button>
+                <button className="btn primary sm add-btn" onClick={() => setAdd(add === 'menu' ? null : 'menu')}><LineIcon name="plus" size={18} /> Add</button>
               </span>
             </header>
             <div className="page-wrap" key={tab + (focus ?? '')}>
               <Suspense fallback={<PageLoading />}><Page /></Suspense>
             </div>
           </main>
-          {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>}
+          {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
+          <NowBar panelOpen={wide ? showPanel : !!sheet}
+            onTogglePanel={() => (!wide ? setSheet(sheet ? null : 'today') : tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}
+            onOpenSheet={(v) => { if (wide) { if (tab === 'calendar') setCalPanel(true); else setPanel(true); setPanelView(v) } else setSheet(v) }} />
+          <TabBar tab={tab} unread={unread} />
+          {!wide && sheet && <SidePanel sheet view={sheet} setView={setSheet} onClose={() => setSheet(null)} />}
+          {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><LineIcon name="plus" size={22} /><span className="fab-text">Add</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
@@ -260,16 +257,6 @@ function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
   )
 }
 
-function FocusChip({ onOpen }: { onOpen: () => void }) {
-  const f = useFocus()
-  if (!f.active) return null
-  return (
-    <button className={`focus-chip ${f.timer.running ? 'run' : ''} mode-${f.timer.mode}`} onClick={onOpen} aria-label="Open focus timer">
-      <LineIcon name="timer" size={16} /><span>{fmtClock(f.left)}</span>
-    </button>
-  )
-}
-
 function PageLoading() {
   return <div className="page page-loading" aria-busy="true"><span className="skel" /><span className="skel" /><span className="skel short" /></div>
 }
@@ -291,4 +278,17 @@ export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?
       </div>
     </div>
   )
+}
+
+/** True on screens wide enough to keep the right panel open beside the page. */
+function useWide() {
+  const q = '(min-width: 1200px)'
+  const [wide, setWide] = useState(() => matchMedia(q).matches)
+  useEffect(() => {
+    const m = matchMedia(q)
+    const h = () => setWide(m.matches)
+    m.addEventListener('change', h)
+    return () => m.removeEventListener('change', h)
+  }, [])
+  return wide
 }

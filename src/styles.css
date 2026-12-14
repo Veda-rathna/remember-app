@@ -68,7 +68,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .nav-dot { position: absolute; top: 8px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pulse 2s infinite; }
 .main { flex: 1; min-width: 0; padding: 0 16px 130px; max-width: 1160px; margin: 0 auto; }
 @media (min-width: 900px) {
-  .nav { position: sticky; top: 0; bottom: auto; left: 0; right: auto; height: 100vh; width: 236px; flex-direction: column; border-radius: 0; border-width: 0 1px 0 0;
+  .nav { position: sticky; top: 0; bottom: auto; left: 0; right: auto; height: 100vh; width: 236px; flex-direction: column; border-radius: var(--radius); border-width: 0 1px 0 0;
     padding: 20px 14px; gap: 4px; box-shadow: none; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; padding: 6px 12px 24px; letter-spacing: -.02em; }
   .nav-btn { flex: none; flex-direction: row; gap: 14px; font-size: 15px; padding: 11px 16px; min-height: 46px; }
@@ -91,7 +91,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
   box-shadow: 0 18px 40px -12px rgba(91, 70, 229, .55); }
 .hero::after { content: ""; position: absolute; width: 320px; height: 320px; right: -80px; top: -120px; border-radius: 50%; background: rgba(255,255,255,.12); pointer-events: none; }
 .hero-text { position: relative; z-index: 1; flex: 1 1 320px; }
-.hero-date { opacity: .8; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.hero-date { opacity: .8; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; }
 .hero h2 { font-size: 28px; margin: 4px 0 6px; font-weight: 800; }
 .hero p { margin: 0 0 16px; opacity: .92; }
 .hero-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -363,7 +363,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .plan-switches .w-num { width: 70px !important; min-height: 34px; padding: 4px 8px; }
 .bulk { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-2); }
 .bulk-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.bulk-group > b { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); width: 48px; }
+.bulk-group > b { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); width: 48px; }
 .sm-select, .sm-input { width: auto !important; min-height: 36px !important; padding: 5px 10px !important; font-size: 13.5px; border-radius: 10px !important; }
 .sm-input { max-width: 170px; }
 .sm-input.w-num { width: 70px !important; }

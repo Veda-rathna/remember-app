@@ -231,6 +231,8 @@ const LINE_ICONS = {
   chevRight: <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>,
   panel: <><rect x="3.5" y="4.5" width="17" height="15" /><path d="M9.5 4.5v15M5.5 8.5h2M5.5 11.5h2" /></>,
+  sidePanel: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15" /></>,
+  pin: <><path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5" /></>,
   grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />,
 } satisfies Record<string, ReactNode>
 export type LineName = keyof typeof LINE_ICONS
@@ -240,7 +242,7 @@ export function IconText({ name, children, size = 18 }: { name: LineName; childr
 }
 export function LineIcon({ name, size = 22 }: { name: LineName; size?: number }) {
   return (
-    <svg className="line-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden>
+    <svg className="line-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {LINE_ICONS[name]}
     </svg>
   )

@@ -1,9 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
 import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Ring, money, stagger, useApp } from '../ui'
 import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
-import BriefCard from './Brief'
 import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
@@ -63,7 +63,22 @@ export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void 
   )
 }
 
-export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
+function PickSnooze({ onSnooze }: { onSnooze: (until: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const t = today()
+  return (
+    <span className="pick-snooze">
+      <button className="icon-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Snooze" title="Snooze"><LineIcon name="clock" size={18} /></button>
+      {open && <span className="pop" role="menu" onMouseLeave={() => setOpen(false)}>
+        <button role="menuitem" onClick={() => { setOpen(false); onSnooze(addDays(t, 1)) }}>Tomorrow</button>
+        <button role="menuitem" onClick={() => { setOpen(false); onSnooze(addDays(t, 3)) }}>In 3 days</button>
+        <button role="menuitem" onClick={() => { setOpen(false); onSnooze(addDays(t, 7)) }}>In 1 week</button>
+      </span>}
+    </span>
+  )
+}
+
+export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: number; compact?: boolean; first?: boolean }) {
   const { state, update, toast, go } = useApp()
   const [service, setService] = useState(false)
   const ref = today()
@@ -116,6 +131,21 @@ export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
   const sub = item.kind === 'subscription' ? state.subscriptions.find((s) => s.id === item.id) : undefined
   const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
 
+  const openItem = () => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)
+  if (compact) return (
+    <div className={`pick st-${item.status}${first ? ' pick-first' : ''}`}>
+      <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
+      <button className="pick-main linklike" onClick={openItem}>
+        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
+        <span className="pick-sub">{item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+      </button>
+      <span className="pick-acts">
+        {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
+        <button className="icon-btn" onClick={done} aria-label={`${doneLabel}: ${item.title}`} title={doneLabel}><LineIcon name={item.kind === 'maintenance' ? 'wrench' : item.kind === 'budget' ? 'chevRight' : 'check'} size={18} /></button>
+      </span>
+      {service && <Suspense fallback={null}><RecordServiceModal scheduleId={item.id} onClose={() => setService(false)} /></Suspense>}
+    </div>
+  )
   return (
     <li className={`row row-${item.status} enter`} style={stagger(i)}>
       <span className="row-icon" aria-hidden><LineIcon name={KIND_ICON[item.kind]} size={20} /></span>
@@ -140,8 +170,40 @@ export function ItemRow({ item, i = 0 }: { item: Item; i?: number }) {
   )
 }
 
+/* ---------- Shelves ---------- */
+
+function Shelf({ title, count, action, children, grid, rows }: { title: string; count?: number; action?: React.ReactNode; children: React.ReactNode; grid?: boolean; rows?: number }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState({ start: true, end: false })
+  const measure = () => {
+    const el = track.current
+    if (el) setEdge({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 })
+  }
+  useEffect(measure, [children])
+  const move = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.9, behavior: 'smooth' })
+  return (
+    <section className="shelf enter">
+      <div className="shelf-head">
+        <h2 className="shelf-title">{title}{count !== undefined && <span className="shelf-count">{count}</span>}</h2>
+        <span className="shelf-tools">
+          {action}
+          {!(edge.start && edge.end) && <>
+            <button className="arrow" onClick={() => move(-1)} disabled={edge.start} aria-label={`Scroll ${title} back`}><LineIcon name="chevLeft" size={16} /></button>
+            <button className="arrow" onClick={() => move(1)} disabled={edge.end} aria-label={`Scroll ${title} forward`}><LineIcon name="chevRight" size={16} /></button>
+          </>}
+        </span>
+      </div>
+      <div className={grid ? 'shelf-track picks' : 'shelf-track'} ref={track} onScroll={measure}
+        style={grid ? { ['--rows' as string]: rows, ['--rows-sm' as string]: Math.min(4, Math.max(1, Array.isArray(children) ? children.length : 1)) } : undefined}>{children}</div>
+    </section>
+  )
+}
+
+const dayNum = (d: string) => Number(d.slice(8, 10))
+const dayName = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })
+
 export default function Home() {
-  const { state, replace, update, go } = useApp()
+  const { state, replace, update, go, user } = useApp()
   const ref = today()
   const items = useMemo(() => allItems(state, ref), [state, ref])
   const attention = needsAttention(items, ref)
@@ -160,53 +222,51 @@ export default function Home() {
   const hour = new Date().getHours()
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
-  const groups: [string, Item[]][] = [
-    ['Overdue', attention.filter((i) => i.status === 'overdue')],
-    ['Today', attention.filter((i) => i.status === 'due' || (i.status !== 'overdue' && i.date === ref))],
-    ['Coming up', attention.filter((i) => i.status !== 'overdue' && i.status !== 'due' && i.date !== ref)],
-  ]
+  const todayList = attention.filter((i) => i.status === 'overdue' || i.status === 'due' || i.date === ref)
+  const rows = Math.min(4, Math.max(1, Math.ceil(todayList.length / 3)))
+  const later = attention.filter((i) => !todayList.includes(i) && i.kind !== 'budget')
   const budgetAlerts = items.filter((i) => i.kind === 'budget')
-  let n = 0
+  const plans = state.plans.map((p) => {
+    const mine = state.tasks.filter((t) => t.planId === p.id && t.status !== 'archived')
+    const done = mine.filter((t) => t.status === 'done' || t.history.some((h) => !h.skipped)).length
+    return { p, done, total: mine.length }
+  })
+  const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
+  const add = (detail: string) => window.dispatchEvent(new CustomEvent('remember:add', { detail }))
+  const onboarding = empty && !state.settings.onboarded
 
   return (
-    <div className="page">
-      <section className="hero enter">
-        <div className="hero-text">
-          <span className="hero-date">{nice(ref, true)}</span>
-          <h2>{hello}</h2>
-          <p>{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
-          <div className="hero-money">
-            <div><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
-            <div><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
-            <div><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>
-          </div>
+    <div className="page home">
+      <section className="home-head enter">
+        <div className="hh-text">
+          <span className="kicker">{nice(ref, true)}</span>
+          <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
+          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
         </div>
-        {ob && overall && (
-          <button className="hero-ring linklike" onClick={() => go('money', overall.id)} aria-label="Open monthly budget">
-            <Ring pct={ob.pct} size={128} stroke={12} tone="light"><b>{Math.round(ob.pct * 100)}%</b><small>of budget</small></Ring>
-            <span>{ob.left >= 0 ? `${fmtM(Math.round(ob.perDay))}/day left` : 'Over budget'}</span>
-          </button>
-        )}
+        <div className="hh-quick" aria-label="Quick add">
+          <button className="qchip" onClick={() => add('expense')}><LineIcon name="receipt" size={16} />Expense</button>
+          <button className="qchip" onClick={() => add('income')}><LineIcon name="income" size={16} />Income</button>
+          <button className="qchip" onClick={() => add('task')}><LineIcon name="tasks" size={16} />Task</button>
+          <button className="qchip" onClick={() => go('assets')}><LineIcon name="assets" size={16} />Reading</button>
+          <button className="qchip" onClick={() => add('import')}><LineIcon name="scroll" size={16} />Plan</button>
+        </div>
       </section>
 
-      {!(empty && !state.settings.onboarded) && <BriefCard />}
-
-      <div className="quick">
-        <button className="quick-btn enter" style={stagger(0)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'expense' }))}><span><LineIcon name="receipt" /></span>Expense</button>
-        <button className="quick-btn enter" style={stagger(1)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'income' }))}><span><LineIcon name="income" /></span>Income</button>
-        <button className="quick-btn enter" style={stagger(2)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))}><span><LineIcon name="tasks" /></span>Task</button>
-        <button className="quick-btn enter" style={stagger(3)} onClick={() => go('assets')}><span><LineIcon name="assets" /></span>Reading</button>
-        <button className="quick-btn enter" style={stagger(4)} onClick={() => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'import' }))}><span><LineIcon name="scroll" /></span>Plan</button>
+      <div className="stat-strip enter" style={stagger(1)}>
+        <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
+        <div className="ss"><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
+        <div className="ss"><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>
+        <div className="ss"><span>Overdue</span><b className={overdue ? 'neg' : ''}><AnimatedNumber value={overdue} format={String} /></b></div>
+        <div className="ss"><span>Due in 7 days</span><b><AnimatedNumber value={week} format={String} /></b></div>
+        <div className="ss"><span>Renewals, 30 days</span><b><AnimatedNumber value={renewals} format={fmtM} /></b></div>
+        <div className="ss"><span>Subscriptions / month</span><b><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></b></div>
+        {ob && overall && (
+          <button className="ss ss-ring linklike" onClick={() => go('money', overall.id)} aria-label="Open monthly budget">
+            <Ring pct={ob.pct} size={40} stroke={4} tone={ob.pct > 1 ? 'over' : 'light'} />
+            <span className="ss-ring-text"><span>{Math.round(ob.pct * 100)}% of budget</span><b>{ob.left >= 0 ? `${fmtM(Math.round(ob.perDay))}/day left` : 'Over budget'}</b></span>
+          </button>
+        )}
       </div>
-
-      <div className="cards">
-        <div className={`card stat lift enter ${overdue ? 'tint-bad' : ''}`} style={stagger(1)}><span className="stat-label">Overdue</span><span className="stat-n"><AnimatedNumber value={overdue} format={String} /></span></div>
-        <div className="card stat lift enter" style={stagger(2)}><span className="stat-label">Due in 7 days</span><span className="stat-n"><AnimatedNumber value={week} format={String} /></span></div>
-        <div className="card stat lift enter" style={stagger(3)}><span className="stat-label">Renewals, next 30 days</span><span className="stat-n"><AnimatedNumber value={renewals} format={fmtM} /></span></div>
-        <div className="card stat lift enter" style={stagger(4)}><span className="stat-label">Subscriptions / month</span><span className="stat-n"><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></span></div>
-      </div>
-
-      {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
 
       {budgetAlerts.length > 0 && (
         <div className="alerts">
@@ -216,27 +276,68 @@ export default function Home() {
         </div>
       )}
 
-      {empty && !state.settings.onboarded ? (
+      {onboarding ? (
         <Empty title="Welcome to Remember">
-          <p>Track your salary and spending, budgets, a bike's oil change by kilometres, insurance renewals, subscriptions, bills and everyday tasks. Use the <b>+</b> button to start.</p>
+          <p>Track your salary and spending, budgets, a bike's oil change by kilometres, insurance renewals, subscriptions, bills and everyday tasks. Use the <b>Add</b> button to start.</p>
           <p>
             <button className="btn primary" onClick={() => replace(sampleState())}>Show me with sample data</button>{' '}
             <button className="btn ghost" onClick={() => update((d) => { d.settings.onboarded = true })}>Start empty</button>
           </p>
-          <p className="hint">Your data stays on this device. Use More → Settings → Backup to save a copy.</p>
-        </Empty>
-      ) : attention.length === 0 ? (
-        <Empty title="All clear">
-          <p>Nothing needs you in the next 7 days.</p>
+          <p className="hint">Your data is saved to your account. Use More, then Settings, then Backup to save a copy.</p>
         </Empty>
       ) : (
-        groups.map(([label, list]) => list.length ? (
-          <section key={label}>
-            <h2 className="section-title">{label} <span className="count">{list.length}</span></h2>
-            <ul className="list">{list.map((i) => <ItemRow key={i.key} item={i} i={n++} />)}</ul>
-          </section>
-        ) : null)
+        <>
+          <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}>
+            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <p className="muted shelf-empty">Nothing due today. Enjoy the calm.</p>}
+          </Shelf>
+
+          {later.length > 0 && (
+            <Shelf title="Due this week" count={later.length}>
+              {later.map((i) => <ItemCard key={i.key} item={i} />)}
+            </Shelf>
+          )}
+
+          {plans.length > 0 && (
+            <Shelf title="Active plans" count={plans.length} action={<button className="linklike shelf-link" onClick={() => go('tasks', 'plans')}>Manage</button>}>
+              {plans.map(({ p, done, total }) => (
+                <button key={p.id} className={`tile plan-tile ${p.paused ? 'paused' : ''}`} onClick={() => go('tasks', 'plans')}>
+                  <span className="tile-art"><Ring pct={total ? done / total : 0} size={64} stroke={5} tone="light"><b>{total ? Math.round((done / total) * 100) : 0}%</b></Ring></span>
+                  <b className="tile-title">{p.name}</b>
+                  <span className="tile-sub">{p.paused ? 'Paused' : `${done} of ${total} done`}</span>
+                </button>
+              ))}
+            </Shelf>
+          )}
+
+          {bills.length > 0 && (
+            <Shelf title="Bills coming up" count={bills.length} action={<button className="linklike shelf-link" onClick={() => go('money', 'bills')}>All bills</button>}>
+              {bills.map((b, k) => (
+                <button key={b.label + b.date + k} className="tile bill-tile" onClick={() => go('money', 'bills')}>
+                  <span className="tile-art date-art"><b>{dayNum(b.date)}</b><small>{dayName(b.date)}</small></span>
+                  <b className="tile-title">{b.label}</b>
+                  <span className="tile-sub">{fmtM(b.amount)} · {relative(b.date, ref)}</span>
+                </button>
+              ))}
+            </Shelf>
+          )}
+
+          {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
+        </>
       )}
     </div>
+  )
+}
+
+function ItemCard({ item }: { item: Item }) {
+  const { state, go } = useApp()
+  const ref = today()
+  const target = item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets'
+  const focusId = item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id
+  return (
+    <button className={`tile item-tile st-${item.status}`} onClick={() => go(target, focusId)}>
+      <span className="tile-art date-art">{item.date ? <><b>{dayNum(item.date)}</b><small>{dayName(item.date)}</small></> : <LineIcon name={KIND_ICON[item.kind]} size={22} />}</span>
+      <b className="tile-title">{item.title}</b>
+      <span className="tile-sub">{item.detail}{item.amount !== undefined ? ` · ${money(item.amount, state.settings.currency)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+    </button>
   )
 }

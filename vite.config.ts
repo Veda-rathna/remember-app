@@ -14,7 +14,7 @@ function serviceWorker(): Plugin {
       const dist = path.resolve('dist')
       const assets = readdirSync(path.join(dist, 'assets'))
         // fonts: only the latin woff2 files the page actually uses; other subsets are cached when first needed
-        .filter((f) => !/\.(woff|ttf)$/.test(f) && !(f.endsWith('.woff2') && !/-latin-\d/.test(f)))
+        .filter((f) => !/\.(woff|ttf)$/.test(f) && !(f.endsWith('.woff2') && !/-latin-(\d|wght)/.test(f)))
         .map((f) => `/assets/${f}`)
       const files = ['/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', ...assets]
       const version = createHash('sha1').update(files.join()).update(readFileSync(path.join(dist, 'index.html'))).digest('hex').slice(0, 10)
