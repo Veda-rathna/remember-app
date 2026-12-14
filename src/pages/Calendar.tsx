@@ -1,0 +1,726 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
+import {
+  buildEvents, fmtMin, hourRange, isTimed, isoWeek, KIND_COLOR, labelHour, labelTime, layoutDay, monthStart, moveTask, parseQuickAdd, stepView, viewRange,
+  type CalEvent, type CalView, type QuickAdd,
+} from '../lib/calendar'
+import { addDays, nice, parse, today } from '../lib/dates'
+import { completeTask, taskStatus, uid } from '../lib/engine'
+import type { ItemKind, Task } from '../lib/types'
+import { createPortal } from 'react-dom'
+import { IconText, LineIcon, Modal, Pill, useApp } from '../ui'
+import { TaskForm } from './Tasks'
+
+/* ---------- small helpers ---------- */
+const WD_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const dow = (d: string) => { const [y, m, dd] = parse(d); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay() }
+const wdName = (d: string) => WD_SHORT[(dow(d) + 6) % 7]
+const SNAP = 15
+const snap = (n: number) => Math.round(n / SNAP) * SNAP
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
+const KIND_LABEL: Record<ItemKind, string> = { task: 'Tasks', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets' }
+
+function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => { try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : init } catch { return init } })
+  const set = useCallback((x: T) => { setV(x); try { localStorage.setItem(key, JSON.stringify(x)) } catch { /* ignore */ } }, [key])
+  return [v, set]
+}
+function useNow() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const h = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(h) }, [])
+  return now
+}
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    setSize({ w: el.clientWidth, h: el.clientHeight })
+    return () => ro.disconnect()
+  }, [])
+  return [ref, size] as const
+}
+const useWide = (px: number) => {
+  const q = `(min-width: ${px}px)`
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => { const mq = window.matchMedia(q); const h = () => setM(mq.matches); mq.addEventListener('change', h); return () => mq.removeEventListener('change', h) }, [q])
+  return m
+}
+
+function title(view: CalView, cursor: string, days: string[], short = false) {
+  const [y, m] = parse(cursor)
+  if (view === 'year') return String(y)
+  if (view === 'month') return `${short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]} ${y}`
+  if (view === 'day') return short ? `${wdName(cursor)} ${nice(cursor)}` : `${wdName(cursor)}, ${nice(cursor, true)}`
+  if (view === 'agenda') return `From ${nice(cursor)}`
+  const a = days[0], b = days[days.length - 1]
+  if (!a || !b) return ''
+  return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${nice(b, !short)}` : `${nice(a)} – ${nice(b, !short)}`
+}
+
+interface Drag {
+  mode: 'move' | 'resize' | 'create' | 'chip'
+  taskId?: string
+  fromDate?: string
+  dur: number
+  /** minutes between the pointer and the block's start when the drag began */
+  grab: number
+  origin: { x: number; y: number }
+  x: number
+  y: number
+  moved: boolean
+  label: string
+  color: string
+  anchorMin?: number
+  colDate?: string
+  target?: { date: string; min?: number }
+  timed: boolean
+}
+
+/* =====================================================================
+   Page
+   ===================================================================== */
+export default function CalendarPage() {
+  const { state, update, toast, go } = useApp()
+  const now = useNow()
+  const ref = today(now)
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const wide = useWide(1100)
+  const phone = !useWide(700)
+
+  const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? '3day' : 'week')
+  const [cursor, setCursor] = useState(ref)
+  const [full, setFull] = useLocal('remember.cal.full', false)
+  const [hidden, setHidden] = useLocal<string[]>('remember.cal.hidden', [])
+  const [showDone, setShowDone] = useLocal('remember.cal.done', false)
+  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [form, setForm] = useState<null | { task?: Task; preset?: Partial<Task> }>(null)
+  const [detail, setDetail] = useState<CalEvent | null>(null)
+  const [selDay, setSelDay] = useState(ref)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const grid = useRef<{ lo: number; ppm: number } | null>(null)
+
+  const range = useMemo(() => viewRange(view, cursor), [view, cursor])
+  const allEvents = useMemo(() => buildEvents(state, range.from, range.to, ref, { showDone }), [state, range.from, range.to, ref, showDone])
+  const visible = useCallback((e: CalEvent) => !(e.categoryId ? hidden.includes('cat:' + e.categoryId) : hidden.includes('kind:' + e.kind)), [hidden])
+  const events = useMemo(() => allEvents.filter(visible), [allEvents, visible])
+  const byDay = useMemo(() => { const m = new Map<string, CalEvent[]>(); for (const e of events) m.set(e.date, [...(m.get(e.date) ?? []), e]); return m }, [events])
+
+  /* ---------- actions ---------- */
+  const setTask = (id: string, fn: (t: Task) => Task, msg: string) => {
+    const before = state.tasks.find((t) => t.id === id)
+    if (!before) return
+    update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = fn(d.tasks[i]) })
+    toast(msg, () => update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = before }))
+  }
+  const dropOn = (dr: Drag) => {
+    const tgt = dr.target
+    if (!tgt || !dr.taskId) return
+    const t = state.tasks.find((x) => x.id === dr.taskId)
+    if (!t) return
+    if (dr.mode === 'resize') { setTask(t.id, (x) => ({ ...x, durationMin: dr.dur }), `Now ${dr.dur} min long`); return }
+    const from = dr.fromDate ?? t.dueDate ?? tgt.date
+    if (from === tgt.date && (tgt.min === undefined || (t.dueTime && tgt.min === parseInt(t.dueTime) * 60 + Number(t.dueTime.slice(3))))) return
+    setTask(t.id, (x) => moveTask(x, from, tgt.date, tgt.min), `Moved to ${nice(tgt.date)}${tgt.min !== undefined ? ', ' + labelTime(tgt.min) : ''}${t.recurrence ? ' (whole series)' : ''}`)
+  }
+  const openNew = (preset: Partial<Task>) => setForm({ preset })
+  const complete = (e: CalEvent) => setTask(e.refId, (t) => completeTask(t, ref), 'Marked done')
+
+  /* ---------- pointer drag controller ---------- */
+  const targetAt = (x: number, y: number, dr: Drag): Drag['target'] => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-date]')
+    if (!el) return undefined
+    const date = el.dataset.date!
+    if (el.dataset.tg && grid.current) {
+      const r = el.getBoundingClientRect()
+      const raw = grid.current.lo * 60 + (y - r.top) / grid.current.ppm - dr.grab
+      return { date, min: clamp(snap(raw), 0, 24 * 60 - SNAP) }
+    }
+    return { date, min: dr.timed && dr.mode !== 'chip' ? undefined : undefined }
+  }
+  useEffect(() => {
+    if (!drag) return
+    const move = (e: PointerEvent) => {
+      const dr = dragRef.current
+      if (!dr) return
+      const moved = dr.moved || Math.hypot(e.clientX - dr.origin.x, e.clientY - dr.origin.y) > 6
+      const next: Drag = { ...dr, x: e.clientX, y: e.clientY, moved }
+      if (dr.mode === 'resize' && grid.current && dr.colDate) {
+        const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
+        if (col) {
+          const r = col.getBoundingClientRect()
+          const end = snap(grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm)
+          next.dur = clamp(end - dr.anchorMin!, SNAP, 24 * 60 - dr.anchorMin!)
+          next.target = { date: dr.colDate, min: dr.anchorMin }
+        }
+      } else if (dr.mode === 'create' && grid.current && dr.colDate) {
+        const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
+        if (col) {
+          const r = col.getBoundingClientRect()
+          const m = clamp(snap(grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm), 0, 24 * 60)
+          const a = Math.min(m, dr.anchorMin!), b = Math.max(m, dr.anchorMin!)
+          next.target = { date: dr.colDate, min: a }
+          next.dur = Math.max(SNAP, b - a)
+        }
+      } else if (moved) next.target = targetAt(e.clientX, e.clientY, dr)
+      dragRef.current = next
+      setDrag(next)
+    }
+    const up = () => {
+      const dr = dragRef.current
+      dragRef.current = null
+      setDrag(null)
+      if (!dr) return
+      if (dr.mode === 'create') {
+        const start = dr.moved ? dr.target?.min ?? dr.anchorMin! : Math.floor(dr.anchorMin! / 30) * 30
+        openNew({ dueDate: dr.colDate, dueTime: fmtMin(start), durationMin: dr.moved ? dr.dur : 60 })
+        return
+      }
+      if (!dr.moved) return
+      dropOn(dr)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!drag])
+
+  const begin = (e: RPointerEvent, d: Omit<Drag, 'origin' | 'x' | 'y' | 'moved'>) => {
+    if (e.button !== 0) return
+    const dr: Drag = { ...d, origin: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, moved: false }
+    dragRef.current = dr
+    setDrag(dr)
+  }
+  const startEventDrag = (e: RPointerEvent, ev: CalEvent, resize = false) => {
+    e.stopPropagation()
+    if (ev.kind !== 'task' || ev.done) return
+    const t = state.tasks.find((x) => x.id === ev.refId)
+    if (!t) return
+    let grab = 0
+    if (isTimed(ev) && grid.current && !resize) {
+      const col = (e.currentTarget as HTMLElement).closest<HTMLElement>('.tg-col')
+      if (col) grab = clamp(grid.current.lo * 60 + (e.clientY - col.getBoundingClientRect().top) / grid.current.ppm - ev.start!, 0, ev.end! - ev.start!)
+    }
+    begin(e, { mode: resize ? 'resize' : 'move', taskId: t.id, fromDate: ev.date, dur: (ev.end ?? 0) - (ev.start ?? 0) || 60, grab: snap(grab), label: ev.title, color: ev.color,
+      anchorMin: ev.start, colDate: ev.date, timed: isTimed(ev) })
+  }
+  const startChipDrag = (e: RPointerEvent, t: Task, fromDate?: string) => {
+    e.stopPropagation()
+    const color = state.categories.find((c) => c.id === t.categoryId)?.color ?? KIND_COLOR.task
+    begin(e, { mode: 'chip', taskId: t.id, fromDate, dur: t.durationMin ?? 60, grab: 0, label: t.title, color, timed: !!t.dueTime })
+  }
+  const startCreate = (e: RPointerEvent, date: string) => {
+    if (!grid.current || (e.target as HTMLElement).closest('[data-ev]')) return
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const m = clamp(Math.floor((grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm) / SNAP) * SNAP, 0, 24 * 60 - SNAP)
+    begin(e, { mode: 'create', dur: SNAP, grab: 0, label: 'New', color: KIND_COLOR.task, anchorMin: m, colDate: date, target: { date, min: m }, timed: true })
+  }
+
+  /* ---------- keyboard ---------- */
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      if (e.metaKey || e.ctrlKey || e.altKey || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.querySelector('.backdrop')) return
+      const map: Record<string, CalView> = { d: 'day', x: '3day', w: 'week', m: 'month', y: 'year', a: 'agenda' }
+      if (map[e.key]) setView(map[e.key])
+      else if (e.key === 't') setCursor(ref)
+      else if (e.key === 'ArrowLeft' || e.key === 'j') setCursor(stepView(view, cursor, -1))
+      else if (e.key === 'ArrowRight' || e.key === 'k') setCursor(stepView(view, cursor, 1))
+      else if (e.key === 'n') { e.preventDefault(); phone ? setQuickOpen(true) : document.querySelector<HTMLInputElement>('.qa-input')?.focus() }
+      else if (e.key === '/') { e.preventDefault(); setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
+      else return
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [view, cursor, ref, phone, setView])
+
+  const pickDay = (d: string) => { setCursor(d); setSelDay(d); setView('day') }
+  const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 Days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
+
+  const todayBtn = <button className="btn ghost sm" onClick={() => { setCursor(ref); setSelDay(ref) }}>Today</button>
+  const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
+  const side = (
+    <Sidebar cursor={cursor} refDate={ref} range={range} onPick={(d) => { setCursor(d); setSelDay(d); setDrawer(false) }} hidden={hidden} setHidden={setHidden}
+      showDone={showDone} setShowDone={setShowDone} onChipDown={startChipDrag} onOpenTask={(t) => setForm({ task: t })} dropDate={drag?.moved ? drag.target?.date : undefined} />
+  )
+
+  let body: ReactNode
+  if (query.trim()) body = <SearchResults query={query} refDate={ref} visible={visible} onOpen={setDetail} />
+  else if (view === 'month') body = <MonthView days={range.days} cursor={cursor} refDate={ref} byDay={byDay} phone={phone} selDay={selDay} setSelDay={setSelDay}
+    onPickDay={pickDay} onOpen={setDetail} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
+  else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} />
+  else if (view === 'agenda') body = <Agenda days={range.days} byDay={byDay} refDate={ref} onOpen={setDetail} onMore={() => setCursor(addDays(cursor, 30))} />
+  else body = <TimeGrid days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
+    onPickDay={pickDay} onOpen={setDetail} onEventDown={startEventDrag} onCreateDown={startCreate} onAllDayDown={(e, ev) => startEventDrag(e, ev)} />
+
+  return (
+    <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
+      {wide && <aside className="calx-side">{side}</aside>}
+      <section className="calx-main">
+        <div className="calx-bar">
+          {!(phone && searchOpen) && <div className="calx-nav">
+            <button className="btn ghost sm icon-only" aria-label="Previous" onClick={() => setCursor(stepView(view, cursor, -1))}><LineIcon name="chevLeft" size={18} /></button>
+            {!phone && todayBtn}
+            <button className="btn ghost sm icon-only" aria-label="Next" onClick={() => setCursor(stepView(view, cursor, 1))}><LineIcon name="chevRight" size={18} /></button>
+          </div>}
+          {!(phone && searchOpen) && <h2 className="calx-title">{query.trim() ? 'Search' : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>}
+          {!(phone && searchOpen) && <span className="spacer" />}
+          {!phone && <QuickAddInput onAdd={() => undefined} />}
+          {!phone || searchOpen ? (
+            <label className="cal-search-wrap"><LineIcon name="search" size={16} /><input className="cal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" aria-label="Search events"
+              onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setSearchOpen(false) } }} autoFocus={phone} />{phone && <button className="icon-btn" aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false) }}><LineIcon name="close" size={16} /></button>}</label>
+          ) : null}
+          {phone && !searchOpen && todayBtn}
+          {!phone && !wide && panelBtn}
+          <button className="btn primary sm icon-only" aria-label="New event" onClick={() => (phone ? setQuickOpen(true) : openNew({ dueDate: view === 'day' ? cursor : ref }))}><LineIcon name="plus" size={18} /></button>
+        </div>
+        <div className="calx-row2">
+          <div className="calx-views tabs" role="tablist">
+            {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3 Day' : l}</button>)}
+          </div>
+          {phone && !searchOpen && <button className="btn ghost sm icon-only" aria-label="Search" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>}
+          {phone && panelBtn}
+        </div>
+        <div className="calx-body">{body}</div>
+      </section>
+
+      {drag?.moved && (drag.mode === 'chip' || drag.target?.min === undefined || !drag.timed) && drag.mode !== 'resize' && drag.mode !== 'create' && (
+        <div className="drag-ghost" style={{ left: drag.x + 12, top: drag.y + 8, ['--c' as string]: drag.color } as CSSProperties}>
+          {drag.label}{drag.target && <small>{nice(drag.target.date)}{drag.target.min !== undefined ? ` · ${labelTime(drag.target.min)}` : ''}</small>}
+        </div>
+      )}
+      {drawer && createPortal(
+        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
+          <div className="sheet calx-drawer" role="dialog" aria-label="Tasks and calendars">
+            <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => setDrawer(false)}><LineIcon name="close" size={20} /></button></div>
+            {side}
+          </div>
+        </div>, document.body
+      )}
+      {quickOpen && createPortal(
+        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickOpen(false)}>
+          <div className="sheet" role="dialog" aria-label="Quick add">
+            <h2>Quick add</h2>
+            <QuickAddInput autoFocus onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
+            <button className="btn ghost" onClick={() => setQuickOpen(false)}>Cancel</button>
+          </div>
+        </div>, document.body
+      )}
+      {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
+        onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onGo={() => { const tab = detail.kind === 'subscription' || detail.kind === 'income' ? 'money' : 'assets'; setDetail(null); go(tab) }} />, document.body)}
+      {form && createPortal(<TaskForm task={form.task} preset={form.preset} onClose={() => setForm(null)} />, document.body)}
+    </div>
+  )
+}
+
+/* =====================================================================
+   Time grid: Day, 3 Days, Week
+   ===================================================================== */
+function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onPickDay, onOpen, onEventDown, onCreateDown, onAllDayDown }: {
+  days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; nowMin: number; full: boolean; setFull: (v: boolean) => void
+  grid: React.MutableRefObject<{ lo: number; ppm: number } | null>; drag: Drag | null
+  onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void
+  onEventDown: (e: RPointerEvent, ev: CalEvent, resize?: boolean) => void; onCreateDown: (e: RPointerEvent, d: string) => void; onAllDayDown: (e: RPointerEvent, ev: CalEvent) => void
+}) {
+  const [scrollRef, size] = useSize<HTMLDivElement>()
+  const dayEvents = days.flatMap((d) => byDay.get(d) ?? [])
+  const [lo, hi] = hourRange(dayEvents, full)
+  const minPpm = full ? 40 / 60 : 18 / 60
+  const ppm = Math.max(minPpm, size.h ? (size.h - 2) / ((hi - lo) * 60) : minPpm)
+  const totalH = (hi - lo) * 60 * ppm
+  grid.current = { lo, ppm }
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && full) el.scrollTop = Math.max(0, (Math.min(nowMin, 22 * 60) - 120 - lo * 60) * ppm)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full])
+  const allDay = (d: string) => (byDay.get(d) ?? []).filter((e) => !isTimed(e))
+  const maxAD = Math.max(0, ...days.map((d) => allDay(d).length))
+  const adRows = Math.min(maxAD, days.length > 3 ? 2 : 3)
+  const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
+
+  return (
+    <div className={`tg ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
+      <div className="tg-head">
+        <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
+        {days.map((d) => (
+          <button key={d} className={`tg-day ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} onClick={() => onPickDay(d)}>
+            <span>{wdName(d)}</span><b>{Number(d.slice(8))}</b>
+          </button>
+        ))}
+      </div>
+      {maxAD > 0 && (
+        <div className="tg-allday">
+          <div className="tg-gutter"><span>All day</span></div>
+          {days.map((d) => {
+            const list = allDay(d)
+            const extra = list.length - adRows
+            return (
+              <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
+                {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
+                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className={`tg-scroll ${totalH > size.h + 2 ? 'scrolls' : ''}`} ref={scrollRef}>
+        <div className="tg-body" style={{ height: totalH }}>
+          <div className="tg-hours">
+            {Array.from({ length: hi - lo }, (_, i) => lo + i).map((h) => <span key={h} style={{ top: (h - lo) * 60 * ppm }}>{h === lo ? '' : labelHour(h)}</span>)}
+          </div>
+          <div className="tg-cols">
+            {days.map((d) => {
+              const placed = layoutDay(byDay.get(d) ?? [])
+              const isDropCol = drag?.moved && drag.target?.date === d && drag.target.min !== undefined && drag.mode !== 'chip' && drag.timed
+              const chipDrop = drag?.moved && drag.mode === 'chip' && drag.target?.date === d && drag.target.min !== undefined
+              const createHere = drag && drag.mode === 'create' && drag.colDate === d && drag.target
+              return (
+                <div key={d} className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} data-date={d} data-tg="1" onPointerDown={(e) => onCreateDown(e, d)}>
+                  {placed.map(({ ev, col, cols }) => {
+                    const dragging = drag?.moved && drag.taskId === ev.refId && (drag.fromDate === ev.date)
+                    const h = (ev.end! - ev.start!) * ppm
+                    return (
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 34 ? 'short' : ''} ${dragging ? 'ghosted' : ''} ${ev.kind === 'task' && !ev.done ? 'movable' : ''}`}
+                        style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(16, h - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
+                        onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
+                        <b>{ev.recurring && <LineIcon name="repeat" size={11} />}{ev.title}</b>
+                        {h >= 34 && <span>{labelTime(ev.start!)} – {labelTime(ev.end!)}</span>}
+                        {ev.kind === 'task' && !ev.done && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
+                      </div>
+                    )
+                  })}
+                  {(isDropCol || chipDrop || createHere || (drag?.mode === 'resize' && drag.colDate === d)) && drag?.target && (
+                    <div className="ev preview" style={{ top: (drag.target.min! - lo * 60) * ppm, height: Math.max(16, drag.dur * ppm - 2), ['--c' as string]: drag.color } as CSSProperties}>
+                      <b>{drag.mode === 'create' ? 'New event' : drag.label}</b><span>{labelTime(drag.target.min!)} – {labelTime(drag.target.min! + drag.dur)}</span>
+                    </div>
+                  )}
+                  {d === refDate && nowMin >= lo * 60 && nowMin <= hi * 60 && <div className="now-line" style={{ top: (nowMin - lo * 60) * ppm }}><span>{labelTime(nowMin)}</span></div>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEvent) => void; onDown?: (e: RPointerEvent, ev: CalEvent) => void; compact?: boolean }) {
+  return (
+    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${ev.kind === 'task' && !ev.done ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
+      onPointerDown={onDown ? (e) => onDown(e, ev) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(ev) }} title={ev.title}>
+      {isTimed(ev) && !compact && <time>{labelTime(ev.start!).replace(':00', '')}</time>}<span>{ev.title}</span>
+    </button>
+  )
+}
+
+/* =====================================================================
+   Month
+   ===================================================================== */
+function MonthView({ days, cursor, refDate, byDay, phone, selDay, setSelDay, onPickDay, onOpen, onNew, onChipDown, dropDate }: {
+  days: string[]; cursor: string; refDate: string; byDay: Map<string, CalEvent[]>; phone: boolean; selDay: string; setSelDay: (d: string) => void
+  onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void; onNew: (d: string) => void; onChipDown: (e: RPointerEvent, ev: CalEvent) => void; dropDate?: string
+}) {
+  const [ref, size] = useSize<HTMLDivElement>()
+  const month = cursor.slice(0, 7)
+  const rows = 6
+  const cellH = size.h ? (size.h - 26) / rows : 90
+  const fit = Math.max(0, Math.floor((cellH - 26) / 19))
+  const sel = byDay.get(selDay) ?? []
+  return (
+    <div className={`mv ${phone ? 'mv-phone' : ''}`}>
+      <div className="mv-grid" ref={ref}>
+        <div className="mv-head"><span className="cw">W</span>{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
+        {Array.from({ length: rows }, (_, r) => (
+          <div className="mv-row" key={r}>
+            <span className="cw">{isoWeek(days[r * 7])}</span>
+            {days.slice(r * 7, r * 7 + 7).map((d) => {
+              const list = byDay.get(d) ?? []
+              const show = list.length > fit ? Math.max(0, fit - 1) : fit
+              return (
+                <div key={d} data-date={d} className={`mv-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === refDate ? 'today' : ''} ${phone && d === selDay ? 'sel' : ''} ${dropDate === d ? 'drop' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`}
+                  onClick={() => (phone ? setSelDay(d) : undefined)} onDoubleClick={() => !phone && onNew(d)}>
+                  <button className="mv-num" onClick={(e) => { e.stopPropagation(); phone && d !== selDay ? setSelDay(d) : onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
+                  {phone ? (
+                    <span className="mv-bars">{list.slice(0, 4).map((ev) => <i key={ev.key} style={{ background: ev.color }} className={ev.done ? 'done' : ''} />)}</span>
+                  ) : (
+                    <div className="mv-list">
+                      {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} />)}
+                      {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>+{list.length - show} more</button>}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+      {phone && (
+        <div className="mv-day">
+          <div className="mv-day-head"><b>{nice(selDay, true)}</b><span className="spacer" /><button className="btn ghost sm" onClick={() => onNew(selDay)}><IconText name="plus" size={16}>Add</IconText></button><button className="btn ghost sm" onClick={() => onPickDay(selDay)}>Day view</button></div>
+          {sel.length ? <ul className="ag-list">{sel.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul> : <p className="muted small">Nothing planned. Tap Add to plan something.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* =====================================================================
+   Year
+   ===================================================================== */
+function YearView({ year, refDate, visible, onPickDay }: { year: string; refDate: string; visible: (e: CalEvent) => boolean; onPickDay: (d: string) => void }) {
+  const { state } = useApp()
+  const counts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of buildEvents(state, `${year}-01-01`, `${year}-12-31`, refDate)) if (visible(e)) m.set(e.date, (m.get(e.date) ?? 0) + 1)
+    return m
+  }, [state, year, refDate, visible])
+  return (
+    <div className="yv">
+      {MONTHS.map((name, i) => {
+        const first = `${year}-${String(i + 1).padStart(2, '0')}-01`
+        const days = viewRange('month', first).days
+        return (
+          <div key={name} className="yv-month">
+            <button className="yv-name" onClick={() => onPickDay(first)}>{name.slice(0, 3)}</button>
+            <div className="yv-grid">
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => <span key={k} className="yv-h">{d}</span>)}
+              {days.map((d) => {
+                const n = counts.get(d) ?? 0
+                const out = d.slice(0, 7) !== first.slice(0, 7)
+                return <button key={d} className={`yv-d ${out ? 'out' : ''} ${d === refDate ? 'today' : ''} ${!out && n ? `heat${Math.min(3, n)}` : ''}`} onClick={() => !out && onPickDay(d)} tabIndex={out ? -1 : 0} aria-label={out ? undefined : `${nice(d, true)}, ${n} events`}>{out ? '' : Number(d.slice(8))}</button>
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* =====================================================================
+   Agenda + search
+   ===================================================================== */
+function AgendaRow({ ev, onOpen }: { ev: CalEvent; onOpen: (e: CalEvent) => void }) {
+  return (
+    <li>
+      <button className={`ag-row ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} onClick={() => onOpen(ev)}>
+        <time>{isTimed(ev) ? labelTime(ev.start!) : 'All day'}{isTimed(ev) && <small>{labelTime(ev.end!)}</small>}</time>
+        <span className="ag-main"><b>{ev.recurring && <LineIcon name="repeat" size={12} />}{ev.title}</b>{ev.detail && <small>{ev.detail}</small>}</span>
+        {ev.status !== 'ok' && !ev.done && <Pill status={ev.status} />}
+      </button>
+    </li>
+  )
+}
+function Agenda({ days, byDay, refDate, onOpen, onMore }: { days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; onOpen: (e: CalEvent) => void; onMore: () => void }) {
+  const with_ = days.filter((d) => byDay.get(d)?.length)
+  return (
+    <div className="ag">
+      {with_.length === 0 && <p className="muted">Nothing in the next 30 days.</p>}
+      {with_.map((d) => (
+        <section key={d} className="ag-day">
+          <h3 className={d === refDate ? 'today' : ''}><b>{Number(d.slice(8))}</b><span>{wdName(d)}<small>{nice(d, true).replace(/^\d+ /, '')}</small></span></h3>
+          <ul className="ag-list">{byDay.get(d)!.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul>
+        </section>
+      ))}
+      <button className="btn ghost" onClick={onMore}>Next 30 days</button>
+    </div>
+  )
+}
+function SearchResults({ query, refDate, visible, onOpen }: { query: string; refDate: string; visible: (e: CalEvent) => boolean; onOpen: (e: CalEvent) => void }) {
+  const { state } = useApp()
+  const q = query.trim().toLowerCase()
+  const res = useMemo(() => buildEvents(state, addDays(refDate, -60), addDays(refDate, 365), refDate, { showDone: true })
+    .filter((e) => visible(e) && (e.title.toLowerCase().includes(q) || e.detail?.toLowerCase().includes(q))).slice(0, 80), [state, refDate, q, visible])
+  return (
+    <div className="ag">
+      <p className="muted small">{res.length ? `${res.length}${res.length === 80 ? '+' : ''} matches from 2 months ago to a year ahead` : 'No matches.'}</p>
+      <ul className="ag-list">{res.map((ev) => <li key={ev.key} className="ag-search"><span className="ag-date">{nice(ev.date, ev.date.slice(0, 4) !== refDate.slice(0, 4))}</span><ul className="ag-list"><AgendaRow ev={ev} onOpen={onOpen} /></ul></li>)}</ul>
+    </div>
+  )
+}
+
+/* =====================================================================
+   Sidebar: mini month, calendars, tasks
+   ===================================================================== */
+function Sidebar({ cursor, refDate, range, onPick, hidden, setHidden, showDone, setShowDone, onChipDown, onOpenTask, dropDate }: {
+  cursor: string; refDate: string; range: { from: string; to: string }; onPick: (d: string) => void
+  hidden: string[]; setHidden: (v: string[]) => void; showDone: boolean; setShowDone: (v: boolean) => void
+  onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void; dropDate?: string
+}) {
+  const { state } = useApp()
+  const [m, setM] = useState(monthStart(cursor))
+  useEffect(() => setM(monthStart(cursor)), [cursor])
+  const days = viewRange('month', m).days
+  const busy = useMemo(() => new Set(buildEvents(state, days[0], days[41], refDate).map((e) => e.date)), [state, days, refDate])
+  const usedCats = state.categories.filter((c) => state.tasks.some((t) => t.categoryId === c.id) || state.subscriptions.some((s) => s.categoryId === c.id))
+  const toggle = (k: string) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
+  return (
+    <div className="side-in">
+      <div className="mini">
+        <div className="mini-head">
+          <b>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</b><span className="spacer" />
+          <button className="icon-btn" aria-label="Previous month" onClick={() => setM(stepView('month', m, -1))}><LineIcon name="chevLeft" size={16} /></button>
+          <button className="icon-btn" aria-label="Next month" onClick={() => setM(stepView('month', m, 1))}><LineIcon name="chevRight" size={16} /></button>
+        </div>
+        <div className="mini-grid">
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="mini-h">{d}</span>)}
+          {days.map((d) => (
+            <button key={d} data-date={d} onClick={() => onPick(d)}
+              className={`mini-d ${d.slice(0, 7) !== m.slice(0, 7) ? 'out' : ''} ${d === refDate ? 'today' : ''} ${d >= range.from && d <= range.to ? 'inrange' : ''} ${busy.has(d) ? 'busy' : ''} ${dropDate === d ? 'drop' : ''}`}>{Number(d.slice(8))}</button>
+          ))}
+        </div>
+      </div>
+      <TaskPanel refDate={refDate} onChipDown={onChipDown} onOpenTask={onOpenTask} />
+      <details className="cals" open>
+        <summary>Calendars</summary>
+        <ul>
+          {(['task', 'subscription', 'income', 'maintenance', 'warranty'] as ItemKind[]).map((k) => (
+            <li key={k}><label className="check"><input type="checkbox" checked={!hidden.includes('kind:' + k)} onChange={() => toggle('kind:' + k)} style={{ accentColor: KIND_COLOR[k] }} />{KIND_LABEL[k]}</label></li>
+          ))}
+          {usedCats.map((c) => (
+            <li key={c.id}><label className="check"><input type="checkbox" checked={!hidden.includes('cat:' + c.id)} onChange={() => toggle('cat:' + c.id)} style={{ accentColor: c.color }} />{c.name}</label></li>
+          ))}
+          <li className="sep"><label className="check"><input type="checkbox" checked={showDone} onChange={() => setShowDone(!showDone)} />Show completed</label></li>
+        </ul>
+      </details>
+    </div>
+  )
+}
+
+function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void }) {
+  const { state, update, toast } = useApp()
+  const [text, setText] = useState('')
+  const active = state.tasks.filter((t) => t.status === 'active')
+  const wk = addDays(refDate, 7)
+  const groups: [string, Task[]][] = [
+    ['Overdue', active.filter((t) => t.dueDate && taskStatus(t, refDate) === 'overdue')],
+    ['Today', active.filter((t) => t.dueDate === refDate && taskStatus(t, refDate) !== 'overdue')],
+    ['No date', active.filter((t) => !t.dueDate)],
+    ['Next 7 days', active.filter((t) => t.dueDate && t.dueDate > refDate && t.dueDate <= wk)],
+  ]
+  const add = () => {
+    const q = parseQuickAdd(text, refDate, state.categories)
+    if (!q.title) return
+    const t = taskFromQuick(q, state.settings.taskReminders)
+    update((d) => { d.tasks.unshift(t) })
+    toast(t.dueDate ? `Added for ${nice(t.dueDate)}` : 'Added. Drag it onto the calendar to plan it.')
+    setText('')
+  }
+  const done = (t: Task) => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], refDate) }); toast(`${t.title} done`) }
+  return (
+    <div className="tp">
+      <div className="tp-head"><b>Tasks</b><span className="muted small">drag onto the calendar</span></div>
+      <form className="tp-add" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task, e.g. Pay rent fri" aria-label="Add a task" />
+        <button className="btn ghost sm icon-only" aria-label="Add task" disabled={!text.trim()}><LineIcon name="plus" size={18} /></button>
+      </form>
+      <div className="tp-list">
+        {groups.map(([g, list]) => list.length > 0 && (
+          <section key={g}>
+            <h4 className={g === 'Overdue' ? 'neg' : ''}>{g}<span>{list.length}</span></h4>
+            <ul>
+              {list.slice(0, 8).map((t) => {
+                const color = state.categories.find((c) => c.id === t.categoryId)?.color ?? KIND_COLOR.task
+                return (
+                  <li key={t.id} className="tp-item" style={{ ['--c' as string]: color } as CSSProperties} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('input,button.tp-open')) onChipDown(e, t, t.dueDate) }}>
+                    <input type="checkbox" aria-label={`Mark ${t.title} done`} onChange={() => done(t)} checked={false} />
+                    <button className="tp-open linklike" onClick={() => onOpenTask(t)}>
+                      <span>{t.title}</span>
+                      <small>{[t.dueDate && g !== 'Today' ? nice(t.dueDate) : '', t.dueTime ? labelTime(Number(t.dueTime.slice(0, 2)) * 60 + Number(t.dueTime.slice(3))) : '', t.recurrence ? 'repeats' : ''].filter(Boolean).join(' · ')}</small>
+                    </button>
+                    <LineIcon name="grip" size={16} />
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+        {groups.every(([, l]) => !l.length) && <p className="muted small">No open tasks. Add one above.</p>}
+      </div>
+    </div>
+  )
+}
+
+function taskFromQuick(q: QuickAdd, reminders: number[]): Task {
+  return {
+    id: uid(), title: q.title, priority: q.priority ?? 'medium', status: 'active', dueDate: q.date, dueTime: q.time, durationMin: q.durationMin,
+    recurrence: q.recurrence, categoryId: q.category, reminders, history: [], createdAt: today(),
+  }
+}
+
+/* ---------- Quick add with a live preview of what was understood ---------- */
+function QuickAddInput({ onAdd, onMore, autoFocus }: { onAdd: () => void; onMore?: (p: Partial<Task>) => void; autoFocus?: boolean }) {
+  const { state, update, toast } = useApp()
+  const [text, setText] = useState('')
+  const ref = today()
+  const q = text.trim() ? parseQuickAdd(text, ref, state.categories) : null
+  const add = () => {
+    if (!q?.title) return
+    const t = taskFromQuick(q, state.settings.taskReminders)
+    update((d) => { d.tasks.unshift(t) })
+    toast(`Added ${t.title}${t.dueDate ? ` on ${nice(t.dueDate)}` : ''}${t.dueTime ? `, ${labelTime(Number(t.dueTime.slice(0, 2)) * 60 + Number(t.dueTime.slice(3)))}` : ''}`, () => update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }))
+    setText('')
+    onAdd()
+  }
+  const cat = q?.category ? state.categories.find((c) => c.id === q.category) : undefined
+  return (
+    <form className="qa" onSubmit={(e) => { e.preventDefault(); add() }}>
+      <label className="qa-wrap"><LineIcon name="plus" size={16} />
+        <input className="qa-input" value={text} onChange={(e) => setText(e.target.value)} autoFocus={autoFocus} placeholder="Quick add: Gym tomorrow 7pm 1h" aria-label="Quick add an event" />
+      </label>
+      {q && (
+        <div className="qa-preview" role="status">
+          <span className="qa-chip strong">{q.title || 'Untitled'}</span>
+          <span className="qa-chip">{q.date ? nice(q.date, true) : 'No date'}</span>
+          {q.time && <span className="qa-chip">{labelTime(Number(q.time.slice(0, 2)) * 60 + Number(q.time.slice(3)))}{q.durationMin ? ` · ${q.durationMin} min` : ''}</span>}
+          {q.recurrence && <span className="qa-chip"><LineIcon name="repeat" size={12} /> {q.recurrence.weekdays ? 'weekdays' : `every ${q.recurrence.every > 1 ? q.recurrence.every + ' ' : ''}${q.recurrence.unit}${q.recurrence.every > 1 ? 's' : ''}`}</span>}
+          {cat && <span className="qa-chip" style={{ ['--c' as string]: cat.color } as CSSProperties}><i className="dot" style={{ background: cat.color }} /> {cat.name}</span>}
+          <span className="spacer" />
+          {onMore && <button type="button" className="btn ghost sm" onClick={() => onMore({ title: q.title, dueDate: q.date, dueTime: q.time, durationMin: q.durationMin, recurrence: q.recurrence, categoryId: q.category, priority: q.priority ?? 'medium' })}>More options</button>}
+          <button className="btn primary sm" disabled={!q.title}>Add</button>
+        </div>
+      )}
+      {!q && onMore && <p className="hint">Try “Team call fri 10-11am”, “Pay rent 5 jan !”, “Walk every day 6:30am 30 min #health”.</p>}
+    </form>
+  )
+}
+
+/* ---------- Event detail ---------- */
+function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo }: { ev: CalEvent; refDate: string; onClose: () => void; onDone: () => void; onEdit: (t: Task) => void; onGo: () => void }) {
+  const { state, update, toast } = useApp()
+  const t = ev.kind === 'task' ? state.tasks.find((x) => x.id === ev.refId) : undefined
+  const cat = state.categories.find((c) => c.id === ev.categoryId)
+  const canDone = t && t.status === 'active' && t.dueDate === ev.date && !ev.done
+  return (
+    <Modal title={ev.title} onClose={onClose}
+      footer={<>
+        {t && <button className="btn danger ghost" onClick={() => { if (confirm(t.recurrence ? 'Delete this repeating task and all its future dates?' : 'Delete this task?')) { const before = t; update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Deleted', () => update((d) => { d.tasks.unshift(before) })); onClose() } }}>Delete</button>}
+        <span className="spacer" />
+        {t && <button className="btn ghost" onClick={() => onEdit(t)}>Edit</button>}
+        {!t && <button className="btn ghost" onClick={onGo}>Open</button>}
+        {canDone && <button className="btn primary" onClick={onDone}><IconText name="check" size={16}>Done</IconText></button>}
+      </>}>
+      <div className="evd" style={{ ['--c' as string]: ev.color } as CSSProperties}>
+        <p className="evd-when"><LineIcon name="clock" size={18} /><span>{nice(ev.date, true)} · {wdName(ev.date)}{isTimed(ev) ? ` · ${labelTime(ev.start!)} – ${labelTime(ev.end!)}` : ' · All day'}</span></p>
+        {ev.recurring && <p><LineIcon name="repeat" size={18} /><span>Repeats{t?.recurrence ? ` every ${t.recurrence.every > 1 ? t.recurrence.every + ' ' : ''}${t.recurrence.unit}${t.recurrence.every > 1 ? 's' : ''}${t.recurrence.weekdays ? ' on weekdays' : ''}` : ''}</span></p>}
+        {cat && <p><i className="dot" style={{ background: cat.color }} /><span>{cat.name}</span></p>}
+        {ev.detail && <p><LineIcon name="dot" size={18} /><span>{ev.detail}</span></p>}
+        {t?.notes && <p className="muted">{t.notes}</p>}
+        <p>{ev.done ? <span className="pill pill-ok">Done</span> : <Pill status={ev.status} />}{t && !canDone && !ev.done && t.dueDate && t.dueDate < ev.date && <span className="muted small">Finish the {nice(t.dueDate)} one first.</span>}</p>
+        {ev.kind === 'task' && !ev.done && <p className="hint">Tip: drag a block to move it, or drag its bottom edge to change the length.{ev.recurring ? ' Moving a repeating task moves the whole series.' : ''}</p>}
+        {ev.date < refDate && ev.kind === 'task' && !ev.done && <p className="hint">This is in the past and still open.</p>}
+      </div>
+    </Modal>
+  )
+}

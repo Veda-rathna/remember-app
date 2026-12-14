@@ -8,10 +8,12 @@ import Tasks, { TaskForm } from './pages/Tasks'
 import Assets, { AssetForm } from './pages/Assets'
 import Money, { ExpenseForm, IncomeForm, SubscriptionForm } from './pages/Money'
 import More from './pages/More'
+import CalendarPage from './pages/Calendar'
 import { ImportPlan } from './pages/Plans'
 
 const TABS: { id: Tab; label: string; icon: LineName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   { id: 'tasks', label: 'Tasks', icon: 'tasks' },
   { id: 'assets', label: 'Assets', icon: 'assets' },
   { id: 'money', label: 'Money', icon: 'money' },
@@ -58,7 +60,7 @@ export default function App() {
   }, [update, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
-  const Page = { home: Home, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
+  const Page = { home: Home, calendar: CalendarPage, tasks: Tasks, assets: Assets, money: Money, more: More }[tab]
 
   return (
     <AppCtx.Provider value={{ state, update, replace, toast, go, focus }}>
@@ -71,7 +73,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <main className="main">
+        <main className={tab === 'calendar' ? 'main main-cal' : 'main'}>
           <header className="top">
             <h1 key={tab} className="title-anim">{tab === 'home' ? 'Remember' : TABS.find((t) => t.id === tab)!.label}</h1>
             <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
@@ -80,7 +82,7 @@ export default function App() {
           </header>
           <div className="page-wrap" key={tab + (focus ?? '')}><Page /></div>
         </main>
-        <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>
+        {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><span className="fab-plus">+</span><span className="fab-text">Add</span></button>}
         {add === 'menu' && (
           <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
             <div className="sheet" role="dialog" aria-label="Add new">

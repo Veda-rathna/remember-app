@@ -11,7 +11,7 @@ export interface Ctx {
   go: (tab: Tab, focus?: string) => void
   focus?: string
 }
-export type Tab = 'home' | 'tasks' | 'assets' | 'money' | 'more'
+export type Tab = 'home' | 'calendar' | 'tasks' | 'assets' | 'money' | 'more'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
 export const useApp = () => useContext(AppCtx)
@@ -201,6 +201,12 @@ const LINE_ICONS = {
   bank: <><path d="M3 9.5 12 4l9 5.5z" /><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   dot: <circle cx="12" cy="12" r="2" />,
+  calendar: <><rect x="3.5" y="5" width="17" height="15.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M7.5 13.5h3v3h-3z" /></>,
+  chevLeft: <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />,
+  chevRight: <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>,
+  panel: <><rect x="3.5" y="4.5" width="17" height="15" /><path d="M9.5 4.5v15M5.5 8.5h2M5.5 11.5h2" /></>,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />,
 } satisfies Record<string, ReactNode>
 export type LineName = keyof typeof LINE_ICONS
 /** Icon followed by text, nicely spaced. */

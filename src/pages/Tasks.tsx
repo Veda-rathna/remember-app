@@ -6,12 +6,12 @@ import type { Priority, Task } from '../lib/types'
 import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 
-export function TaskForm({ task, onClose, presetAssetId }: { task?: Task; onClose: () => void; presetAssetId?: string }) {
+export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
   const [t, setT] = useState<Task>(
     task ?? {
       id: uid(), title: '', priority: 'medium', status: 'active', dueDate: today(), reminders: state.settings.taskReminders,
-      history: [], createdAt: today(), assetId: presetAssetId,
+      history: [], createdAt: today(), assetId: presetAssetId, ...preset,
     },
   )
   const [repeat, setRepeat] = useState(!!t.recurrence)

@@ -146,6 +146,19 @@ export function sampleState(): State {
     { id: uid(), title: 'Renew vehicle insurance', categoryId: 'insurance', priority: 'urgent', status: 'active', dueDate: addDays(t, 12), assetId: bike, recurrence: { every: 1, unit: 'year', anchor: 'schedule' }, reminders: [30, 7, 1], history: [], createdAt: t },
     { id: uid(), title: 'Water the plants', categoryId: 'home', priority: 'low', status: 'active', dueDate: t, recurrence: { every: 3, unit: 'day', anchor: 'completion' }, reminders: [0], history: [], createdAt: t },
     { id: uid(), title: 'Call plumber about kitchen tap', categoryId: 'home', priority: 'medium', status: 'active', dueDate: addDays(t, 2), reminders: [0], history: [], createdAt: t },
+    // timed blocks so the calendar has a realistic week
+    { id: uid(), title: 'Morning walk', categoryId: 'health', priority: 'low', status: 'active', dueDate: t, dueTime: '06:30', durationMin: 45, recurrence: { every: 1, unit: 'day', anchor: 'schedule' }, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Site visit: Ramesh house', categoryId: 'home', priority: 'high', status: 'active', dueDate: t, dueTime: '10:00', durationMin: 120, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Team stand-up', categoryId: 'other', priority: 'medium', status: 'active', dueDate: addDays(t, 1), dueTime: '09:30', durationMin: 30, recurrence: { every: 1, unit: 'day', anchor: 'schedule', weekdays: [1, 2, 3, 4, 5] }, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Supplier call: cement order', categoryId: 'bills', priority: 'medium', status: 'active', dueDate: addDays(t, 1), dueTime: '11:00', durationMin: 45, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Lunch with family', categoryId: 'food', priority: 'low', status: 'active', dueDate: addDays(t, 2), dueTime: '13:00', durationMin: 60, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Doctor appointment', categoryId: 'health', priority: 'high', status: 'active', dueDate: addDays(t, 3), dueTime: '16:30', durationMin: 45, reminders: [1, 0], history: [], createdAt: t },
+    { id: uid(), title: 'Kids tuition pickup', categoryId: 'education', priority: 'medium', status: 'active', dueDate: t, dueTime: '17:30', durationMin: 30, recurrence: { every: 1, unit: 'day', anchor: 'schedule', weekdays: [1, 2, 3, 4, 5] }, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Gym', categoryId: 'health', priority: 'medium', status: 'active', dueDate: addDays(t, 1), dueTime: '18:30', durationMin: 60, recurrence: { every: 2, unit: 'day', anchor: 'schedule' }, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Plan next week', categoryId: 'other', priority: 'medium', status: 'active', dueDate: addDays(t, 5), dueTime: '20:00', durationMin: 30, recurrence: { every: 1, unit: 'week', anchor: 'schedule' }, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Review site estimates', categoryId: 'other', priority: 'medium', status: 'active', dueDate: t, dueTime: '15:00', durationMin: 90, reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Buy tiles for bathroom', categoryId: 'shopping', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: t },
+    { id: uid(), title: 'Renew trade licence', categoryId: 'bills', priority: 'high', status: 'active', reminders: [0], history: [], createdAt: t },
   ]
   s.subscriptions = [
     { id: uid(), name: 'Mobile postpaid', amount: 399, cycleEvery: 1, cycleUnit: 'month', nextRenewal: addDays(t, 5), status: 'active', categoryId: 'bills', reminders: [3, 1], payments: [{ id: uid(), date: addMonths(addDays(t, 5), -1), amount: 399 }], createdAt: t },

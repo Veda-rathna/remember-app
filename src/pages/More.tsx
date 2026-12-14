@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
-import { addDays, daysInMonth, fmt, nice, parse, relative, today } from '../lib/dates'
-import { allItems, uid, visibleNotifications } from '../lib/engine'
+import { useRef, useState } from 'react'
+import { addDays, nice, relative, today } from '../lib/dates'
+import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
-import { Field, LineIcon, OffsetsInput, Pill, stagger, useApp } from '../ui'
+import { Field, LineIcon, OffsetsInput, stagger, useApp } from '../ui'
 
 function Notifications() {
   const { state, update, go } = useApp()
@@ -43,43 +43,6 @@ function Notifications() {
           ))}
         </ul>
       )}
-    </section>
-  )
-}
-
-function Calendar() {
-  const { state } = useApp()
-  const ref = today()
-  const [ym, setYm] = useState(ref.slice(0, 7))
-  const [y, m] = parse(ym + '-01')
-  const items = useMemo(() => allItems(state, ref), [state, ref])
-  // also project recurring tasks forward within the month for planning
-  const byDay = new Map<string, typeof items>()
-  for (const i of items) if (i.date && i.date.startsWith(ym)) byDay.set(i.date, [...(byDay.get(i.date) ?? []), i])
-  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay()
-  const cells: (string | null)[] = [...Array((first + 6) % 7).fill(null), ...Array.from({ length: daysInMonth(y, m) }, (_, i) => fmt(y, m, i + 1))]
-  const [sel, setSel] = useState<string>(ref)
-  const shift = (n: number) => { const t = new Date(Date.UTC(y, m - 1 + n, 1)); setYm(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`) }
-  const selItems = byDay.get(sel) ?? []
-  return (
-    <section>
-      <div className="toolbar">
-        <h2 className="section-title">Calendar</h2><span className="spacer" />
-        <button className="btn ghost sm" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
-        <strong>{nice(ym + '-01', true).replace(/^1 /, '')}</strong>
-        <button className="btn ghost sm" onClick={() => shift(1)} aria-label="Next month">›</button>
-      </div>
-      <div className="cal">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="cal-h">{d}</div>)}
-        {cells.map((c, i) => c ? (
-          <button key={c} className={`cal-d ${c === ref ? 'is-today' : ''} ${c === sel ? 'is-sel' : ''}`} onClick={() => setSel(c)}>
-            <span>{Number(c.slice(8))}</span>
-            <span className="cal-dots">{(byDay.get(c) ?? []).slice(0, 4).map((it) => <i key={it.key} className={`d-${it.status}`} />)}</span>
-          </button>
-        ) : <div key={'x' + i} />)}
-      </div>
-      <h3 className="sub-title">{nice(sel, true)}</h3>
-      {selItems.length ? <ul className="list">{selItems.map((i) => <li key={i.key} className={`row row-${i.status}`}><span className="row-main"><span className="row-title">{i.title}</span><span className="row-sub">{i.detail}</span></span><Pill status={i.status} /></li>)}</ul> : <p className="muted">Nothing on this day.</p>}
     </section>
   )
 }
@@ -154,17 +117,17 @@ function Settings() {
 }
 
 export default function More() {
-  const [view, setView] = useState<'notifications' | 'calendar' | 'settings'>('notifications')
+  const [view, setView] = useState<'notifications' | 'settings'>('notifications')
   return (
     <div className="page">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {(['notifications', 'calendar', 'settings'] as const).map((v) => (
+          {(['notifications', 'settings'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
           ))}
         </div>
       </div>
-      <div key={view} className="fade-in">{view === 'notifications' ? <Notifications /> : view === 'calendar' ? <Calendar /> : <Settings />}</div>
+      <div key={view} className="fade-in">{view === 'notifications' ? <Notifications /> : <Settings />}</div>
     </div>
   )
 }
