@@ -159,3 +159,25 @@ export function Progress({ pct, tone = 'brand' }: { pct: number; tone?: string }
 
 /** Stagger index for list entry animations. */
 export const stagger = (i: number) => ({ ['--i' as string]: Math.min(i, 12) }) as React.CSSProperties
+
+/* ---------- Thin line icons (original, 24px grid, 1.6 stroke) ---------- */
+const LINE_ICONS: Record<string, ReactNode> = {
+  home: <><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 9.8V20h13V9.8" /><path d="M10 20v-5.5h4V20" /></>,
+  tasks: <><rect x="4" y="4" width="16" height="16" rx="1" /><path d="m8 12.2 2.8 2.8L16.5 9" /></>,
+  assets: <><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
+  money: <><path d="M3 7h18v10H3z" /><circle cx="12" cy="12" r="2.6" /><path d="M6 10v4M18 10v4" /></>,
+  more: <><path d="M4 7h16M4 12h16M4 17h10" /></>,
+  bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></>,
+  receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
+  income: <><path d="M12 20V6M6.5 11.5 12 6l5.5 5.5" /><path d="M4 20h16" /></>,
+  scroll: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M4 15v5h16v-5" /></>,
+  logo: <><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z" /><path d="M12 7.5v9M8 9.8l8 4.4M16 9.8l-8 4.4" /></>,
+}
+export type LineName = 'home' | 'tasks' | 'assets' | 'money' | 'more' | 'bell' | 'receipt' | 'income' | 'scroll' | 'logo'
+export function LineIcon({ name, size = 22 }: { name: LineName; size?: number }) {
+  return (
+    <svg className="line-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="square" strokeLinejoin="miter" aria-hidden>
+      {LINE_ICONS[name]}
+    </svg>
+  )
+}

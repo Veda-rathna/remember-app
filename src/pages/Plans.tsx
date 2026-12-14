@@ -235,7 +235,8 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         {loop && <label className="check">restart every <input className="w-num" type="number" min={1} value={cycleDays} onChange={(e) => setCycle(Math.max(1, Number(e.target.value) || 7))} /> days</label>}
       </div>
 
-      <div className="bulk">
+      <details className="bulk" open={typeof window !== 'undefined' && window.innerWidth >= 700}>
+        <summary className="bulk-sum">Bulk edit tools <span className="muted small">select, set, shift, find, rows, undo</span></summary>
         <div className="bulk-group">
           <b>Select</b>
           <button className="btn ghost sm" onClick={() => setSel(allSel ? new Set() : new Set(rows.map((r) => r.id)))}>{allSel ? 'None' : 'All'}</button>
@@ -278,7 +279,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
           <button className="btn ghost sm" disabled={!past.length} onClick={undo}>↶ Undo</button>
           <button className="btn ghost sm" disabled={!future.length} onClick={redo}>↷ Redo</button>
         </div>
-      </div>
+      </details>
 
       <div className="grid-wrap">
         <table className="sheet-grid-table">
