@@ -77,6 +77,14 @@ describe('groups', () => {
     expect(myGroupShare(g)).toBe(1300)
     expect(memberSummary(g)).toEqual({ paid: { me: 3000, a: 600 }, share: { me: 1300, a: 1300, b: 1000 } })
   })
+  it('a solo group is all yours, with nothing to settle', () => {
+    const g = grp([x(1200, 'me'), x(300, 'me')], ['me'])
+    expect(myGroupShare(g)).toBe(1500)
+    expect(settleUp(groupBalances(g))).toEqual([])
+    const st = emptyState()
+    st.groups = [g]
+    expect(expenses(st).filter((e) => e.source === 'group').reduce((n, e) => n + e.amount, 0)).toBe(1500)
+  })
   it('knows when a member is in use', () => {
     const g = grp([x(600, 'a', { among: ['a', 'me'] })])
     expect(memberInUse(g, 'a')).toBe(true)
