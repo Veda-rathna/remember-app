@@ -4,7 +4,7 @@ import { nice, relative, today } from '../lib/dates'
 import { completeTask, renewSub, uid } from '../lib/engine'
 import { bills, goalInfo, monthReport, reportMonths } from '../lib/bills'
 import type { SavingsGoal } from '../lib/types'
-import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp } from '../ui'
+import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
 import { AmountInput, DateInput } from '../inputs'
 import './MoneyMore.css'
 
@@ -138,7 +138,7 @@ function GoalForm({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }
   return (
     <Modal title={goal ? 'Edit goal' : 'New savings goal'} onClose={onClose}
       footer={<>
-        {goal && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this goal?')) { update((d) => { d.savingsGoals = d.savingsGoals.filter((x) => x.id !== g.id) }); onClose() } }}>Delete</button>}
+        {goal && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this goal?', ok: 'Delete', danger: true })) { update((d) => { d.savingsGoals = d.savingsGoals.filter((x) => x.id !== g.id) }); onClose() } }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => {
           const out = { ...g, name: g.name.trim(), deposits: !goal && num(start) ? [{ id: uid(), date: today(), amount: num(start)! }] : g.deposits }

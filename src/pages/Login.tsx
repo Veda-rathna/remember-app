@@ -15,6 +15,7 @@ export default function Login({ onSignedIn }: { onSignedIn: (u: User) => void })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address, like name@example.com.')
     if (mode === 'signup' && password.length < 8) return setError('Password must be at least 8 characters.')
     setBusy(true)
     try {

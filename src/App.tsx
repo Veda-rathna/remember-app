@@ -6,7 +6,7 @@ import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
 import { FocusProvider } from './focusTimer'
-import { AppCtx, Layer, LineIcon, useDialog, type ShellModal, type Tab } from './ui'
+import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 
@@ -233,24 +233,32 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
             {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
           </Suspense>
-          {toastMsg && (
-            <div className="toast" role="status" key={toastMsg.id}>
-              {toastMsg.msg}
-              {toastMsg.undo && <button className="linklike undo" onClick={() => { toastMsg.undo!(); setToast(null) }}>Undo</button>}
-            </div>
-          )}
+          {toastMsg && <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo && (() => { toastMsg.undo!(); setToast(null) })} />}
         </div>
       </FocusProvider>
     </AppCtx.Provider>
   )
 }
 
+function Toast({ msg, undo }: { msg: string; undo?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useExitAnimation(ref)
+  return (
+    <div className="toast" role="status" ref={ref}>
+      {msg}
+      {undo && <button className="linklike undo" onClick={undo}>Undo</button>}
+    </div>
+  )
+}
+
 function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => setAdd(null))
+  useExitAnimation(back)
   return (
     <Layer>
-      <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
+      <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
         <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
           <h2>Add new</h2>
           <div className="sheet-grid">

@@ -3,9 +3,9 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/engine'
 import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
-import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp } from '../ui'
+import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, ask } from '../ui'
 import { TaskForm } from './Tasks'
-import { AmountInput, DateInput, NumberInput } from '../inputs'
+import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 
 const TYPE_ICON: Record<AssetType, LineName> = { vehicle: 'bike', appliance: 'plug', electronics: 'laptop', property: 'home', machine: 'assets', other: 'box' }
 
@@ -48,28 +48,28 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!a.name.trim()} onClick={save}>Save</button></>}>
       {!asset && (
         <Field label="Start from a template (adds maintenance schedules)">
-          <select value={tpl} onChange={(e) => {
+          <Select value={tpl} onChange={(e) => {
             const t = TEMPLATES.find((x) => x.id === e.target.value)
             setTpl(e.target.value)
             if (t) set({ type: t.assetType, meterUnit: t.meterUnit, categoryId: t.assetType === 'vehicle' ? 'vehicle' : 'home', name: a.name || t.label })
           }}>
             <option value="">No template</option>
             {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}: {t.items.map((i) => i.title).join(', ')}</option>)}
-          </select>
+          </Select>
         </Field>
       )}
       <Field label="Name"><input value={a.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. My Splendor bike" /></Field>
       <div className="grid2">
         <Field label="Type">
-          <select value={a.type} onChange={(e) => set({ type: e.target.value as AssetType })}>
+          <Select value={a.type} onChange={(e) => set({ type: e.target.value as AssetType })}>
             {Object.keys(TYPE_ICON).map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Category"><CategorySelect value={a.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Meter (for usage-based service)">
-          <select value={a.meterUnit ?? ''} onChange={(e) => set({ meterUnit: (e.target.value || undefined) as MeterUnit | undefined })}>
+          <Select value={a.meterUnit ?? ''} onChange={(e) => set({ meterUnit: (e.target.value || undefined) as MeterUnit | undefined })}>
             <option value="">No meter</option><option value="km">Kilometres</option><option value="mi">Miles</option><option value="hours">Engine hours</option><option value="litres">Litres</option><option value="cycles">Cycles</option>
-          </select>
+          </Select>
         </Field>
         {!asset && a.meterUnit && <Field label="Current reading"><AmountInput unit={a.meterUnit} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
         {!asset && tpl && <Field label="Last serviced on" hint="Schedules count from this date"><DateInput past value={lastService} max={today()} onChange={(v) => v && setLastService(v)} /></Field>}
@@ -127,7 +127,7 @@ export function ScheduleForm({ assetId, schedule, onClose }: { assetId: string; 
   return (
     <Modal title={schedule ? 'Edit maintenance schedule' : 'New maintenance schedule'} onClose={onClose}
       footer={<>
-        {schedule && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this schedule and its service history?')) { update((d) => { d.schedules = d.schedules.filter((x) => x.id !== s.id) }); onClose() } }}>Delete</button>}
+        {schedule && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this schedule?', body: 'Its service history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.schedules = d.schedules.filter((x) => x.id !== s.id) }); onClose() } }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => {
           update((d) => { const i = d.schedules.findIndex((x) => x.id === s.id); if (i >= 0) d.schedules[i] = s; else d.schedules.push(s) })
@@ -138,9 +138,9 @@ export function ScheduleForm({ assetId, schedule, onClose }: { assetId: string; 
       <div className="repeat-box">
         <span>Every</span>
         <NumberInput optional label="Every how many" min={1} max={999} value={s.timeEvery} onChange={(v) => set({ timeEvery: v || undefined })} placeholder="—" />
-        <select value={s.timeUnit ?? 'month'} onChange={(e) => set({ timeUnit: e.target.value as Unit })}>
+        <Select value={s.timeUnit ?? 'month'} onChange={(e) => set({ timeUnit: e.target.value as Unit })}>
           <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
-        </select>
+        </Select>
       </div>
       {asset?.meterUnit && (
         <div className="repeat-box">
@@ -226,8 +226,8 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
           <button className="btn ghost" onClick={() => setModal('schedule')}>+ Schedule</button>
           <button className="btn ghost" onClick={() => setModal('task')}>+ Task</button>
           <button className="btn ghost" onClick={() => setModal('edit')}>Edit</button>
-          <button className="btn danger ghost" onClick={() => {
-            if (!confirm(`Delete ${asset.name} with its schedules and history?`)) return
+          <button className="btn danger ghost" onClick={async () => {
+            if (!(await ask({ title: `Delete ${asset.name}?`, body: 'Its schedules and service history are deleted too. Linked tasks are kept.', ok: 'Delete', danger: true }))) return
             update((d) => { d.assets = d.assets.filter((a) => a.id !== asset.id); d.schedules = d.schedules.filter((s) => s.assetId !== asset.id); d.tasks.forEach((t) => { if (t.assetId === asset.id) t.assetId = undefined }) })
             toast('Asset deleted'); onBack()
           }}>Delete</button>

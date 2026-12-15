@@ -1,0 +1,177 @@
+/* =====================================================================
+   Motion, the app's own controls (instead of the browser's), fluid sizes.
+   Loaded last. Every animation here ends on its own and leaves nothing
+   applied (fill-mode backwards or none), so no transform stays on a parent
+   and traps a dialog. Reduced motion turns all of it off.
+   ===================================================================== */
+:root {
+  --gutter: clamp(16px, 3.2vw, 40px);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --spring: cubic-bezier(.34, 1.4, .64, 1);
+}
+html { scroll-behavior: smooth; }
+.app-main { scroll-behavior: smooth; }
+
+/* ---------- fluid layout ---------- */
+@media (min-width: 900px) {
+  .app-main { padding: 0 var(--gutter) 48px; }
+  .app .top { margin: 0 calc(-1 * var(--gutter)); padding: 20px var(--gutter) 12px; }
+}
+.home-head h2 { font-size: clamp(24px, 2.2vw + 14px, 34px); }
+.shelf-title { font-size: clamp(19px, .6vw + 15px, 22px); }
+.section-title { font-size: clamp(18px, .5vw + 15px, 20px); }
+.stat-n { font-size: clamp(22px, 1vw + 16px, 26px); }
+.modal { width: min(100%, 640px); }
+.modal-body { overscroll-behavior: contain; }
+img, svg, video { max-width: 100%; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+
+/* ---------- page and header ---------- */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+.page-wrap > .page { animation: page-in .32s var(--ease-out) backwards; }
+@keyframes title-in { from { opacity: 0; transform: translateX(-6px); } }
+.app .top h1.title-anim { animation: title-in .28s var(--ease-out) backwards; }
+
+/* ---------- press and hover feedback ---------- */
+.btn, .icon-btn, .bell, .tab, .seg-btn, .day-btn, .swatch, .arrow, .side-menu, .sp-tabs button, .tb, .fab, .sheet-btn, .sel, .color-btn, .play-btn, .chip .icon-btn {
+  transition: transform .14s var(--ease-out), background-color .16s, border-color .16s, color .16s, opacity .16s, box-shadow .16s; }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .bell:active, .tab:active, .seg-btn:active, .day-btn:active, .arrow:active:not(:disabled),
+.side-menu:active, .sp-tabs button:active, .sheet-btn:active, .sel:active:not(:disabled), .swatch:active, .color-btn:active { transform: scale(.96); }
+.play-btn:active { transform: scale(.92); }
+.fab:active { transform: scale(.92); }
+.row, .alert, .side-item, .side-pin, .pick, .tile-art, .card { transition: background-color .18s, color .18s, transform .2s var(--ease-out); }
+.tile:active .tile-art { transform: scale(.97); }
+
+/* sidebar: the active item's background slides in */
+.side-item { position: relative; }
+.side-item.on { animation: nav-on .25s var(--ease-out); }
+@keyframes nav-on { from { background-color: transparent; } }
+
+/* phone tab bar: a small pill grows behind the active icon */
+.tb .line-icon { transition: transform .22s var(--spring), color .2s; }
+.tb::before { content: ""; position: absolute; top: 5px; left: 50%; width: 52px; height: 28px; margin-left: -26px; border-radius: 999px; background: rgba(255, 255, 255, .1);
+  transform: scaleX(.4); opacity: 0; transition: transform .26s var(--ease-out), opacity .2s; }
+.tb.on::before { transform: none; opacity: 1; }
+.tb.on .line-icon { transform: translateY(-1px); }
+.tb > * { position: relative; }
+
+/* ---------- dialogs: in and out ---------- */
+@keyframes back-in { from { opacity: 0; } }
+@keyframes back-out { to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(32px); opacity: 0; } }
+@keyframes sheet-out { to { transform: translateY(32px); opacity: 0; } }
+@keyframes pop-in { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+@keyframes pop-out { to { transform: translateY(6px) scale(.98); opacity: 0; } }
+.backdrop { animation: back-in .2s ease-out backwards; }
+.modal, .sheet { animation: sheet-in .3s var(--ease-out) backwards; }
+@media (min-width: 700px) { .modal, .sheet { animation-name: pop-in; animation-duration: .22s; } }
+.backdrop.leaving { animation: back-out .18s var(--ease-in) forwards; }
+.backdrop.leaving > * { animation: sheet-out .18s var(--ease-in) forwards; }
+@media (min-width: 700px) { .backdrop.leaving > * { animation-name: pop-out; } }
+.ask-back.leaving > .ask { animation-name: pop-out; }
+.fld-pop.leaving { animation: pop-out .12s var(--ease-in) forwards; }
+.fld-back { animation: back-in .18s ease-out backwards; }
+.fld-back.leaving { animation: back-out .16s var(--ease-in) forwards; }
+.fld-back.leaving > .fld-pop { animation: sheet-out .16s var(--ease-in) forwards; }
+.toast { animation: toast-up .28s var(--ease-out) backwards; }
+@keyframes toast-up { from { opacity: 0; transform: translate(-50%, 14px); } }
+.toast.leaving { animation: toast-down .18s var(--ease-in) forwards; }
+@keyframes toast-down { to { opacity: 0; transform: translate(-50%, 10px); } }
+.leaving { pointer-events: none !important; }
+
+/* ---------- confirm and message box (src/ui.tsx ask/tell) ---------- */
+.ask-back { z-index: 90; align-items: center; padding: 16px; }
+.ask { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 22px 22px 18px; background: #18181b; border: 1px solid var(--line-2); border-radius: 16px;
+  box-shadow: var(--shadow-lg); animation: pop-in .2s var(--ease-out) backwards; }
+.ask h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.ask-body { color: var(--muted); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.ask-body p { margin: 0 0 8px; }
+.ask-body p:last-child { margin: 0; }
+.ask-body b { color: var(--ink); }
+.ask-icon { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; background: var(--bad-bg); color: var(--bad); }
+.ask-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ask-foot .btn { min-height: 42px; padding: 0 18px; }
+@media (max-width: 420px) { .ask-foot .btn { flex: 1 1 120px; } }
+.btn.danger-solid { background: var(--bad); border-color: var(--bad); color: #1a0606; font-weight: 600; }
+.btn.danger-solid:hover:not(:disabled) { background: #ff8a8a; border-color: #ff8a8a; color: #1a0606; }
+
+/* ---------- choice list (src/inputs.tsx Select) ---------- */
+.sel { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 44px; padding: 0 10px 0 12px;
+  background: #101012; border: 1px solid var(--line-2); border-radius: 8px; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.sel:hover:not(:disabled) { border-color: rgba(255, 255, 255, .22); }
+.sel[aria-expanded="true"] { border-color: rgba(255, 255, 255, .45); }
+.sel:disabled { opacity: .5; cursor: default; }
+.sel-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel .line-icon { flex: none; color: var(--muted); transition: transform .2s var(--ease-out); }
+.sel[aria-expanded="true"] .line-icon { transform: rotate(180deg); }
+.sel.sm-select { width: auto; min-height: 36px; font-size: 14px; }
+.sheet-grid-table td .sel { min-height: 34px; border-color: transparent; background: transparent; font-size: 13.5px; padding: 0 6px 0 8px; }
+.sheet-grid-table td .sel:hover { border-color: var(--line); }
+.toolbar .sel, .row-btns .sel, .tasks-filter .sel { width: auto; max-width: 100%; }
+.fld-pop.sel-pop { width: auto; min-width: 180px; max-width: min(440px, calc(100vw - 16px)); max-height: min(360px, calc(100dvh - 16px)); padding: 4px; }
+.fld-pop.sel-pop.fld-sheet { max-width: none; max-height: 70dvh; padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); }
+.sel-list { display: flex; flex-direction: column; gap: 1px; }
+.sel-list button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 12px; border: none; border-radius: 8px; background: none;
+  color: var(--ink); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; transition: background-color .12s; }
+.sel-list button > span { min-width: 0; overflow-wrap: anywhere; }
+.sel-list button:hover:not(:disabled), .sel-list button:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.sel-list button.on { color: var(--accent); font-weight: 600; }
+.sel-list button .line-icon { flex: none; }
+.sel-list button:disabled { opacity: .4; cursor: default; }
+.fld-sheet .sel-list button { min-height: 50px; font-size: 16px; }
+
+/* ---------- colour (src/inputs.tsx ColorInput) ---------- */
+.color-btn { flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .25); cursor: pointer; }
+.color-btn:hover { border-color: var(--ink); }
+.fld-pop.color-pop { width: auto; padding: 12px; }
+.color-grid { display: grid; grid-template-columns: repeat(6, 32px); gap: 8px; }
+.fld-sheet .color-grid { grid-template-columns: repeat(6, 1fr); justify-items: center; gap: 14px; padding: 8px 4px; }
+.color-grid .swatch { width: 32px; height: 32px; }
+.fld-sheet .color-grid .swatch { width: 40px; height: 40px; }
+.swatch { transition: transform .14s var(--ease-out), border-color .15s; }
+.swatch:hover { transform: scale(1.08); }
+
+/* ---------- tooltips (src/ui.tsx TipHost) ---------- */
+.tip { position: fixed; z-index: 100; max-width: min(280px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: #2a2a30; color: var(--ink);
+  font: 500 12.5px/1.35 var(--sans); box-shadow: 0 6px 20px -6px rgba(0, 0, 0, .8); pointer-events: none;
+  transform: translate(-50%, -100%); animation: tip-in .14s var(--ease-out) backwards; }
+.tip.below { transform: translate(-50%, 0); }
+@keyframes tip-in { from { opacity: 0; } }
+
+/* ---------- checkboxes drawn by the app ---------- */
+input[type=checkbox]:not(.switch input) { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0;
+  display: inline-grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, .35); border-radius: 6px; background: #101012; cursor: pointer;
+  transition: background-color .15s, border-color .15s; }
+input[type=checkbox]:not(.switch input)::after { content: ""; width: 10px; height: 6px; border: solid var(--brand-ink); border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0); transition: transform .18s var(--spring); }
+input[type=checkbox]:not(.switch input):checked { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:not(.switch input):checked::after { transform: translateY(-1px) rotate(-45deg) scale(1); }
+input[type=checkbox]:not(.switch input):hover { border-color: rgba(255, 255, 255, .6); }
+input[type=checkbox]:not(.switch input):checked:hover { border-color: var(--brand-hover); }
+input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+.switch input, .switch input::after { transition: background-color .2s, transform .22s var(--spring), left .22s var(--spring); }
+
+/* the browser's own clear button in search boxes */
+input[type=search]::-webkit-search-cancel-button, input[type=search]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+
+/* ---------- progress, numbers, small touches ---------- */
+.badge { animation: badge-in .3s var(--spring) backwards; }
+@keyframes badge-in { from { transform: scale(.4); opacity: 0; } }
+.skel { border-radius: var(--r-lg); }
+.pill { transition: background-color .2s, color .2s; }
+
+/* ---------- reduced motion: nothing moves ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html, .app-main { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* phone tab bar: six tabs fit even on a 320px screen */
+@media (max-width: 899px) {
+  .tabbar { max-width: 100vw; }
+  .tb { min-width: 0; padding: 0 1px; }
+  .tb > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 360px) { .tb { font-size: 10px; } }
+.fld-pop.sel-pop.fld-sheet, .fld-pop.color-pop.fld-sheet { width: 100%; max-width: none; }

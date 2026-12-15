@@ -8,7 +8,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
-import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, type LineName } from '../ui'
+import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
 
@@ -247,7 +247,7 @@ export default function CalendarPage() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
-      if (e.metaKey || e.ctrlKey || e.altKey || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.querySelector('.backdrop')) return
+      if (e.metaKey || e.ctrlKey || e.altKey || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.closest?.('[role=combobox], .fld-pop') || document.querySelector('.backdrop:not(.leaving), .fld-pop:not(.leaving)')) return
       const map: Record<string, CalView> = { d: 'day', x: '3day', w: 'week', m: 'month', y: 'year', a: 'agenda' }
       if (map[e.key]) setView(map[e.key])
       else if (e.key === 't') setCursor(ref)
@@ -775,7 +775,7 @@ function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo, onHabit }: {
   return (
     <Modal title={ev.title} onClose={onClose}
       footer={<>
-        {t && <button className="btn danger ghost" onClick={() => { if (confirm(t.recurrence ? 'Delete this repeating task and all its future dates?' : 'Delete this task?')) { const before = t; update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Deleted', () => update((d) => { d.tasks.unshift(before) })); onClose() } }}>Delete</button>}
+        {t && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: t.recurrence ? 'Delete this repeating task?' : 'Delete this task?', body: t.recurrence ? 'All its future dates are deleted too.' : undefined, ok: 'Delete', danger: true })) { const before = t; update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Deleted', () => update((d) => { d.tasks.unshift(before) })); onClose() } }}>Delete</button>}
         <span className="spacer" />
         {t && <button className="btn ghost" onClick={() => onEdit(t)}>Edit</button>}
         {!t && <button className="btn ghost" onClick={onGo}>Open</button>}
@@ -829,10 +829,12 @@ function HabitDetail({ ev, hb, refDate, onClose, onGo, onHabit }: {
 /** A bottom sheet that closes on Escape or a tap outside, and keeps keyboard focus inside while open. */
 function Sheet({ label, className, onClose, focusFirst, children }: { label: string; className: string; onClose: () => void; focusFirst?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLDivElement>(null)
   useDialog(ref, onClose, { focusFirst })
+  useExitAnimation(back)
   return (
     <Layer>
-      <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         <div className={className} role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>{children}</div>
       </div>
     </Layer>

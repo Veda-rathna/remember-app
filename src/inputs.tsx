@@ -3,8 +3,9 @@
 // "1.2 lakh"...) plus a panel for tapping, which opens as a small popover on wide
 // screens and as a bottom sheet on phones. All of them work by keyboard alone.
 import type React from 'react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Layer, LineIcon } from './ui'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LineIcon } from './ui'
+import { Popover, coarse } from './popover'
 import { today } from './lib/dates'
 import {
   addDaysIso, currencySymbol, dateOf, formatDate, formatDuration, formatTime, groupAmount, hmToMin, isoOf, minToHm, monthGrid,
@@ -12,95 +13,6 @@ import {
 } from './lib/inputs'
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const isPhone = () => window.innerWidth < 600
-const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches && isPhone()
-
-// ---------- shared popover ----------
-
-/**
- * Floating panel under (or above) the anchor; a bottom sheet on phones.
- * Escape closes it, Tab stays inside it, and arrow keys move between buttons
- * of any element marked with data-cols.
- */
-function Popover({ anchor, onClose, label, children, focusInside, className = '' }: {
-  anchor: React.RefObject<HTMLElement | null>; onClose: (refocus?: boolean) => void; label: string; children: ReactNode; focusInside: boolean; className?: string
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const sheet = isPhone()
-  const [pos, setPos] = useState<React.CSSProperties>({ left: -9999, top: 0 })
-  const close = useRef(onClose)
-  close.current = onClose
-
-  useLayoutEffect(() => {
-    if (sheet) { setPos({}); return }
-    const place = () => {
-      const a = anchor.current, p = ref.current
-      if (!a || !p) return
-      const r = a.getBoundingClientRect()
-      const w = Math.max(p.offsetWidth, 0), h = p.offsetHeight
-      const vw = window.innerWidth, vh = window.innerHeight
-      let left = Math.min(r.left, vw - w - 8)
-      left = Math.max(8, left)
-      const below = r.bottom + 6, above = r.top - 6 - h
-      const top = below + h <= vh - 8 || above < 8 ? Math.max(8, Math.min(below, vh - h - 8)) : above
-      setPos({ left, top })
-    }
-    place()
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
-  }, [anchor, sheet])
-
-  useEffect(() => {
-    if (focusInside || sheet) {
-      const p = ref.current
-      const first = p?.querySelector<HTMLElement>('[data-current="true"]') ?? p?.querySelector<HTMLElement>('[data-cols] button:not([disabled])') ?? p?.querySelector<HTMLElement>('button:not([disabled])')
-      first?.focus({ preventScroll: true })
-    }
-    const down = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (ref.current?.contains(t) || anchor.current?.contains(t)) return
-      close.current(false)
-    }
-    document.addEventListener('pointerdown', down, true)
-    return () => document.removeEventListener('pointerdown', down, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const onKey = (e: React.KeyboardEvent) => {
-    e.stopPropagation() // keep the dialog underneath from reacting too
-    if (e.key === 'Escape') { e.preventDefault(); close.current(true); return }
-    if (e.key === 'Tab') {
-      const items = [...ref.current!.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input')]
-      if (!items.length) return
-      const i = items.indexOf(document.activeElement as HTMLElement)
-      e.preventDefault()
-      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
-      return
-    }
-    const grid = (e.target as HTMLElement).closest<HTMLElement>('[data-cols]')
-    if (!grid || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
-    const cols = Number(grid.dataset.cols)
-    const btns = [...grid.querySelectorAll<HTMLButtonElement>('button')]
-    const i = btns.indexOf(e.target as HTMLButtonElement)
-    if (i < 0) return
-    const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -cols : cols
-    const n = btns[i + d]
-    if (n) { e.preventDefault(); n.focus() }
-  }
-
-  const panel = (
-    <div ref={ref} className={`fld-pop ${sheet ? 'fld-sheet' : ''} ${className}`} style={pos} role="dialog" aria-label={label} onKeyDown={onKey}>
-      {sheet && <div className="fld-grab" aria-hidden="true" />}
-      {children}
-    </div>
-  )
-  return (
-    <Layer>
-      {sheet ? <div className="fld-back" onPointerDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close.current(false) } }}>{panel}</div> : panel}
-    </Layer>
-  )
-}
 
 /** Text box that keeps its own text while typing and commits on Enter or leaving. */
 function useDraft(shown: string) {
@@ -490,3 +402,34 @@ export function DateButton({ children, onPick, min, max, past, className = 'btn 
     </>
   )
 }
+
+// ---------- colour (instead of the browser's colour picker) ----------
+
+export const PALETTE = [
+  '#1f77b4', '#4c78a8', '#8fbcff', '#6fd6ff', '#17becf', '#2ca02c',
+  '#6be3b0', '#bcbd22', '#ffc15e', '#ff7f0e', '#d62728', '#ff8fa3',
+  '#e377c2', '#f2a0c0', '#9467bd', '#b69cff', '#8c564b', '#7f7f7f',
+]
+
+/** A round colour button that opens a grid of colours. */
+export function ColorInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const colours = PALETTE.includes(value.toLowerCase()) ? PALETTE : [value, ...PALETTE.slice(0, -1)]
+  const close = (refocus?: boolean) => { setOpen(false); if (refocus) btn.current?.focus() }
+  return (
+    <>
+      <button ref={btn} type="button" className="color-btn" style={{ background: value }} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {open && <Popover anchor={btn} label={label} onClose={close} focusInside className="color-pop">
+        <div className="color-grid" data-cols="6">
+          {colours.map((c) => (
+            <button key={c} type="button" className={c.toLowerCase() === value.toLowerCase() ? 'swatch on' : 'swatch'} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()}
+              data-current={c.toLowerCase() === value.toLowerCase() || undefined} onClick={() => { onChange(c); close(true) }} />
+          ))}
+        </div>
+      </Popover>}
+    </>
+  )
+}
+
+export { Select } from './select'

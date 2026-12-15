@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
-import { Field, LineIcon, Modal, useApp } from '../ui'
+import { Field, LineIcon, Modal, useApp, ask } from '../ui'
 import { NumberInput, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -13,6 +13,16 @@ export function NotifySettings() {
   const [push, setPush] = useState<'unsupported' | 'denied' | 'on' | 'off' | 'busy'>('busy')
   useEffect(() => { void pushState().then(setPush) }, [])
   const turnOn = async () => {
+    // the browser's own permission box cannot be drawn by the app, so explain it first
+    if (Notification.permission === 'default' && !(await ask({
+      title: 'Turn on alerts for this device?',
+      body: <>
+        <p>Remember sends reminders, the morning brief and bill alerts, even when the app is closed.</p>
+        <p>Next, your browser shows its own small box asking to allow notifications for this site. Choose <b>Allow</b>. This is asked only once.</p>
+      </>,
+      ok: 'Continue',
+      cancel: 'Not now',
+    }))) return
     setPush('busy')
     const err = await enablePush().catch((e) => (e as Error).message)
     setPush(await pushState())
@@ -141,12 +151,12 @@ export function GoogleSettings() {
   }
   const sync = () => act(async () => { const r = await api.googleSync() as Awaited<ReturnType<typeof api.googleSync>> & { paused?: string }; if (r.changed) refresh?.(); return r.paused ?? `Synced: ${r.pulled} from Google, ${r.pushed} sent, ${r.removed} removed` })
   const pause = () => act(async () => { await api.googlePause(); return 'Google sync paused' })
-  const undo = () => {
-    if (!confirm('Undo the last sync? Its changes are taken back in Google and in Remember, and sync is paused so you can check things.')) return
+  const undo = async () => {
+    if (!(await ask({ title: 'Undo the last sync?', body: 'Its changes are taken back in Google and in Remember, and sync is paused so you can check things.', ok: 'Undo sync' }))) return
     void act(async () => { const r = await api.googleUndo(); if (r.local) refresh?.(); return `Undone: ${plural(r.google, 'change')} in Google, ${plural(r.local, 'task')} in Remember. Sync is paused.` })
   }
   const disconnect = async () => {
-    if (!confirm('Disconnect Google Calendar? Events already in Google stay there. To delete them, use Remove from Google first.')) return
+    if (!(await ask({ title: 'Disconnect Google Calendar?', body: 'Events already in Google stay there. To delete them, use Remove from Google first.', ok: 'Disconnect', danger: true }))) return
     await api.googleDisconnect().catch(() => {})
     await reload()
     toast('Google Calendar disconnected')
@@ -191,7 +201,16 @@ export function GoogleSettings() {
         ) : (
           <div className="setting-row">
             <span className="setting-text"><b>Not connected</b><small className="muted">Connect to see Google events in Remember, and your timed tasks in their own “Remember” calendar in Google. You see everything before the first sync.</small></span>
-            <a className="btn primary sm" href="/api/google/connect">Connect Google Calendar</a>
+            <button className="btn primary sm" onClick={async () => {
+              if (await ask({
+                title: 'Connect Google Calendar',
+                body: <>
+                  <p>You are taken to Google's own sign-in page. Pick your account and allow Remember to use its own calendar. Then Google sends you back here.</p>
+                  <p>Nothing is synced until you check the list and start it yourself.</p>
+                </>,
+                ok: 'Go to Google',
+              })) window.location.assign('/api/google/connect')
+            }}>Connect Google Calendar</button>
           </div>
         )}
       </div>
@@ -217,7 +236,9 @@ export function AppSettings() {
               : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Add it to your home screen: opens full screen, works offline, with quick shortcuts.' : 'Use the browser menu: Install app or Add to Home screen.'}
               {' '}Home-screen widgets are not possible for web apps; the shortcuts and notifications are the closest.</small>
           </span>
-          {canInstall() && <button className="btn primary sm" onClick={() => void install()}><LineIcon name="download" size={16} /> Install</button>}
+          {canInstall() && <button className="btn primary sm" onClick={async () => {
+            if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
+          }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
       </div>
       <h3 className="sub-title">Planning</h3>

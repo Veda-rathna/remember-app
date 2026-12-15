@@ -3,10 +3,10 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, ask } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
-import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput } from '../inputs'
+import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 
@@ -49,7 +49,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
   return (
     <Modal title={task ? 'Edit task' : 'New task'} onClose={onClose}
       footer={<>
-        {task && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this task and its history?')) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
+        {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => save()} disabled={!t.title.trim()}>Save</button>
@@ -62,9 +62,9 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
         <Field label="Deadline (optional)" hint="Shows overdue once this passes"><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => set({ deadline: v })} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Priority">
-          <select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
+          <Select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
-          </select>
+          </Select>
         </Field>
       </div>
       <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Repeats</label>
@@ -72,17 +72,17 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
         <div className="repeat-box">
           <span>Every</span>
           <NumberInput label="Every how many" min={1} max={999} value={r.every} onChange={(v) => set({ recurrence: { ...r, every: v ?? 1 } })} />
-          <select value={r.unit} onChange={(e) => set({ recurrence: { ...r, unit: e.target.value as Unit } })}>
+          <Select value={r.unit} onChange={(e) => set({ recurrence: { ...r, unit: e.target.value as Unit } })}>
             <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
-          </select>
-          <select value={r.anchor} onChange={(e) => set({ recurrence: { ...r, anchor: e.target.value as 'schedule' | 'completion' } })}>
+          </Select>
+          <Select value={r.anchor} onChange={(e) => set({ recurrence: { ...r, anchor: e.target.value as 'schedule' | 'completion' } })}>
             <option value="schedule">on a fixed schedule</option>
             <option value="completion">after I complete it</option>
-          </select>
+          </Select>
           {r.every === 1 && r.unit === 'day' && (
-            <select value={r.weekdays?.length === 5 ? 'wd' : r.weekdays?.length === 2 ? 'we' : ''} onChange={(e) => set({ recurrence: { ...r, weekdays: e.target.value === 'wd' ? [1, 2, 3, 4, 5] : e.target.value === 'we' ? [0, 6] : undefined } })}>
+            <Select value={r.weekdays?.length === 5 ? 'wd' : r.weekdays?.length === 2 ? 'we' : ''} onChange={(e) => set({ recurrence: { ...r, weekdays: e.target.value === 'wd' ? [1, 2, 3, 4, 5] : e.target.value === 'we' ? [0, 6] : undefined } })}>
               <option value="">every day</option><option value="wd">weekdays only</option><option value="we">weekends only</option>
-            </select>
+            </Select>
           )}
         </div>
       )}
@@ -102,10 +102,10 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       )}
       <Field label="Remind me (days before)" hint="0 = on the day. Several allowed, e.g. 30, 7, 1"><OffsetsInput value={t.reminders} onChange={(v) => set({ reminders: v })} /></Field>
       <Field label="Linked asset">
-        <select value={t.assetId ?? ''} onChange={(e) => set({ assetId: e.target.value || undefined })}>
+        <Select value={t.assetId ?? ''} onChange={(e) => set({ assetId: e.target.value || undefined })}>
           <option value="">None</option>
           {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        </Select>
       </Field>
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
       <TaskExtras t={t} set={set} />
@@ -185,10 +185,10 @@ export default function Tasks() {
           <input className="search" type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
           <CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" />
           {state.plans.length > 0 && (
-            <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
+            <Select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
               <option value="">All plans</option>
               {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           )}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
         </>}
