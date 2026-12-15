@@ -66,7 +66,7 @@ const nextWeek = (ref: string) => { const d = new Date(ref + 'T12:00'); d.setDat
 
 /* ---------- Monthly report ---------- */
 
-const SOURCE: Record<string, string> = { manual: 'Everyday spending', subscription: 'Subscriptions', task: 'Bills and tasks', service: 'Servicing' }
+const SOURCE: Record<string, string> = { manual: 'Everyday spending', subscription: 'Subscriptions', task: 'Bills and tasks', service: 'Servicing', group: 'Your share in groups' }
 
 export function ReportView() {
   const { state } = useApp()
@@ -145,12 +145,26 @@ function GoalForm({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }
           update((d) => { const i = d.savingsGoals.findIndex((x) => x.id === g.id); if (i >= 0) d.savingsGoals[i] = out; else d.savingsGoals.push(out) })
           toast('Goal saved'); onClose()
         }}>Save</button></>}>
-      <Field label="Saving for"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Emergency fund, new bike, Goa trip" /></Field>
+      <Field label="Saving for"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Japan trip 2027, emergency fund, new bike" autoFocus={!goal} /></Field>
       <div className="grid2">
         <Field label="Target"><AmountInput currency={state.settings.currency} value={g.target || undefined} onChange={(v) => set({ target: v ?? 0 })} /></Field>
         <Field label="By (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
         {!goal && <Field label="Already saved (optional)"><AmountInput currency={state.settings.currency} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
       </div>
+      {goal && g.deposits.length > 0 && <>
+        <h3 className="sub-title">Money in and out</h3>
+        <ul className="owed-history">
+          {[...g.deposits].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).map((p) => (
+            <li key={p.id} className="owed-entry static">
+              <span className="oe-date">{nice(p.date, true)}</span>
+              <span className="oe-what">{p.amount >= 0 ? 'Added' : 'Taken out'}</span>
+              <b className={p.amount >= 0 ? 'oe-amt up' : 'oe-amt down'}>{p.amount >= 0 ? '+' : '−'}{money(Math.abs(p.amount), state.settings.currency)}</b>
+              <button className="icon-btn xs" aria-label="Remove this entry" title="Remove this entry" onClick={() => set({ deposits: g.deposits.filter((x) => x.id !== p.id) })}><LineIcon name="close" size={14} /></button>
+            </li>
+          ))}
+        </ul>
+        <p className="hint">Removed entries are gone once you press Save.</p>
+      </>}
     </Modal>
   )
 }
@@ -160,12 +174,13 @@ function DepositForm({ goal, withdraw, onClose }: { goal: SavingsGoal; withdraw?
   const [amt, setAmt] = useState('')
   const [date, setDate] = useState(today())
   const v = num(amt)
+  const save = () => { if (!v) return; update((d) => { d.savingsGoals.find((x) => x.id === goal.id)!.deposits.unshift({ id: uid(), date, amount: withdraw ? -v : v }) }); toast(withdraw ? 'Withdrawal saved' : `Added to ${goal.name}`); onClose() }
   return (
     <Modal title={`${withdraw ? 'Take out of' : 'Add to'} ${goal.name}`} onClose={onClose}
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!v} onClick={() => { update((d) => { d.savingsGoals.find((x) => x.id === goal.id)!.deposits.unshift({ id: uid(), date, amount: withdraw ? -v! : v! }) }); toast(withdraw ? 'Withdrawal saved' : 'Added to goal'); onClose() }}>Save</button></>}>
+        <button className="btn primary" disabled={!v} onClick={save}>Save</button></>}>
       <div className="grid2">
-        <Field label="Amount"><AmountInput currency={state.settings.currency} value={num(amt)} onChange={(v) => setAmt(v === undefined ? '' : String(v))} /></Field>
+        <Field label="Amount"><AmountInput autoFocus currency={state.settings.currency} value={num(amt)} onChange={(v) => setAmt(v === undefined ? '' : String(v))} onEnter={save} /></Field>
         <Field label="Date"><DateInput past value={date} max={today()} onChange={(v) => v && setDate(v)} /></Field>
       </div>
     </Modal>
@@ -182,10 +197,10 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
   return (
     <>
       {goals.length > 0 && <div className="cards">
-        <div className="card stat enter"><span className="stat-label">Saved in goals</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span></div>
+        <div className="card stat enter"><span className="stat-label">Saved so far</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span></div>
         <div className="card stat enter"><span className="stat-label">Still to save</span><span className="stat-n">{money(goals.reduce((n, g) => n + goalInfo(g).left, 0), cur)}</span></div>
       </div>}
-      {goals.length === 0 ? <Empty title="No savings goals"><p>Set a target, like an emergency fund or a new bike, and add money as you save. You will see how much to put aside each month.</p><p><button className="btn primary" onClick={() => setAdding(true)}>Add a goal</button></p></Empty> : (
+      {goals.length === 0 ? <Empty title="No savings goals"><p>Save towards something, like "Japan trip 2027" or an emergency fund. Add money each time you put some aside, and you will see how much to save each month.</p><p><button className="btn primary" onClick={() => setAdding(true)}>New savings goal</button></p></Empty> : (
         <div className="goal-grid">
           {goals.map((g, k) => {
             const i = goalInfo(g)

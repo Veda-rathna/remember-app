@@ -4,8 +4,8 @@ import { allTags, searchAll, type HitKind } from './lib/search'
 import { Layer, LineIcon, type LineName, useApp, useDialog, useExitAnimation } from './ui'
 import './Search.css'
 
-const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy' }
-const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Goal' }
+const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend' }
+const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Goal', person: 'Owed', group: 'Group', trade: 'Trade' }
 
 export default function Search({ onClose }: { onClose: () => void }) {
   const { state, go } = useApp()

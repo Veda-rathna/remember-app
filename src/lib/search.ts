@@ -1,8 +1,9 @@
 // Global search across everything. "#tag" narrows to tasks with that tag.
 import { nice } from './dates.js'
+import { personBalance } from './ledger.js'
 import type { State } from './types.js'
 
-export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'expense' | 'plan' | 'habit' | 'goal'
+export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'expense' | 'plan' | 'habit' | 'goal' | 'person' | 'group' | 'trade'
 export interface Hit { kind: HitKind; id: string; title: string; sub: string; tab: 'tasks' | 'assets' | 'money' | 'track'; focus: string; score: number }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -58,6 +59,15 @@ export function searchAll(st: State, query: string, limit = 40): Hit[] {
   for (const p of st.plans) add({ kind: 'plan', id: p.id, title: p.name, sub: 'Plan', tab: 'tasks', focus: 'plans' }, '')
   for (const h of st.habits ?? []) add({ kind: 'habit', id: h.id, title: h.name, sub: 'Habit', tab: 'track', focus: h.id }, '')
   for (const g of st.savingsGoals ?? []) add({ kind: 'goal', id: g.id, title: g.name, sub: 'Savings goal', tab: 'money', focus: g.id }, '')
+  for (const p of st.people ?? []) {
+    const b = personBalance(p)
+    add({ kind: 'person', id: p.id, title: p.name, sub: b > 0 ? `Owes you ${fmtAmount(b, st.settings.currency)}` : b < 0 ? `You owe ${fmtAmount(-b, st.settings.currency)}` : 'Settled', tab: 'money', focus: p.id }, [p.note, ...p.entries.map((e) => e.note)].join(' '))
+  }
+  for (const g of st.groups ?? []) {
+    add({ kind: 'group', id: g.id, title: g.name, sub: `Group · ${g.members.length} people`, tab: 'money', focus: g.id }, g.members.map((m) => m.name).join(' '))
+    for (const x of g.expenses) if (x.kind === 'expense') add({ kind: 'expense', id: x.id, title: x.title, sub: `${g.name} · ${nice(x.date, true)} · ${fmtAmount(x.amount, st.settings.currency)}`, tab: 'money', focus: x.id }, g.name)
+  }
+  for (const t of st.trades ?? []) add({ kind: 'trade', id: t.id, title: t.symbol, sub: `Trade · ${t.exitPrice === undefined || t.exitPrice === null ? 'open' : 'closed'} · ${nice(t.entryDate, true)}`, tab: 'money', focus: t.id }, [t.strategy, t.notes, t.market].join(' '))
   return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit)
 }
 

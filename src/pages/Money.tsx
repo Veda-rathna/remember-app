@@ -3,6 +3,10 @@ import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from 
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
+import { GroupsView, OwedView } from './MoneyPeople'
+import { TradingView } from './Trading'
+import { goalInfo } from '../lib/bills'
+import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
 import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
@@ -218,8 +222,8 @@ function BudgetCard({ b, i, onOpen }: { b: Budget; i: number; onOpen: () => void
 
 /* ---------- Page ---------- */
 
-type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Goals'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'income' | 'expenses' | 'subs'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -263,7 +267,12 @@ export default function Money() {
     if (inc) { setView('income'); return }
     if (state.budgets.some((x) => x.id === focus)) setView('budgets')
     if (state.savingsGoals?.some((x) => x.id === focus)) setView('goals')
-    if (focus === 'bills' || focus === 'report') setView(focus)
+    if (state.people?.some((x) => x.id === focus)) setView('owed')
+    if (state.groups?.some((x) => x.id === focus)) { setView('groups'); setGroupId(focus) }
+    const gx = state.groups?.find((g) => g.expenses.some((x) => x.id === focus))
+    if (gx) { setView('groups'); setGroupId(gx.id) }
+    if (state.trades?.some((x) => x.id === focus)) setView('trading')
+    if (focus === 'bills' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -292,16 +301,23 @@ export default function Money() {
   const monthlySubs = live.reduce((t, s) => t + monthlyEquivalent(s), 0)
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
   const [addingGoal, setAddingGoal] = useState(false)
+  const [adding, setAdding] = useState<null | 'owed' | 'groups' | 'trading'>(null)
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const totals = peopleTotals(state.people ?? [])
+  const inSavings = (state.savingsGoals ?? []).reduce((n, g) => n + goalInfo(g).saved, 0)
+  const trading = useMemo(() => tradeStats(state.trades ?? []), [state.trades])
   // the header add button follows the open view
-  const addLabel = view === 'goals' ? 'New goal' : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
-  const add = () => (view === 'goals' ? setAddingGoal(true) : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
+  const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade'
+    : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
+  const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
+    : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
 
   return (
     <div className="page">
       <div className="toolbar sticky-tools">
         <div className="tabs scroll-x" role="tablist">
-          {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>)}
+          {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }}>{l}</button>)}
         </div>
       </div>
 
@@ -351,6 +367,15 @@ export default function Money() {
             </ul>
           </div>
           <div className="card enter" style={stagger(7)}>
+            <h2 className="sub-title">Beyond spending</h2>
+            <ul className="mini-list two">
+              <li><button className="linklike" onClick={() => setView('owed')}>People owe you</button><b className={totals.owedToMe ? 'up' : ''}>{fmtM(totals.owedToMe)}</b></li>
+              <li><button className="linklike" onClick={() => setView('owed')}>You owe</button><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b></li>
+              <li><button className="linklike" onClick={() => setView('goals')}>In savings goals</button><b>{fmtM(inSavings)}</b></li>
+              <li><button className="linklike" onClick={() => setView('trading')}>Trading, booked</button><b className={trading.realized > 0 ? 'up' : trading.realized < 0 ? 'down' : ''}>{trading.realized < 0 ? '−' : trading.realized > 0 ? '+' : ''}{fmtM(Math.abs(trading.realized))}</b></li>
+            </ul>
+          </div>
+          <div className="card enter" style={stagger(8)}>
             <h2 className="sub-title">Budgets now</h2>
             {state.budgets.length ? state.budgets.slice(0, 5).map((b) => { const bi = budgetInfo(state, b); const tone = bi.state === 'over' ? 'over' : bi.state === 'warn' ? 'warn' : 'ok'; return (
               <div key={b.id} className="mini-budget"><span>{b.name}</span><Progress pct={bi.pct} tone={tone} /><span className="small muted">{Math.round(bi.pct * 100)}%</span></div>
@@ -401,10 +426,15 @@ export default function Money() {
           <ul className="list">
             {spent.map((e, k) => (
               <li key={(e.id ?? '') + k} className="row enter" style={stagger(k)}>
-                <span className="row-icon" aria-hidden><LineIcon name={e.source === 'manual' ? 'receipt' : e.source === 'service' ? 'wrench' : e.source === 'subscription' ? 'repeat' : 'check'} size={20} /></span>
-                <button className="row-main linklike" onClick={() => { const m = state.manualExpenses.find((x) => x.id === e.id); if (m) setEdit({ expense: m }) }}>
+                <span className="row-icon" aria-hidden><LineIcon name={e.source === 'manual' ? 'receipt' : e.source === 'service' ? 'wrench' : e.source === 'subscription' ? 'repeat' : e.source === 'group' ? 'users' : 'check'} size={20} /></span>
+                <button className="row-main linklike" onClick={() => {
+                  const m = state.manualExpenses.find((x) => x.id === e.id)
+                  if (m) { setEdit({ expense: m }); return }
+                  const g = e.source === 'group' ? state.groups?.find((x) => x.expenses.some((y) => y.id === e.id)) : undefined
+                  if (g) { setGroupId(g.id); setView('groups') }
+                }}>
                   <span className="row-title">{e.label}</span>
-                  <span className="row-sub"><CatDot id={e.categoryId} sep />{nice(e.date)}{e.source !== 'manual' ? ` · from ${e.source}` : ''}</span>
+                  <span className="row-sub"><CatDot id={e.categoryId} sep />{nice(e.date)}{e.source === 'group' ? ' · your share' : e.source !== 'manual' ? ` · from ${e.source}` : ''}</span>
                 </button>
                 <b className="amount">−{money(e.amount, cur)}</b>
               </li>
@@ -416,6 +446,9 @@ export default function Money() {
       {view === 'report' && <ReportView />}
       {view === 'bills' && <BillsView onEditSub={(id) => setEdit({ sub: state.subscriptions.find((x) => x.id === id) })} />}
       {view === 'goals' && <GoalsView adding={addingGoal} setAdding={setAddingGoal} />}
+      {view === 'owed' && <OwedView adding={adding === 'owed'} setAdding={(v) => setAdding(v ? 'owed' : null)} />}
+      {view === 'groups' && <GroupsView adding={adding === 'groups'} setAdding={(v) => setAdding(v ? 'groups' : null)} openId={groupId} setOpenId={setGroupId} />}
+      {view === 'trading' && <TradingView adding={adding === 'trading'} setAdding={(v) => setAdding(v ? 'trading' : null)} />}
 
       {view === 'subs' && <>
         <div className="cards">

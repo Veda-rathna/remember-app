@@ -364,8 +364,10 @@ export function DateTimeInput({ value, onChange, optional, label, defaultTime = 
  * An amount with its currency symbol in front (or a unit after it). Groups digits
  * the Indian way for rupees, and reads "45k", "1.2 lakh" and "2 cr".
  */
-export function AmountInput({ value, onChange, currency, unit, label, placeholder, big, autoFocus, className = '' }: {
+export function AmountInput({ value, onChange, currency, unit, label, placeholder, big, autoFocus, className = '', onEnter }: {
   value?: number; onChange: (v: number | undefined) => void; currency?: string; unit?: string; label?: string; placeholder?: string; big?: boolean; autoFocus?: boolean; className?: string
+  /** Enter pressed in the box (e.g. to save the form) */
+  onEnter?: () => void
 }) {
   const d = useDraft(groupAmount(value, currency))
   const parsed = d.editing ? parseAmountText(d.text) : undefined
@@ -380,6 +382,7 @@ export function AmountInput({ value, onChange, currency, unit, label, placeholde
           d.setBad(v === null)
           if (v !== null) onChange(v)
         }}
+        onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter() } } : undefined}
         onBlur={() => { d.setEditing(false); d.setBad(false) }} />
       {words && <span className="fld-unit" aria-live="polite">= {groupAmount(parsed as number, currency)}</span>}
       {unit && <span className="fld-unit" aria-hidden="true">{unit}</span>}

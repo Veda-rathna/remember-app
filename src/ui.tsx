@@ -488,6 +488,10 @@ const LINE_ICONS = {
   sidePanel: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15" /></>,
   pin: <><path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5" /></>,
   filter: <path d="M4 7h16M7 12h10M10 17h4" />,
+  users: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6M18 14.8c1.9.8 3.1 2.5 3.5 5.2" /></>,
+  person: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.8-4 3.6-6 7.5-6s6.7 2 7.5 6" /></>,
+  suitcase: <><rect x="3.5" y="7" width="17" height="12.5" rx="1.5" /><path d="M9 7V4.5h6V7M8 7v12.5M16 7v12.5" /></>,
+  trend: <><path d="M3.5 17.5 9 12l3.5 3.5 8-8" /><path d="M15 7.5h5.5V13" /></>,
   grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />,
 } satisfies Record<string, ReactNode>
 export type LineName = keyof typeof LINE_ICONS

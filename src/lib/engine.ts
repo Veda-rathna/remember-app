@@ -2,6 +2,7 @@
 import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './dates.js'
 import { budgetInfo } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
+import { expenseShares, ME } from './ledger.js'
 import type {
   Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
 } from './types.js'
@@ -366,7 +367,7 @@ export interface Expense {
   amount: number
   label: string
   categoryId?: string
-  source: 'task' | 'service' | 'subscription' | 'manual'
+  source: 'task' | 'service' | 'subscription' | 'manual' | 'group'
   id?: string
 }
 
@@ -387,6 +388,15 @@ export function expenses(st: State): Expense[] {
       out.push({ date: p.date, amount: p.amount, label: s.name, categoryId: s.categoryId, source: 'subscription' })
   for (const m of st.manualExpenses ?? [])
     out.push({ date: m.date, amount: m.amount, label: m.note || 'Expense', categoryId: m.categoryId, source: 'manual', id: m.id })
+  // your own share of shared-group spending (trips), when the group counts it
+  for (const g of st.groups ?? []) {
+    if (!g.countMyShare) continue
+    const ids = g.members.map((m) => m.id)
+    for (const x of g.expenses) {
+      const mine = expenseShares(x, ids)[ME]
+      if (mine) out.push({ date: x.date, amount: mine, label: `${x.title} · ${g.name}`, categoryId: g.categoryId, source: 'group', id: x.id })
+    }
+  }
   return out.sort((a, b) => (a.date < b.date ? 1 : -1))
 }
 
