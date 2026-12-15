@@ -54,9 +54,13 @@ export function searchAll(st: State, query: string, limit = 40): Hit[] {
   for (const a of st.assets) add({ kind: 'asset', id: a.id, title: a.name, sub: [a.make, a.model, a.identifier].filter(Boolean).join(' ') || 'Asset', tab: 'assets', focus: a.id }, [a.make, a.model, a.identifier, a.notes].join(' '))
   for (const s of st.subscriptions) add({ kind: 'subscription', id: s.id, title: s.name, sub: `Subscription · ${s.status}`, tab: 'money', focus: s.id }, [s.notes, s.paymentLabel].join(' '))
   for (const i of st.incomes) add({ kind: 'income', id: i.id, title: i.name, sub: 'Income', tab: 'money', focus: i.id }, i.notes ?? '')
-  for (const e of st.manualExpenses) add({ kind: 'expense', id: e.id, title: e.note || 'Expense', sub: `Expense · ${nice(e.date, true)} · ${e.amount}`, tab: 'money', focus: e.id }, cat.get(e.categoryId ?? '') ?? '')
+  for (const e of st.manualExpenses) add({ kind: 'expense', id: e.id, title: e.note || 'Expense', sub: `Expense · ${nice(e.date, true)} · ${fmtAmount(e.amount, st.settings.currency)}`, tab: 'money', focus: e.id }, cat.get(e.categoryId ?? '') ?? '')
   for (const p of st.plans) add({ kind: 'plan', id: p.id, title: p.name, sub: 'Plan', tab: 'tasks', focus: 'plans' }, '')
   for (const h of st.habits ?? []) add({ kind: 'habit', id: h.id, title: h.name, sub: 'Habit', tab: 'track', focus: h.id }, '')
   for (const g of st.savingsGoals ?? []) add({ kind: 'goal', id: g.id, title: g.name, sub: 'Savings goal', tab: 'money', focus: g.id }, '')
   return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit)
+}
+
+function fmtAmount(n: number, currency = 'INR') {
+  try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n) } catch { return String(n) }
 }
