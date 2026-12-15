@@ -299,6 +299,87 @@ export interface SavingsGoal {
   createdAt: string
 }
 
+/** Someone you lend to or borrow from. Balance > 0: they owe you; < 0: you owe them. */
+export interface MoneyPerson {
+  id: string
+  name: string
+  /** when they said they would pay back */
+  dueDate?: string
+  note?: string
+  entries: PersonEntry[]
+  createdAt: string
+}
+
+/** lent: you gave them money; repaid: they paid you back; borrowed: they gave you money; paid: you paid them back */
+export type PersonEntryKind = 'lent' | 'repaid' | 'borrowed' | 'paid'
+
+export interface PersonEntry {
+  id: string
+  date: string
+  kind: PersonEntryKind
+  amount: number
+  note?: string
+  /** set when the entry came from settling a group */
+  groupId?: string
+}
+
+/** A shared-expense group, e.g. "Ooty trip". Member 'me' is always you. */
+export interface ExpenseGroup {
+  id: string
+  name: string
+  members: GroupMember[]
+  expenses: GroupExpense[]
+  /** count your share of each expense in your spending (reports, budgets) */
+  countMyShare: boolean
+  categoryId?: string
+  archived?: boolean
+  createdAt: string
+}
+
+export interface GroupMember {
+  id: string
+  name: string
+}
+
+export interface GroupExpense {
+  id: string
+  date: string
+  title: string
+  amount: number
+  /** member id who paid */
+  paidBy: string
+  /** expense: split among members; settle: paidBy paid `to` back */
+  kind: 'expense' | 'settle'
+  /** equal split among these members (expense) */
+  among?: string[]
+  /** exact amounts per member instead of an equal split */
+  shares?: Record<string, number>
+  /** settle: who received the money */
+  to?: string
+}
+
+export type TradeMarket = 'stocks' | 'fno' | 'crypto' | 'forex' | 'commodity' | 'mf' | 'other'
+
+export interface Trade {
+  id: string
+  symbol: string
+  market: TradeMarket
+  /** long = buy first, short = sell first */
+  side: 'long' | 'short'
+  qty: number
+  entryPrice: number
+  entryDate: string
+  exitPrice?: number
+  exitDate?: string
+  /** brokerage, taxes and other charges for the whole trade */
+  fees?: number
+  /** latest price you entered for an open trade */
+  lastPrice?: number
+  strategy?: string
+  notes?: string
+  createdAt: string
+}
+
 export interface WeekReview {
   /** Monday of the week, 'YYYY-MM-DD' */
   id: string
@@ -319,6 +400,9 @@ export interface State {
   habits: Habit[]
   focusSessions: FocusSession[]
   savingsGoals: SavingsGoal[]
+  people: MoneyPerson[]
+  groups: ExpenseGroup[]
+  trades: Trade[]
   reviews: WeekReview[]
   notifications: AppNotification[]
   settings: Settings

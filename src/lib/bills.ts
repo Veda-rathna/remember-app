@@ -91,7 +91,7 @@ export function monthReport(st: State, month: string): MonthReport {
   }
   for (const e of cur) row(e.categoryId).amount += e.amount
   for (const e of prev) row(e.categoryId).prev += e.amount
-  const bySource = { task: 0, service: 0, subscription: 0, manual: 0 } as MonthReport['bySource']
+  const bySource = { task: 0, service: 0, subscription: 0, manual: 0, group: 0 } as MonthReport['bySource']
   for (const e of cur) bySource[e.source] += e.amount
   const days = diffDays(from, to) + 1
   const daily = Array.from({ length: days }, () => 0)
