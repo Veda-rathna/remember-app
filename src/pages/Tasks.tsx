@@ -3,7 +3,7 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, ask } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
@@ -158,6 +158,8 @@ export default function Tasks() {
   const [edit, setEdit] = useState<Task | null>(null)
   const [complete, setComplete] = useState<Task | null>(null)
   const ref = today()
+  usePageAdd(tab === 'plans' ? 'Import schedule' : 'New task',
+    () => (tab === 'plans' ? setImporting(true) : window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))))
 
   useEffect(() => {
     const t = focus && state.tasks.find((x) => x.id === focus)
@@ -199,7 +201,7 @@ export default function Tasks() {
         </div>
       )}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use + Add to create one.</p></Empty> : (
+      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use New task to create one.</p></Empty> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)

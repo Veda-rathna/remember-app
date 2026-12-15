@@ -9,7 +9,7 @@ import { labelTime, weekStart } from '../lib/calendar'
 import { HABIT_DURATION, toMin } from '../lib/schedule'
 import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
-import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, ask } from '../ui'
+import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import './Track.css'
 
@@ -86,13 +86,13 @@ function Habits() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(ref, i - 6))
   const tap = (h: Habit, d: string, step = 1) => update((x) => { const i = x.habits.findIndex((y) => y.id === h.id); x.habits[i] = checkIn(x.habits[i], d, step) })
   const heatFor = pick ? habits.filter((h) => h.id === pick) : habits
+  usePageAdd(showArchived ? null : 'New habit', () => setEdit(null))
   return (
     <>
       <div className="toolbar">
         <h2 className="section-title">Today <span className="count">{doneCount}/{todays.length}</span></h2>
         <span className="spacer" />
         {(state.habits ?? []).some((h) => h.archived) && <button className="btn ghost sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Active' : 'Archived'}</button>}
-        {habits.length > 0 && !showArchived && <button className="btn primary sm" onClick={() => setEdit(null)}>+ New habit</button>}
       </div>
       {habits.length === 0 ? (
         <Empty title={showArchived ? 'No archived habits' : 'Build a habit'}><p>Add something you want to do regularly, like a walk, reading or drinking water. Tap it each day to keep your streak going.</p>

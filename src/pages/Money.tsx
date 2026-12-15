@@ -5,7 +5,7 @@ import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, period
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, ask } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -292,9 +292,10 @@ export default function Money() {
   const monthlySubs = live.reduce((t, s) => t + monthlyEquivalent(s), 0)
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
   const [addingGoal, setAddingGoal] = useState(false)
-  // expenses, income and subscriptions are added from the Add button in the header; budgets and goals only here
-  const addLabel = view === 'goals' ? '+ New goal' : view === 'budgets' ? '+ New budget' : null
+  // the header add button follows the open view
+  const addLabel = view === 'goals' ? 'New goal' : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
   const add = () => (view === 'goals' ? setAddingGoal(true) : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
+  usePageAdd(addLabel, add)
 
   return (
     <div className="page">
@@ -302,7 +303,6 @@ export default function Money() {
         <div className="tabs scroll-x" role="tablist">
           {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>)}
         </div>
-        {addLabel && <><span className="spacer" /><button className="btn primary" onClick={add}>{addLabel}</button></>}
       </div>
 
       <div key={view} className="fade-in">

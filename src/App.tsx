@@ -6,7 +6,7 @@ import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
 import { FocusProvider } from './focusTimer'
-import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type ShellModal, type Tab } from './ui'
+import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 
@@ -43,6 +43,13 @@ const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t
 /** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
 const fromUrl = (t: string | null, focus?: string): Tab | null => (t === 'more' ? (focus === 'settings' ? 'settings' : 'notifications') : isTab(t) ? t : null)
 type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'
+/** The add button each page starts with, before the page itself loads and sets its own. */
+const DEFAULT_ADD: Partial<Record<Tab, { label: string; kind: Exclude<AddKind, null> }>> = {
+  home: { label: 'Add', kind: 'menu' },
+  tasks: { label: 'New task', kind: 'task' },
+  assets: { label: 'New asset', kind: 'asset' },
+  money: { label: 'Add expense', kind: 'expense' },
+}
 
 const SYNC_LABEL = { loading: 'Loading', saving: 'Saving', offline: 'Offline', error: 'Not saved', saved: '' } as const
 const GOOGLE_MSG: Record<string, string> = {
@@ -73,6 +80,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
   const [panelView, setPanelView] = useState<'today' | 'focus'>('today')
+  const [pageAdd, setPageAdd] = useState<PageAdd | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -193,11 +201,19 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = PAGES[tab]
+  // each page has its own add button; a page can change it (or hide it) with usePageAdd
+  const ownAdd = pageAdd ? (pageAdd.label ? pageAdd : null) : DEFAULT_ADD[tab]
+  const addLabel = ownAdd?.label
+  const runAdd = () => {
+    if (!ownAdd) return
+    if ('kind' in ownAdd) setAdd(add === ownAdd.kind ? null : ownAdd.kind)
+    else ownAdd.run()
+  }
   // the calendar needs the width, so there the panel opens only on request
   const showPanel = wide && (tab === 'calendar' ? calPanel : panel)
 
   return (
-    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal }}>
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal, setPageAdd }}>
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
           <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
@@ -212,7 +228,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 </button>}
                 {wide && <button className={showPanel ? 'bell on' : 'bell'} aria-pressed={showPanel} aria-label="Today and focus panel" title="Today and focus panel"
                   onClick={() => (tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}><LineIcon name="sidePanel" /></button>}
-                <button className="btn primary sm add-btn" onClick={() => setAdd(add === 'menu' ? null : 'menu')}><LineIcon name="plus" size={18} /> Add</button>
+                {addLabel && <button className="btn primary sm add-btn" onClick={runAdd}><LineIcon name="plus" size={18} /> {addLabel}</button>}
               </span>
             </header>
             <div className="page-wrap" key={tab + (focus ?? '')}>
@@ -221,7 +237,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
           </main>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
-          {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><LineIcon name="plus" size={22} /><span className="fab-text">Add</span></button>}
+          {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
