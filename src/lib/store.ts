@@ -290,6 +290,8 @@ export function sampleState(): State {
     { id: uid(), title: 'Buy tiles for bathroom', categoryId: 'shopping', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: t },
     { id: uid(), title: 'Renew trade licence', categoryId: 'bills', priority: 'high', status: 'active', reminders: [0], history: [], createdAt: t },
   ]
+  // sample tasks are never sent to Google Calendar
+  s.tasks = s.tasks.map((x) => ({ ...x, sample: true }))
   s.subscriptions = [
     { id: uid(), name: 'Mobile postpaid', amount: 399, cycleEvery: 1, cycleUnit: 'month', nextRenewal: addDays(t, 5), status: 'active', categoryId: 'bills', reminders: [3, 1], payments: [{ id: uid(), date: addMonths(addDays(t, 5), -1), amount: 399 }], createdAt: t },
     { id: uid(), name: 'Music streaming', amount: 119, cycleEvery: 1, cycleUnit: 'month', nextRenewal: addDays(t, 2), trialEnds: addDays(t, 2), status: 'trial', categoryId: 'entertainment', reminders: [3, 1], payments: [], createdAt: t },

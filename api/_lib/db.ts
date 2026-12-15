@@ -75,6 +75,22 @@ const SCHEMA = [
      created_at timestamptz not null default now()
    )`,
   `create index if not exists attachments_user on attachments (user_id)`,
+  // Google sync safety: separate "Remember" calendar, review before the first sync, pause, undo.
+  // Existing connections start in 'review' so nothing syncs again until the person checks it.
+  `alter table google_accounts add column if not exists app_calendar text not null default ''`,
+  `alter table google_accounts add column if not exists mode text not null default 'review'`,
+  `alter table google_accounts add column if not exists allow_new integer not null default 0`,
+  `alter table google_accounts add column if not exists scope text not null default ''`,
+  `alter table gcal_links add column if not exists cal text not null default 'primary'`,
+  `create table if not exists gcal_journal (
+     id bigserial primary key,
+     user_id uuid not null references users(id) on delete cascade,
+     at timestamptz not null default now(),
+     summary jsonb not null,
+     ops jsonb not null,
+     undone boolean not null default false
+   )`,
+  `create index if not exists gcal_journal_user on gcal_journal (user_id, id desc)`,
 ]
 
 async function connect(): Promise<Query> {

@@ -53,11 +53,26 @@ export const api = {
   googleStatus: () => call<GoogleStatus>('GET', '/api/google/status'),
   googleSync: () => call<{ pulled: number; pushed: number; removed: number; changed: boolean }>('POST', '/api/google/sync', {}),
   googleDisconnect: () => call<{ ok: true }>('POST', '/api/google/disconnect', {}),
+  googlePreview: () => call<GooglePreview>('POST', '/api/google/preview', {}),
+  googleStart: (allow: number) => call<{ pulled: number; pushed: number; removed: number; changed: boolean; paused?: string }>('POST', '/api/google/start', { allow }),
+  googlePause: () => call<{ ok: true }>('POST', '/api/google/pause', {}),
+  googleUndo: () => call<{ google: number; local: number }>('POST', '/api/google/undo', {}),
+  googleRemove: (tasks: boolean) => call<{ removed: number; tasks: number }>('POST', '/api/google/remove', { tasks }),
   uploadFile: (name: string, type: string, data: string) => call<Attachment>('POST', '/api/attachments', { name, type, data }),
   deleteFile: (id: string) => call<{ ok: true }>('DELETE', `/api/attachments?id=${encodeURIComponent(id)}`),
 }
 
-export interface GoogleStatus { configured: boolean; connected: boolean; email: string; lastSync: string | null; lastError: string | null }
+export interface GoogleStatus {
+  configured: boolean; connected: boolean; email: string; lastSync: string | null; lastError: string | null
+  /** review: waiting for the person to check the first sync; on: syncing; paused */
+  mode?: 'review' | 'on' | 'paused'; needsReconnect?: boolean; calendar?: string; hasCalendar?: boolean
+  last?: { id: number; at: string; summary: { pulled: number; pushed: number; removed: number }; undone: boolean } | null
+}
+export interface GooglePreview {
+  toGoogle: { create: number; update: number; remove: number; move: number; titles: string[] }
+  fromGoogle: { add: number; update: number; titles: string[] }
+  calendar: string; needsReconnect: boolean
+}
 
 type Item = { id: string }
 const isIdList = (v: unknown): v is Item[] =>

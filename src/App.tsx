@@ -46,7 +46,7 @@ type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' |
 
 const SYNC_LABEL = { loading: 'Loading', saving: 'Saving', offline: 'Offline', error: 'Not saved', saved: '' } as const
 const GOOGLE_MSG: Record<string, string> = {
-  connected: 'Google Calendar connected. Syncing now.', cancelled: 'Google Calendar was not connected.',
+  connected: 'Google Calendar connected. Check what will sync, then start it.', cancelled: 'Google Calendar was not connected.',
   failed: 'Could not connect Google Calendar. Please try again.', 'not-configured': 'Google sync is not set up on the server yet.',
 }
 
@@ -120,28 +120,33 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     api.googleStatus().then(setGoogle).catch(() => setGoogle(null))
   }, [ready, start.google, toast])
   const syncing = useRef(false)
+  // only sync automatically once the person has checked and started it
+  const googleOn = !!google?.connected && (google.mode ?? 'on') === 'on'
   const googleSync = useCallback(async () => {
     if (syncing.current || !navigator.onLine) return
     syncing.current = true
     try {
-      const r = await api.googleSync()
+      const r = await api.googleSync() as Awaited<ReturnType<typeof api.googleSync>> & { paused?: string }
       if (r.changed) refresh()
-      setGoogle((g) => (g ? { ...g, lastSync: new Date().toISOString(), lastError: null } : g))
+      if (r.paused) setGoogle(await api.googleStatus().catch(() => null))
+      else setGoogle((g) => (g ? { ...g, lastSync: new Date().toISOString(), lastError: null } : g))
     } catch (e) {
-      setGoogle((g) => (g ? { ...g, lastError: (e as Error).message } : g))
+      // paused or waiting for review on the server: pick up the real state
+      if ((e as { status?: number }).status === 423) setGoogle(await api.googleStatus().catch(() => null))
+      else setGoogle((g) => (g ? { ...g, lastError: (e as Error).message } : g))
     } finally { syncing.current = false }
   }, [refresh])
   useEffect(() => {
-    if (!google?.connected || status !== 'saved') return
+    if (!googleOn || status !== 'saved') return
     const t = setTimeout(googleSync, 6000)
     return () => clearTimeout(t)
-  }, [google?.connected, status, state.tasks, googleSync])
+  }, [googleOn, status, state.tasks, googleSync])
   useEffect(() => {
-    if (!google?.connected) return
+    if (!googleOn) return
     void googleSync()
     const t = setInterval(() => document.visibilityState === 'visible' && googleSync(), 5 * 60_000)
     return () => clearInterval(t)
-  }, [google?.connected, googleSync])
+  }, [googleOn, googleSync])
 
   // Reminder engine while the app is open, autopay, and the device time zone for server reminders.
   useEffect(() => {

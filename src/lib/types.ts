@@ -67,6 +67,8 @@ export interface Task {
   autopay?: boolean
   /** came from Google Calendar */
   source?: 'google'
+  /** made by "Show me with sample data"; never sent to Google Calendar */
+  sample?: boolean
 }
 
 export interface Attachment {
