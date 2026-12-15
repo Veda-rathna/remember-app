@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
-import { Field, LineIcon, OffsetsInput, stagger, useApp } from '../ui'
+import { Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
+import { ColorInput, Select } from '../inputs'
 import { AppSettings, GoogleSettings, NotifySettings } from './SettingsMore'
 
 function Notifications() {
@@ -76,9 +77,9 @@ export function Settings() {
       <div className="card">
         <div className="grid2">
           <Field label="Currency">
-            <select value={state.settings.currency} onChange={(e) => update((d) => { d.settings.currency = e.target.value })}>
+            <Select value={state.settings.currency} onChange={(e) => update((d) => { d.settings.currency = e.target.value })}>
               {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'LKR', 'MYR'].map((c) => <option key={c}>{c}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label="Default task reminders (days before)"><OffsetsInput value={state.settings.taskReminders} onChange={(v) => update((d) => { d.settings.taskReminders = v })} /></Field>
           <Field label="Default subscription reminders (days before)"><OffsetsInput value={state.settings.subReminders} onChange={(v) => update((d) => { d.settings.subReminders = v })} /></Field>
@@ -90,7 +91,7 @@ export function Settings() {
         <div className="chips">
           {state.categories.map((c) => (
             <span key={c.id} className="chip">
-              <input type="color" value={c.color} aria-label={`${c.name} colour`} onChange={(e) => update((d) => { d.categories.find((x) => x.id === c.id)!.color = e.target.value })} />
+              <ColorInput value={c.color} label={`${c.name} colour`} onChange={(v) => update((d) => { d.categories.find((x) => x.id === c.id)!.color = v })} />
               {c.name}
               <button className="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => update((d) => { d.categories = d.categories.filter((x) => x.id !== c.id) })}><LineIcon name="close" size={16} /></button>
             </span>
@@ -113,12 +114,12 @@ export function Settings() {
             if (!f) return
             try {
               const s = validateImport(JSON.parse(await f.text()))
-              if (confirm('Replace all current data with this backup?')) { replace(s); toast('Backup restored') }
-            } catch (err) { alert((err as Error).message) }
+              if (await ask({ title: 'Restore this backup?', body: 'All current data in your account is replaced with the data in the file.', ok: 'Replace my data', danger: true })) { replace(s); toast('Backup restored') }
+            } catch (err) { void tell('This file cannot be restored', (err as Error).message) }
             e.target.value = ''
           }} />
           <span className="spacer" />
-          <button className="btn danger ghost" onClick={() => { if (confirm('Erase ALL data in your account, on every device? This cannot be undone.')) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
+          <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Erase all data?', body: 'Everything in your account is erased, on every device. This cannot be undone. Download a backup first if you may need it.', ok: 'Erase everything', danger: true })) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
         </div>
       </div>
       <p className="hint">Remember · signed in as {user?.email} · {addDays(today(), 0)}</p>

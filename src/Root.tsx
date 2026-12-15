@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import App, { Splash } from './App'
 import { api, type User } from './lib/sync'
 import { clearCache } from './lib/store'
+import { ask } from './ui'
 
 const Login = lazy(() => import('./pages/Login'))
 
@@ -26,7 +27,7 @@ export default function Root() {
   const onSignedOut = useCallback(() => { localStorage.removeItem(USER_KEY); setUser(null) }, [])
   const signOut = useCallback(async (flush: () => Promise<boolean>) => {
     const saved = await flush().catch(() => false)
-    if (!saved && !confirm('Some changes have not reached the server yet (no internet?). Sign out anyway and lose them?')) return
+    if (!saved && !(await ask({ title: 'Sign out and lose unsaved changes?', body: 'Some changes have not reached the server yet. Maybe there is no internet. If you sign out now, they are lost.', ok: 'Sign out anyway', cancel: 'Stay signed in', danger: true }))) return
     await api.logout().catch(() => {})
     if (user) clearCache(user.id)
     onSignedOut()

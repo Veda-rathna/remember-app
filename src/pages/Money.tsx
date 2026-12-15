@@ -3,9 +3,9 @@ import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from 
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
-import { AmountInput, DateInput, NumberInput } from '../inputs'
+import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, ask } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -18,7 +18,7 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
   return (
     <Modal title={sub ? 'Edit subscription' : 'New subscription'} onClose={onClose}
       footer={<>
-        {sub && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this subscription and its payments?')) { update((d) => { d.subscriptions = d.subscriptions.filter((x) => x.id !== s.id) }); onClose() } }}>Delete</button>}
+        {sub && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this subscription?', body: 'Its payment history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.subscriptions = d.subscriptions.filter((x) => x.id !== s.id) }); onClose() } }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => {
           const out = { ...s, name: s.name.trim(), anchorDay: anchorDayOf(s.nextRenewal) }
@@ -29,17 +29,17 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
       <div className="grid2">
         <Field label="Amount"><AmountInput currency={state.settings.currency} value={s.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
         <Field label="Status">
-          <select value={s.status} onChange={(e) => set({ status: e.target.value as SubStatus, cancelledAt: e.target.value === 'cancelled' ? today() : undefined })}>
+          <Select value={s.status} onChange={(e) => set({ status: e.target.value as SubStatus, cancelledAt: e.target.value === 'cancelled' ? today() : undefined })}>
             <option value="trial">Free trial</option><option value="active">Active</option><option value="paused">Paused</option><option value="cancelled">Cancelled</option>
-          </select>
+          </Select>
         </Field>
       </div>
       <div className="repeat-box">
         <span>Billed every</span>
         <NumberInput label="Billed every how many" min={1} max={99} value={s.cycleEvery} onChange={(v) => set({ cycleEvery: v ?? 1 })} />
-        <select value={s.cycleUnit} onChange={(e) => set({ cycleUnit: e.target.value as Unit })}>
+        <Select value={s.cycleUnit} onChange={(e) => set({ cycleUnit: e.target.value as Unit })}>
           <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
-        </select>
+        </Select>
         <span className="hint">(3 months = quarterly)</span>
       </div>
       <div className="grid2">
@@ -74,7 +74,7 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
   return (
     <Modal title={income ? 'Edit income' : 'Add income'} onClose={onClose}
       footer={<>
-        {income && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this income and its history?')) { update((d) => { d.incomes = d.incomes.filter((x) => x.id !== i.id) }); onClose() } }}>Delete</button>}
+        {income && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this income?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.incomes = d.incomes.filter((x) => x.id !== i.id) }); onClose() } }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => {
           let out: IncomeSource = repeat
@@ -98,9 +98,9 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
         <div className="repeat-box">
           <span>Every</span>
           <NumberInput label="Every how many" min={1} max={99} value={i.every ?? 1} onChange={(v) => set({ every: v ?? 1 })} />
-          <select value={i.unit ?? 'month'} onChange={(e) => set({ unit: e.target.value as Unit })}>
+          <Select value={i.unit ?? 'month'} onChange={(e) => set({ unit: e.target.value as Unit })}>
             <option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
-          </select>
+          </Select>
           <span>next on</span>
           <DateInput optional label="Next payment date" value={i.nextDate} onChange={(v) => set({ nextDate: v })} />
         </div>
@@ -183,10 +183,10 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         </div>
       )}
       <div className="grid2">
-        <Field label="Applies to"><select value={b.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
+        <Field label="Applies to"><Select value={b.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value || undefined })}>
           <option value="">All spending</option>
           {state.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select></Field>
+        </Select></Field>
         <Field label="Limit"><AmountInput currency={state.settings.currency} value={b.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       </div>
       <Field label="Name (optional)"><input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Diwali shopping" /></Field>

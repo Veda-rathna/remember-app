@@ -4,7 +4,7 @@ import { fmtDuration } from '../lib/focus'
 import { allTags, normTag } from '../lib/search'
 import { api } from '../lib/sync'
 import type { Attachment, Task } from '../lib/types'
-import { Field, LineIcon, useApp } from '../ui'
+import { Field, LineIcon, useApp, ask } from '../ui'
 import { AmountInput } from '../inputs'
 
 export function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -50,7 +50,7 @@ export function Attachments({ value, onChange }: { value: Attachment[]; onChange
     setBusy(false)
   }
   const remove = async (a: Attachment) => {
-    if (!confirm(`Remove ${a.name}?`)) return
+    if (!(await ask({ title: `Remove ${a.name}?`, body: 'The file is deleted from your account.', ok: 'Remove', danger: true }))) return
     await api.deleteFile(a.id).catch(() => {})
     onChange(value.filter((x) => x.id !== a.id))
   }

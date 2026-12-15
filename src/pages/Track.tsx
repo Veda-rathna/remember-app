@@ -9,8 +9,8 @@ import { labelTime, weekStart } from '../lib/calendar'
 import { HABIT_DURATION, toMin } from '../lib/schedule'
 import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
-import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp } from '../ui'
-import { DateButton, DurationInput, NumberInput, TimeInput } from '../inputs'
+import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, ask } from '../ui'
+import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import './Track.css'
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
@@ -34,7 +34,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
   return (
     <Modal title={habit ? 'Edit habit' : 'New habit'} onClose={onClose}
       footer={<>
-        {habit && <button className="btn danger ghost" onClick={() => { if (confirm('Delete this habit and its history?')) { update((d) => { d.habits = d.habits.filter((x) => x.id !== h.id) }); onClose() } }}>Delete</button>}
+        {habit && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this habit?', body: 'Its check-ins and streaks are deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.habits = d.habits.filter((x) => x.id !== h.id) }); onClose() } }}>Delete</button>}
         {habit && <button className="btn ghost" onClick={() => { update((d) => { const x = d.habits.find((y) => y.id === h.id); if (x) x.archived = !x.archived }); onClose() }}>{habit.archived ? 'Restore' : 'Archive'}</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!h.name.trim()} onClick={save}>Save</button>
       </>}>
@@ -129,9 +129,9 @@ function Habits() {
       {habits.length > 0 && (
         <div className="card enter heat-card">
           <div className="toolbar"><h3 className="sub-title">Last 18 weeks</h3><span className="spacer" />
-            <select value={pick ?? ''} onChange={(e) => setPick(e.target.value || undefined)} aria-label="Habit">
+            <Select value={pick ?? ''} onChange={(e) => setPick(e.target.value || undefined)} aria-label="Habit">
               <option value="">All habits</option>{habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-            </select>
+            </Select>
           </div>
           <Heat habits={heatFor} refDate={ref} />
           <div className="heat-legend"><span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}<span>More</span>
@@ -179,10 +179,10 @@ function FocusView() {
           {f.active && <button className="btn ghost" onClick={f.reset}>Reset</button>}
         </div>
         <Field label="Working on">
-          <select value={f.timer.taskId ?? ''} onChange={(e) => f.setTask(e.target.value || undefined)}>
+          <Select value={f.timer.taskId ?? ''} onChange={(e) => f.setTask(e.target.value || undefined)}>
             <option value="">No task (just focus)</option>
             {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}{byTask.get(t.id) ? ` (${fmtDuration(byTask.get(t.id)!)})` : ''}</option>)}
-          </select>
+          </Select>
         </Field>
         {task && f.timer.mode !== 'focus' && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], ref) }); f.setTask(undefined) }}><LineIcon name="check" size={16} /> Mark “{task.title}” done</button>}
       </div>

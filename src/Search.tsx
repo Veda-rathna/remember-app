@@ -1,7 +1,7 @@
 // Search everything (Ctrl+K or the search button). "#tag" shows tasks with that tag.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allTags, searchAll, type HitKind } from './lib/search'
-import { Layer, LineIcon, type LineName, useApp, useDialog } from './ui'
+import { Layer, LineIcon, type LineName, useApp, useDialog, useExitAnimation } from './ui'
 import './Search.css'
 
 const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy' }
@@ -15,13 +15,15 @@ export default function Search({ onClose }: { onClose: () => void }) {
   const hits = useMemo(() => searchAll(state, q), [state, q])
   const tags = useMemo(() => allTags(state).slice(0, 12), [state])
   const box = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLDivElement>(null)
   useDialog(box, onClose)
+  useExitAnimation(back)
   useEffect(() => { input.current?.focus() }, [])
   useEffect(() => setSel(0), [q])
   const open = (i: number) => { const h = hits[i]; if (!h) return; go(h.tab, h.focus); onClose() }
   return (
     <Layer>
-      <div className="backdrop search-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="backdrop search-back" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         <div className="search-box" role="dialog" aria-modal="true" aria-label="Search everything" ref={box} tabIndex={-1}>
           <label className="search-field">
             <LineIcon name="search" size={20} />

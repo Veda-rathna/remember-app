@@ -10,8 +10,8 @@ import {
   HORIZON_DAYS, describeClash, niceStamp, findClashes, nextFreeSlot, planRecurrence, stateBlocks, taskBlocks, type Block, type Clash,
 } from '../lib/schedule'
 import type { Plan, State, Task } from '../lib/types'
-import { Empty, Field, IconText, LineIcon, Modal, Progress, stagger, useApp } from '../ui'
-import { DateInput, DurationInput, NumberInput, TimeInput } from '../inputs'
+import { Empty, Field, IconText, LineIcon, Modal, Progress, stagger, useApp, ask } from '../ui'
+import { DateInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 
 function download(name: string, text: string, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([text], { type }))
@@ -215,11 +215,11 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         <Field label="Default time" hint="For rows with no time. Empty = any time"><TimeInput optional value={o.defaultTime || undefined} onChange={(v) => setO({ ...o, defaultTime: v ?? '' })} /></Field>
         <Field label="Default length"><DurationInput value={o.defaultDuration} onChange={(v) => setO({ ...o, defaultDuration: v ?? 60 })} start={o.defaultTime || undefined} /></Field>
         <Field label="Deadlines">
-          <select value={o.deadlineMode} onChange={(e) => setO({ ...o, deadlineMode: e.target.value as ImportOptions['deadlineMode'] })}>
+          <Select value={o.deadlineMode} onChange={(e) => setO({ ...o, deadlineMode: e.target.value as ImportOptions['deadlineMode'] })}>
             <option value="off">Off, no deadlines</option>
             <option value="column">Only rows that give one</option>
             <option value="default">Every row (default below if empty)</option>
-          </select>
+          </Select>
         </Field>
         {o.deadlineMode === 'default' && (
           <Field label="Default deadline" hint="Days after the task day, and time">
@@ -242,16 +242,16 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
           <b>Select</b>
           <button className="btn ghost sm" onClick={() => setSel(allSel ? new Set() : new Set(rows.map((r) => r.id)))}>{allSel ? 'None' : 'All'}</button>
           {cats.length > 0 && (
-            <select className="sm-select" value="" onChange={(e) => setSel(new Set(rows.filter((r) => r.category.trim() === e.target.value).map((r) => r.id)))}>
+            <Select className="sm-select" value="" onChange={(e) => setSel(new Set(rows.filter((r) => r.category.trim() === e.target.value).map((r) => r.id)))}>
               <option value="">By category…</option>
               {cats.map((c) => <option key={c}>{c}</option>)}
-            </select>
+            </Select>
           )}
           <span className="muted small">{sel.size ? `${sel.size} selected` : 'Actions apply to all rows'}</span>
         </div>
         <div className="bulk-group">
           <b>Set</b>
-          <select className="sm-select" value={bulkCol} onChange={(e) => setBulkCol(e.target.value as Col)}>{COLS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
+          <Select className="sm-select" value={bulkCol} onChange={(e) => setBulkCol(e.target.value as Col)}>{COLS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</Select>
           <input className="sm-input" value={bulkVal} onChange={(e) => setBulkVal(e.target.value)} placeholder={COLS.find((c) => c.key === bulkCol)?.hint ?? 'value'} />
           <button className="btn ghost sm" onClick={() => setRows((rs) => rs.map((r) => (target.has(r.id) ? { ...r, [bulkCol]: bulkVal } : r)))}>Apply</button>
         </div>
@@ -263,7 +263,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         </div>
         <div className="bulk-group">
           <b>Find</b>
-          <select className="sm-select" value={frCol} onChange={(e) => setFrCol(e.target.value as Col | 'all')}><option value="all">All columns</option>{COLS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
+          <Select className="sm-select" value={frCol} onChange={(e) => setFrCol(e.target.value as Col | 'all')}><option value="all">All columns</option>{COLS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</Select>
           <input className="sm-input" value={find} onChange={(e) => setFind(e.target.value)} placeholder="find" />
           <input className="sm-input" value={repl} onChange={(e) => setRepl(e.target.value)} placeholder="replace with" />
           <button className="btn ghost sm" disabled={!find} onClick={() => { const r = findReplace(rows, frCol, find, repl, sel); setRows(r.rows); toast(`${r.count} replaced`) }}>Replace</button>
@@ -304,10 +304,10 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
                   {COLS.map((c) => (
                     <td key={c.key} className={res.errors[c.key] && !r.skip ? 'g-err' : ''} title={res.errors[c.key]}>
                       {c.key === 'repeat' ? (
-                        <select value={r.repeat} onChange={(e) => edit(r.id, 'repeat', e.target.value)}>
+                        <Select value={r.repeat} onChange={(e) => edit(r.id, 'repeat', e.target.value)}>
                           {!['', 'none', 'daily', 'weekly', 'weekdays', 'weekends'].includes(r.repeat) && <option value={r.repeat}>{r.repeat}</option>}
                           <option value="">none</option><option value="daily">daily</option><option value="weekly">weekly</option><option value="weekdays">weekdays</option><option value="weekends">weekends</option>
-                        </select>
+                        </Select>
                       ) : (
                         <input value={r[c.key]} onChange={(e) => edit(r.id, c.key, e.target.value)} placeholder={c.key === 'date' && res.date && !r.date ? res.date : c.key === 'time' && o.defaultTime ? o.defaultTime : ''} />
                       )}
@@ -394,8 +394,8 @@ function PlanCard({ plan, i }: { plan: Plan; i: number }) {
           <button className="btn ghost sm" onClick={() => { const n = Number(shift) || 0; if (!n) return; update((d) => { d.tasks = shiftPlan(plan.id, d.tasks, n) }); toast(`Open items moved ${n > 0 ? 'later' : 'earlier'} by ${Math.abs(n)} day${Math.abs(n) > 1 ? 's' : ''}`) }}>Shift days</button>
         </span>
         <button className="btn ghost sm" onClick={() => download(`${plan.name.replace(/[^\w-]+/g, '_')}.csv`, exportPlanCSV(plan, state.tasks, state.categories))}><IconText name="download" size={16}>Export CSV</IconText></button>
-        <button className="btn ghost sm danger" onClick={() => {
-          if (!confirm(`Delete the plan “${plan.name}” and its ${tasks.length} items?`)) return
+        <button className="btn ghost sm danger" onClick={async () => {
+          if (!(await ask({ title: `Delete the plan “${plan.name}”?`, body: `Its ${tasks.length} items are deleted too. You can undo this right after.`, ok: 'Delete plan', danger: true }))) return
           const snapshot: State = structuredClone(state)
           update((d) => { d.plans = d.plans.filter((x) => x.id !== plan.id); d.tasks = d.tasks.filter((t) => t.planId !== plan.id) })
           toast('Plan deleted', () => update((d) => { d.plans = snapshot.plans; d.tasks = snapshot.tasks }))

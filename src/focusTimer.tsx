@@ -56,7 +56,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const api = useMemo<FocusApi>(() => ({
     timer, now, left: remaining(timer, now),
     active: timer.running || timer.leftMs < lengthMs(timer.mode, s),
-    start: (taskId) => { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission(); setTimer(start(taskId !== undefined ? { ...timer, taskId } : timer)); setNow(Date.now()) },
+    start: (taskId) => { setTimer(start(taskId !== undefined ? { ...timer, taskId } : timer)); setNow(Date.now()) },
     pause: () => setTimer(pause(timer)),
     stop: () => finish(pause(timer), false),
     skip: () => finish(pause(timer), timer.mode !== 'focus'),
