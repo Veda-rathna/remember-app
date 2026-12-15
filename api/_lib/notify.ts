@@ -29,12 +29,13 @@ export function duePushes(raw: Partial<State>, now: Date, sent: Set<string>): Du
   const out: Due[] = []
   const add = (d: Due) => { if (!sent.has(d.key)) out.push(d) }
 
-  // 1. timed tasks: shortly before they start
+  // 1. timed tasks and habits: shortly before they start
   const lead = s.leadMin ?? 15
   for (const e of buildEvents(st, ref, ref, ref)) {
-    if (e.kind !== 'task' || e.start === undefined || e.done) continue
+    if ((e.kind !== 'task' && e.kind !== 'habit') || e.start === undefined || e.done) continue
     if (min >= e.start - lead && min < e.start + 10)
-      add({ key: `start:${e.refId}:${ref}:${e.start}`, title: e.title, body: `${min < e.start ? 'Starts' : 'Started'} at ${niceTime(`${String(Math.floor(e.start / 60)).padStart(2, '0')}:${String(e.start % 60).padStart(2, '0')}`)}`, url: '/?tab=calendar', tag: `start:${e.refId}` })
+      add({ key: `start:${e.refId}:${ref}:${e.start}`, title: e.title, body: `${e.kind === 'habit' ? 'Habit · ' : ''}${min < e.start ? 'Starts' : 'Started'} at ${niceTime(`${String(Math.floor(e.start / 60)).padStart(2, '0')}:${String(e.start % 60).padStart(2, '0')}`)}`,
+        url: e.kind === 'habit' ? `/?tab=track&focus=${e.refId}` : '/?tab=calendar', tag: `start:${e.refId}` })
   }
 
   // 2. morning brief

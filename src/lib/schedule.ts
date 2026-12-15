@@ -1,8 +1,29 @@
 // Time blocks, clash checks and the schedule health meter.
 import { addDays, addInterval, diffDays, nice, parse, today } from './dates.js'
-import type { Plan, Recurrence, RepeatKind, State, Task } from './types.js'
+import type { Habit, Plan, Recurrence, RepeatKind, State, Task } from './types.js'
 
 export const DEFAULT_DURATION = 60
+export const HABIT_DURATION = 30
+
+/** Prefix for block ids that come from habits, so they never collide with task ids. */
+export const HABIT_BLOCK = 'habit:'
+
+/** Dates between from and to (inclusive) on which a habit is planned. */
+export function habitDates(h: Pick<Habit, 'days' | 'createdAt' | 'archived'>, from: string, to: string): string[] {
+  if (h.archived) return []
+  const out: string[] = []
+  let d = from < h.createdAt ? h.createdAt : from
+  for (let g = 0; d <= to && g < 800; g++, d = addDays(d, 1)) if (!h.days?.length || h.days.includes(weekday(d))) out.push(d)
+  return out
+}
+
+/** Time blocks of a timed habit; untimed habits take no time on the calendar. */
+export function habitBlocks(h: Habit, from: string, to: string): Block[] {
+  if (!h.time) return []
+  const start = toMin(h.time)
+  const end = Math.min(24 * 60, start + Math.max(5, h.durationMin ?? HABIT_DURATION))
+  return habitDates(h, from, to).map((date) => ({ taskId: HABIT_BLOCK + h.id, title: h.name, date, start, end }))
+}
 
 export function weekday(date: string): number {
   const [y, m, d] = parse(date)
@@ -96,9 +117,12 @@ export function taskBlocks(t: BlockSource, from: string, to: string, dflt = DEFA
 export function stateBlocks(st: State, from: string, to: string, exclude?: Set<string>): Block[] {
   const paused = pausedPlanIds(st)
   const dflt = st.settings.defaultDurationMin ?? DEFAULT_DURATION
-  return st.tasks
+  const tasks = st.tasks
     .filter((t) => t.status === 'active' && !(t.planId && paused.has(t.planId)) && !exclude?.has(t.id))
     .flatMap((t) => taskBlocks(t, from, to, dflt))
+  // timed habits are busy time too, so clash checks and auto-plan keep clear of them
+  const habits = (st.habits ?? []).filter((h) => !exclude?.has(HABIT_BLOCK + h.id)).flatMap((h) => habitBlocks(h, from, to))
+  return [...tasks, ...habits]
 }
 
 export const overlaps = (a: Block, b: Block) => a.date === b.date && a.start < b.end && b.start < a.end

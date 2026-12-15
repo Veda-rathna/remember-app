@@ -101,6 +101,17 @@ describe('due pushes', () => {
     const due = duePushes(s, new Date('2026-12-15T03:00:00Z'), new Set()) // 08:30 IST
     expect(due.filter((d) => !d.silent).map((d) => d.title)).toEqual(['Call bank', 'Pay rent', '2 more reminders'])
   })
+  it('reminds shortly before a timed habit, not once it is done', () => {
+    const h = emptyState()
+    h.settings.timezone = 'Asia/Kolkata'
+    h.settings.briefMorning = ''
+    h.habits = [{ id: 'walk', name: 'Morning walk', color: '#fff', target: 1, log: {}, createdAt: '2026-12-01', time: '06:30' }]
+    const at = new Date('2026-12-15T00:50:00Z') // 06:20 IST
+    const due = duePushes(h, at, new Set()).find((d) => d.title === 'Morning walk')
+    expect(due).toMatchObject({ body: 'Habit · Starts at 6:30 AM', url: '/?tab=track&focus=walk' })
+    h.habits[0].log = { '2026-12-15': 1 }
+    expect(duePushes(h, at, new Set()).find((d) => d.title === 'Morning walk')).toBeUndefined()
+  })
   it('sends the evening nudge only when something is left', () => {
     s.settings.briefEvening = '20:30'
     const at = new Date('2026-12-15T15:05:00Z') // 20:35 IST

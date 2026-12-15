@@ -264,6 +264,10 @@ export interface Habit {
   days?: number[]
   /** times per day to count as done (e.g. 8 glasses of water) */
   target: number
+  /** optional time of day 'HH:mm'; timed habits show on the calendar and count as busy time */
+  time?: string
+  /** length in minutes for timed habits (default 30) */
+  durationMin?: number
   /** date -> count done that day */
   log: Record<string, number>
   archived?: boolean
