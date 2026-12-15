@@ -273,7 +273,7 @@ export default function Home() {
             <button className="btn primary" onClick={() => replace(sampleState())}>Show me with sample data</button>{' '}
             <button className="btn ghost" onClick={() => update((d) => { d.settings.onboarded = true })}>Start empty</button>
           </p>
-          <p className="hint">Your data is saved to your account. Use More, then Settings, then Backup to save a copy.</p>
+          <p className="hint">Your data is saved to your account. Use Settings, then Backup to save a copy.</p>
         </Empty>
       ) : (
         <>

@@ -23,7 +23,7 @@ export interface Ctx {
   open?: (what: ShellModal) => void
 }
 export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number }
-export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'more'
+export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'settings' | 'notifications'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
 export const useApp = () => useContext(AppCtx)
@@ -213,6 +213,7 @@ const LINE_ICONS = {
   assets: <><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
   money: <><path d="M3 7h18v10H3z" /><circle cx="12" cy="12" r="2.6" /><path d="M6 10v4M18 10v4" /></>,
   more: <><path d="M4 7h16M4 12h16M4 17h10" /></>,
+  settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></>,
   receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
   income: <><path d="M12 20V6M6.5 11.5 12 6l5.5 5.5" /><path d="M4 20h16" /></>,

@@ -16,7 +16,6 @@ function Notifications() {
   })
   return (
     <section>
-      <h2 className="sr-only">Notifications</h2>
       {list.length === 0 ? <p className="muted">No notifications. Reminders appear here as items come due.</p> : (
         <ul className="list">
           {list.slice(0, 60).map((n, k) => (
@@ -44,7 +43,7 @@ function Notifications() {
   )
 }
 
-function Settings() {
+export function Settings() {
   const { state, update, replace, toast, user, sync, signOut } = useApp()
   const file = useRef<HTMLInputElement>(null)
   const [newCat, setNewCat] = useState('')
@@ -58,7 +57,7 @@ function Settings() {
     update((d) => { d.settings.lastBackup = today() })
   }
   return (
-    <section>
+    <section className="page">
       <h2 className="section-title">Account</h2>
       <div className="card account-card">
         <div className="account-who">
@@ -73,7 +72,7 @@ function Settings() {
       <GoogleSettings />
       <AppSettings />
 
-      <h2 className="section-title">Settings</h2>
+      <h2 className="section-title">General</h2>
       <div className="card">
         <div className="grid2">
           <Field label="Currency">
@@ -127,22 +126,16 @@ function Settings() {
   )
 }
 
-export default function More() {
-  const { focus, state, update } = useApp()
-  const [view, setView] = useState<'notifications' | 'settings'>(focus === 'settings' ? 'settings' : 'notifications')
+/** Notifications page, opened from the bell. */
+export function NotificationsPage() {
+  const { state, update } = useApp()
   const unread = visibleNotifications(state.notifications, new Date().toISOString()).some((n) => !n.read)
   return (
     <div className="page">
-      <div className="toolbar">
-        <div className="tabs" role="tablist">
-          {(['notifications', 'settings'] as const).map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
-          ))}
-        </div>
-        {view === 'notifications' && unread && <><span className="spacer" />
-          <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button></>}
-      </div>
-      <div key={view} className="fade-in">{view === 'notifications' ? <Notifications /> : <Settings />}</div>
+      {unread && <div className="toolbar"><span className="spacer" />
+        <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button>
+      </div>}
+      <Notifications />
     </div>
   )
 }
