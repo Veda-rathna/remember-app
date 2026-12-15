@@ -232,7 +232,6 @@ export default function Home() {
     return { p, done, total: mine.length }
   })
   const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
-  const add = (detail: string) => window.dispatchEvent(new CustomEvent('remember:add', { detail }))
   const onboarding = empty && !state.settings.onboarded
 
   return (
@@ -243,21 +242,12 @@ export default function Home() {
           <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
           <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
         </div>
-        <div className="hh-quick" aria-label="Quick add">
-          <button className="qchip" onClick={() => add('expense')}><LineIcon name="receipt" size={16} />Expense</button>
-          <button className="qchip" onClick={() => add('income')}><LineIcon name="income" size={16} />Income</button>
-          <button className="qchip" onClick={() => add('task')}><LineIcon name="tasks" size={16} />Task</button>
-          <button className="qchip" onClick={() => go('assets')}><LineIcon name="assets" size={16} />Reading</button>
-          <button className="qchip" onClick={() => add('import')}><LineIcon name="scroll" size={16} />Plan</button>
-        </div>
       </section>
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
         <div className="ss"><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
         <div className="ss"><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>
-        <div className="ss"><span>Overdue</span><b className={overdue ? 'neg' : ''}><AnimatedNumber value={overdue} format={String} /></b></div>
-        <div className="ss"><span>Due in 7 days</span><b><AnimatedNumber value={week} format={String} /></b></div>
         <div className="ss"><span>Renewals, 30 days</span><b><AnimatedNumber value={renewals} format={fmtM} /></b></div>
         <div className="ss"><span>Subscriptions / month</span><b><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></b></div>
         {ob && overall && (

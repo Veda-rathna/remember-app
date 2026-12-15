@@ -291,7 +291,8 @@ export default function Money() {
   const monthlySubs = live.reduce((t, s) => t + monthlyEquivalent(s), 0)
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
   const [addingGoal, setAddingGoal] = useState(false)
-  const addLabel = { overview: '+ Add expense', report: '+ Add expense', bills: '+ Add subscription', goals: '+ New goal', budgets: '+ New budget', income: '+ Add income', expenses: '+ Add expense', subs: '+ Add subscription' }[view]
+  // expenses, income and subscriptions are added from the Add button in the header; budgets and goals only here
+  const addLabel = view === 'goals' ? '+ New goal' : view === 'budgets' ? '+ New budget' : null
   const add = () => (view === 'goals' ? setAddingGoal(true) : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
 
   return (
@@ -300,8 +301,7 @@ export default function Money() {
         <div className="tabs scroll-x" role="tablist">
           {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>)}
         </div>
-        <span className="spacer" />
-        <button className="btn primary" onClick={add}>{addLabel}</button>
+        {addLabel && <><span className="spacer" /><button className="btn primary" onClick={add}>{addLabel}</button></>}
       </div>
 
       <div key={view} className="fade-in">
