@@ -7,7 +7,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { ItemKind, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
-import { IconText, LineIcon, Modal, Pill, useApp, useDialog } from '../ui'
+import { IconText, LineIcon, Modal, Pill, useApp, useDialog, type LineName } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
 
@@ -89,7 +89,7 @@ export default function CalendarPage() {
   const now = useNow()
   const ref = today(now)
   const nowMin = now.getHours() * 60 + now.getMinutes()
-  const wide = useWide(1100)
+  const wide = useWide(1360)
   const phone = !useWide(700)
 
   const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? '3day' : 'week')
@@ -235,7 +235,7 @@ export default function CalendarPage() {
       else if (e.key === 't') setCursor(ref)
       else if (e.key === 'ArrowLeft' || e.key === 'j') setCursor(stepView(view, cursor, -1))
       else if (e.key === 'ArrowRight' || e.key === 'k') setCursor(stepView(view, cursor, 1))
-      else if (e.key === 'n') { e.preventDefault(); phone ? setQuickOpen(true) : document.querySelector<HTMLInputElement>('.qa-input')?.focus() }
+      else if (e.key === 'n') { e.preventDefault(); setQuickOpen(true) }
       else if (e.key === '/') { e.preventDefault(); setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
       else return
     }
@@ -247,10 +247,22 @@ export default function CalendarPage() {
   const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 Days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
 
   const todayBtn = <button className="btn ghost sm" onClick={() => { setCursor(ref); setSelDay(ref) }}>Today</button>
-  const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
+  const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
+  const closeSearch = () => { setQuery(''); setSearchOpen(false) }
+  const search = searchOpen || query ? (
+    <label className="cal-search-wrap"><LineIcon name="search" size={16} /><input className="cal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" aria-label="Search events"
+      onKeyDown={(e) => { if (e.key === 'Escape') closeSearch() }} onBlur={() => { if (!query.trim()) setSearchOpen(false) }} autoFocus />
+      <button className="icon-btn" aria-label="Close search" onMouseDown={(e) => e.preventDefault()} onClick={closeSearch}><LineIcon name="close" size={16} /></button></label>
+  ) : <button className="btn ghost sm icon-only" aria-label="Search events" title="Search events (/)" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>
+  const viewTabs = (
+    <div className="calx-views" role="tablist" aria-label="Calendar view">
+      {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3D' : l}</button>)}
+    </div>
+  )
+  const filters = <CalFilters hidden={hidden} setHidden={setHidden} showDone={showDone} setShowDone={setShowDone} />
   const side = (
-    <Sidebar cursor={cursor} refDate={ref} range={range} onPick={(d) => { setCursor(d); setSelDay(d); setDrawer(false) }} hidden={hidden} setHidden={setHidden}
-      showDone={showDone} setShowDone={setShowDone} onChipDown={startChipDrag} onOpenTask={(t) => setForm({ task: t })} dropDate={drag?.moved ? drag.target?.date : undefined} />
+    <Sidebar cursor={cursor} refDate={ref} range={range} onPick={(d) => { setCursor(d); setSelDay(d); setDrawer(false) }}
+      onChipDown={startChipDrag} onOpenTask={(t) => setForm({ task: t })} dropDate={drag?.moved ? drag.target?.date : undefined} />
   )
 
   let body: ReactNode
@@ -268,29 +280,29 @@ export default function CalendarPage() {
       {wide && <aside className="calx-side">{side}</aside>}
       <section className="calx-main">
         <div className="calx-bar">
-          {!(phone && searchOpen) && <div className="calx-nav">
-            <button className="btn ghost sm icon-only" aria-label="Previous" onClick={() => setCursor(stepView(view, cursor, -1))}><LineIcon name="chevLeft" size={18} /></button>
-            {!phone && todayBtn}
-            <button className="btn ghost sm icon-only" aria-label="Next" onClick={() => setCursor(stepView(view, cursor, 1))}><LineIcon name="chevRight" size={18} /></button>
-          </div>}
-          {!(phone && searchOpen) && <h2 className="calx-title">{query.trim() ? 'Search' : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>}
-          {!(phone && searchOpen) && <span className="spacer" />}
-          {!phone && <QuickAddInput onAdd={() => undefined} />}
-          {!phone || searchOpen ? (
-            <label className="cal-search-wrap"><LineIcon name="search" size={16} /><input className="cal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" aria-label="Search events"
-              onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setSearchOpen(false) } }} autoFocus={phone} />{phone && <button className="icon-btn" aria-label="Close search" onClick={() => { setQuery(''); setSearchOpen(false) }}><LineIcon name="close" size={16} /></button>}</label>
-          ) : null}
+          {!(phone && searchOpen) && <>
+            <div className="calx-nav">
+              <button className="btn ghost sm icon-only" aria-label="Previous" onClick={() => setCursor(stepView(view, cursor, -1))}><LineIcon name="chevLeft" size={18} /></button>
+              {!phone && todayBtn}
+              <button className="btn ghost sm icon-only" aria-label="Next" onClick={() => setCursor(stepView(view, cursor, 1))}><LineIcon name="chevRight" size={18} /></button>
+            </div>
+            <h2 className="calx-title">{query.trim() ? 'Search' : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>
+            <span className="spacer" />
+          </>}
+          {!phone && viewTabs}
+          {(!phone || searchOpen) && search}
+          {!phone && <Popover label="Show or hide calendars" icon="filter" badge={hidden.length + (showDone ? 1 : 0)}>{filters}</Popover>}
           {phone && !searchOpen && todayBtn}
           {!phone && !wide && panelBtn}
-          <button className="btn primary sm icon-only" aria-label="New event" onClick={() => (phone ? setQuickOpen(true) : openNew({ dueDate: view === 'day' ? cursor : ref }))}><LineIcon name="plus" size={18} /></button>
+          <button className="btn primary sm calx-new" aria-label="New event" title="New event (n)" onClick={() => setQuickOpen(true)}><LineIcon name="plus" size={18} />{!phone && <span>New</span>}</button>
         </div>
-        <div className="calx-row2">
-          <div className="calx-views tabs" role="tablist">
-            {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3 Day' : l}</button>)}
+        {phone && (
+          <div className="calx-row2">
+            {viewTabs}
+            {!searchOpen && <button className="btn ghost sm icon-only" aria-label="Search events" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>}
+            {panelBtn}
           </div>
-          {phone && !searchOpen && <button className="btn ghost sm icon-only" aria-label="Search" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>}
-          {phone && panelBtn}
-        </div>
+        )}
         <div className="calx-body">{body}</div>
       </section>
 
@@ -303,13 +315,19 @@ export default function CalendarPage() {
         <Sheet label="Tasks and calendars" className="sheet calx-drawer" onClose={() => setDrawer(false)}>
           <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => setDrawer(false)}><LineIcon name="close" size={20} /></button></div>
           {side}
+          {(phone || !wide) && <details className="cals"><summary>Calendars</summary>{filters}</details>}
         </Sheet>, document.body
       )}
       {quickOpen && createPortal(
-        <Sheet label="Quick add" className="sheet" onClose={() => setQuickOpen(false)}>
-          <h2>Quick add</h2>
+        <Sheet label="New event" className="sheet" focusFirst onClose={() => setQuickOpen(false)}>
+          <h2>New event</h2>
           <QuickAddInput autoFocus onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
-          <button className="btn ghost" onClick={() => setQuickOpen(false)}>Cancel</button>
+          <div className="qa-foot">
+            <button className="btn ghost sm" onClick={() => { setQuickOpen(false); openNew({ dueDate: view === 'day' ? cursor : ref }) }}>Full form</button>
+            <button className="btn ghost sm" onClick={() => { setQuickOpen(false); window.dispatchEvent(new CustomEvent('remember:add', { detail: 'menu' })) }}>Expense, bill or asset</button>
+            <span className="spacer" />
+            <button className="btn ghost sm" onClick={() => setQuickOpen(false)}>Cancel</button>
+          </div>
         </Sheet>, document.body
       )}
       {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
@@ -433,15 +451,15 @@ function MonthView({ days, cursor, refDate, byDay, phone, selDay, setSelDay, onP
   const month = cursor.slice(0, 7)
   const rows = 6
   const cellH = size.h ? (size.h - 26) / rows : 90
-  const fit = Math.max(0, Math.floor((cellH - 26) / 19))
+  // at most 3 items a day keeps the month readable; the rest sit behind "+N more"
+  const fit = Math.min(3, Math.max(0, Math.floor((cellH - 28) / 20)))
   const sel = byDay.get(selDay) ?? []
   return (
     <div className={`mv ${phone ? 'mv-phone' : ''}`}>
       <div className="mv-grid" ref={ref}>
-        <div className="mv-head"><span className="cw">W</span>{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
+        <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
           <div className="mv-row" key={r}>
-            <span className="cw">{isoWeek(days[r * 7])}</span>
             {days.slice(r * 7, r * 7 + 7).map((d) => {
               const list = byDay.get(d) ?? []
               const show = list.length > fit ? Math.max(0, fit - 1) : fit
@@ -453,7 +471,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, selDay, setSelDay, onP
                     <span className="mv-bars">{list.slice(0, 4).map((ev) => <i key={ev.key} style={{ background: ev.color }} className={ev.done ? 'done' : ''} />)}</span>
                   ) : (
                     <div className="mv-list">
-                      {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} />)}
+                      {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
                       {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>+{list.length - show} more</button>}
                     </div>
                   )}
@@ -551,9 +569,8 @@ function SearchResults({ query, refDate, visible, onOpen }: { query: string; ref
 /* =====================================================================
    Sidebar: mini month, calendars, tasks
    ===================================================================== */
-function Sidebar({ cursor, refDate, range, onPick, hidden, setHidden, showDone, setShowDone, onChipDown, onOpenTask, dropDate }: {
+function Sidebar({ cursor, refDate, range, onPick, onChipDown, onOpenTask, dropDate }: {
   cursor: string; refDate: string; range: { from: string; to: string }; onPick: (d: string) => void
-  hidden: string[]; setHidden: (v: string[]) => void; showDone: boolean; setShowDone: (v: boolean) => void
   onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void; dropDate?: string
 }) {
   const { state } = useApp()
@@ -561,8 +578,6 @@ function Sidebar({ cursor, refDate, range, onPick, hidden, setHidden, showDone, 
   useEffect(() => setM(monthStart(cursor)), [cursor])
   const days = viewRange('month', m).days
   const busy = useMemo(() => new Set(buildEvents(state, days[0], days[41], refDate).map((e) => e.date)), [state, days, refDate])
-  const usedCats = state.categories.filter((c) => state.tasks.some((t) => t.categoryId === c.id) || state.subscriptions.some((s) => s.categoryId === c.id))
-  const toggle = (k: string) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
   return (
     <div className="side-in">
       <div className="mini">
@@ -580,18 +595,46 @@ function Sidebar({ cursor, refDate, range, onPick, hidden, setHidden, showDone, 
         </div>
       </div>
       <TaskPanel refDate={refDate} onChipDown={onChipDown} onOpenTask={onOpenTask} />
-      <details className="cals" open>
-        <summary>Calendars</summary>
-        <ul>
-          {(['task', 'subscription', 'income', 'maintenance', 'warranty'] as ItemKind[]).map((k) => (
-            <li key={k}><label className="check"><input type="checkbox" checked={!hidden.includes('kind:' + k)} onChange={() => toggle('kind:' + k)} style={{ accentColor: KIND_COLOR[k] }} />{KIND_LABEL[k]}</label></li>
-          ))}
-          {usedCats.map((c) => (
-            <li key={c.id}><label className="check"><input type="checkbox" checked={!hidden.includes('cat:' + c.id)} onChange={() => toggle('cat:' + c.id)} style={{ accentColor: c.color }} />{c.name}</label></li>
-          ))}
-          <li className="sep"><label className="check"><input type="checkbox" checked={showDone} onChange={() => setShowDone(!showDone)} />Show completed</label></li>
-        </ul>
-      </details>
+    </div>
+  )
+}
+
+/** Which kinds and categories show on the calendar. */
+function CalFilters({ hidden, setHidden, showDone, setShowDone }: { hidden: string[]; setHidden: (v: string[]) => void; showDone: boolean; setShowDone: (v: boolean) => void }) {
+  const { state } = useApp()
+  const usedCats = state.categories.filter((c) => state.tasks.some((t) => t.categoryId === c.id) || state.subscriptions.some((s) => s.categoryId === c.id))
+  const toggle = (k: string) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
+  return (
+    <ul className="cal-filters">
+      {(['task', 'subscription', 'income', 'maintenance', 'warranty'] as ItemKind[]).map((k) => (
+        <li key={k}><label className="check"><input type="checkbox" checked={!hidden.includes('kind:' + k)} onChange={() => toggle('kind:' + k)} style={{ accentColor: KIND_COLOR[k] }} />{KIND_LABEL[k]}</label></li>
+      ))}
+      {usedCats.map((c) => (
+        <li key={c.id}><label className="check"><input type="checkbox" checked={!hidden.includes('cat:' + c.id)} onChange={() => toggle('cat:' + c.id)} style={{ accentColor: c.color }} />{c.name}</label></li>
+      ))}
+      <li className="sep"><label className="check"><input type="checkbox" checked={showDone} onChange={() => setShowDone(!showDone)} />Show completed</label></li>
+    </ul>
+  )
+}
+
+/** A small menu under a toolbar button. Closes on Escape or a click outside. */
+function Popover({ label, icon, badge, children }: { label: string; icon: LineName; badge?: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <div className="calpop" ref={ref}>
+      <button className={`btn ghost sm icon-only ${open ? 'on' : ''}`} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <LineIcon name={icon} size={18} />{!!badge && <span className="calpop-badge" aria-hidden="true">{badge}</span>}
+      </button>
+      {open && <div className="calpop-menu" role="group" aria-label={label}><b className="calpop-title">Calendars</b>{children}</div>}
     </div>
   )
 }
@@ -618,10 +661,10 @@ function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChi
   const done = (t: Task) => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], refDate) }); toast(`${t.title} done`) }
   return (
     <div className="tp">
-      <div className="tp-head"><b>Tasks</b><span className="muted small">drag onto the calendar</span>
-        <button className="btn ghost sm tp-auto" onClick={() => open?.({ kind: 'autoplan' })} title="Place tasks without a time into free slots"><LineIcon name="wand" size={16} /> Auto-plan</button></div>
+      <div className="tp-head" title="Drag a task onto the calendar to plan it"><b>Tasks</b><span className="spacer" />
+        <button className="icon-btn tp-auto" onClick={() => open?.({ kind: 'autoplan' })} aria-label="Auto-plan" title="Auto-plan: place tasks without a time into free slots"><LineIcon name="wand" size={16} /></button></div>
       <form className="tp-add" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task, e.g. Pay rent fri" aria-label="Add a task" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task" aria-label="Add a task" />
         <button className="btn ghost sm icon-only" aria-label="Add task" disabled={!text.trim()}><LineIcon name="plus" size={18} /></button>
       </form>
       <div className="tp-list">
@@ -725,9 +768,9 @@ function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo }: { ev: CalEv
 }
 
 /** A bottom sheet that closes on Escape or a tap outside, and keeps keyboard focus inside while open. */
-function Sheet({ label, className, onClose, children }: { label: string; className: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ label, className, onClose, focusFirst, children }: { label: string; className: string; onClose: () => void; focusFirst?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  useDialog(ref, onClose)
+  useDialog(ref, onClose, { focusFirst })
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={className} role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>{children}</div>

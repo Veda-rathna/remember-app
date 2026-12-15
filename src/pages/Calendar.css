@@ -237,5 +237,78 @@
 .calx-side .cals { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .calx-side .cals ul { overflow-y: auto; max-height: 170px; }
 .calx-side .cals:not([open]) { flex: none; }
-@media (max-width: 1099px) { .calx-bar .qa { width: 200px; } .cal-search-wrap { width: 150px; } }
 
+
+
+/* =====================================================================
+   Decluttered toolbar, sidebar and month (2026-12-15)
+   ===================================================================== */
+.tab-calendar .top .add-btn { display: none; } /* the calendar has its own New button */
+.calx-main { container: calx / inline-size; }
+.calx-bar { flex-wrap: wrap; row-gap: 8px; }
+.calx-bar .calx-views, .calx-row2 .calx-views { display: flex; gap: 2px; width: auto; flex: none; padding: 3px; background: var(--panel); border-radius: 10px; }
+.calx-views .seg { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 11px; border: none; background: none; color: var(--muted); border-radius: 8px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.calx-views .seg:hover { color: var(--ink); }
+.calx-views .seg.on { background: var(--panel-3); color: var(--ink); }
+@container calx (max-width: 960px) {
+  .calx-bar .calx-views { order: 10; flex: 1 1 100%; }
+  .calx-bar .calx-views .seg { flex: 1; }
+}
+.calx-row2 .calx-views { flex: 1; min-width: 0; }
+.calx-row2 .calx-views .seg { flex: 1; padding: 0; min-height: 36px; font-size: 12.5px; }
+.calx-new { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; flex: none; }
+@media (max-width: 699px) { .calx-new { width: 44px; padding: 0; justify-content: center; } }
+.calx-bar .cal-search-wrap { width: 220px; border-radius: 10px; min-height: 40px; }
+.calx-bar .cal-search-wrap .icon-btn { width: 32px; height: 32px; min-height: 32px; }
+@media (max-width: 699px) { .calx-bar .cal-search-wrap { flex: 1; width: auto; } }
+
+/* filter menu */
+.calpop { position: relative; flex: none; }
+.calpop > .btn.on { background: var(--panel-3); }
+.calpop-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--brand); color: var(--brand-ink); font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
+.calpop-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: 340px; max-width: calc(100vw - 32px); padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .9); }
+.calpop-title { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.cal-filters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.cal-filters .check { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-filters .check { font-size: 13.5px; font-weight: 500; min-height: 36px; gap: 10px; }
+.cal-filters .check input { width: 18px; height: 18px; }
+.cal-filters .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 2px; }
+.calx-drawer .cals { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 8px; }
+
+/* quick add sheet footer */
+.qa-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* sidebar: mini month + tasks only, and nothing spills under the calendar */
+.calx-side { width: 260px; overflow: hidden; }
+.side-in { min-width: 0; gap: 10px; }
+.mini-d { min-height: 28px; font-size: 12px; }
+.mini-d.today { border-radius: 6px; }
+.mini-d.inrange:not(.today) { background: rgba(255, 255, 255, .04); }
+.tp { border-top: none; padding-top: 4px; }
+.tp-head { flex-wrap: nowrap; align-items: center; min-height: 36px; }
+.tp-head b { font-size: 14px; }
+.tp-auto { width: 36px; height: 36px; margin: 0; justify-content: center; }
+.tp-add input { flex: 1; min-width: 0; }
+.tp-list h2 { margin-bottom: 2px; }
+.tp-item { min-height: 44px; padding: 4px 8px; gap: 8px; background: none; border-radius: 6px; }
+.tp-item:hover { background: var(--panel); }
+.tp-item > .line-icon { opacity: 0; }
+.tp-item:hover > .line-icon { opacity: 1; }
+.tp-open span { font-size: 13.5px; }
+.tp-open small { font-size: 11.5px; }
+
+/* month: 7 columns (no week numbers), quiet dot rows instead of boxed chips */
+.mv-head, .mv-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mv-head span { border-left: 1px solid var(--line); }
+.mv-head span:first-child, .mv-cell:first-child { border-left: none; }
+.mv-cell { padding: 4px 4px 4px; gap: 1px; }
+.mv-num { min-height: 24px; min-width: 24px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+.mv-cell:not(.out) .mv-num { color: var(--ink); }
+.mv-cell.out .mv-list { opacity: .45; }
+.chip-ev.compact { background: none; border-left: none; padding: 1px 4px; gap: 6px; min-height: 20px; font-size: 12px; color: var(--ink); }
+.chip-ev.compact::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--c); flex: none; }
+.chip-ev.compact:hover { background: var(--panel-2); }
+.more-link { color: var(--muted); padding-left: 16px; }
+.more-link:hover { color: var(--brand); }
+.mv-phone .mv-head span { border-left: none; }
+.mv-bars i { border-radius: 999px; width: 5px; height: 5px; }

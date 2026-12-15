@@ -266,6 +266,7 @@ const LINE_ICONS = {
   panel: <><rect x="3.5" y="4.5" width="17" height="15" /><path d="M9.5 4.5v15M5.5 8.5h2M5.5 11.5h2" /></>,
   sidePanel: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15" /></>,
   pin: <><path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5" /></>,
+  filter: <path d="M4 7h16M7 12h10M10 17h4" />,
   grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />,
 } satisfies Record<string, ReactNode>
 export type LineName = keyof typeof LINE_ICONS
