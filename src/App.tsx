@@ -6,9 +6,9 @@ import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
 import { FocusProvider } from './focusTimer'
-import { AppCtx, LineIcon, type ShellModal, type Tab } from './ui'
+import { AppCtx, LineIcon, useDialog, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
-import { NowBar, SideNav, SidePanel, TabBar, TABS } from './Shell'
+import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 
 // Pages and forms load on demand; Home is in the first download because it opens first.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,7 +69,6 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
   const [panelView, setPanelView] = useState<'today' | 'focus'>('today')
-  const [sheet, setSheet] = useState<null | 'today' | 'focus'>(null)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -79,7 +78,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 6000 : 3000)
   }, [])
   toastRef.current = toast
-  const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); document.querySelector('.app-main')?.scrollTo(0, 0); setSheet(null) }, [])
+  const go = useCallback((t: Tab, f?: string) => { setTab(t); setFocus(f ? `${f}` : undefined); document.querySelector('.app-main')?.scrollTo(0, 0) }, [])
 
   useEffect(() => {
     const h = (e: Event) => setAdd((e as CustomEvent).detail)
@@ -201,6 +200,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
                   <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
                 </button>
+                {wide && <button className={showPanel ? 'bell on' : 'bell'} aria-pressed={showPanel} aria-label="Today and focus panel" title="Today and focus panel"
+                  onClick={() => (tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}><LineIcon name="sidePanel" /></button>}
                 <button className="btn primary sm add-btn" onClick={() => setAdd(add === 'menu' ? null : 'menu')}><LineIcon name="plus" size={18} /> Add</button>
               </span>
             </header>
@@ -209,11 +210,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             </div>
           </main>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
-          <NowBar panelOpen={wide ? showPanel : !!sheet}
-            onTogglePanel={() => (!wide ? setSheet(sheet ? null : 'today') : tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}
-            onOpenSheet={(v) => { if (wide) { if (tab === 'calendar') setCalPanel(true); else setPanel(true); setPanelView(v) } else setSheet(v) }} />
           <TabBar tab={tab} unread={unread} />
-          {!wide && sheet && <SidePanel sheet view={sheet} setView={setSheet} onClose={() => setSheet(null)} />}
           {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><LineIcon name="plus" size={22} /><span className="fab-text">Add</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} />}
           <Suspense fallback={null}>
@@ -239,9 +236,11 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
 }
 
 function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useDialog(ref, () => setAdd(null))
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
-      <div className="sheet" role="dialog" aria-label="Add new">
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
         <h2>Add new</h2>
         <div className="sheet-grid">
           <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>

@@ -1,7 +1,7 @@
 // Search everything (Ctrl+K or the search button). "#tag" shows tasks with that tag.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allTags, searchAll, type HitKind } from './lib/search'
-import { LineIcon, type LineName, useApp } from './ui'
+import { LineIcon, type LineName, useApp, useDialog } from './ui'
 import './Search.css'
 
 const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy' }
@@ -14,18 +14,19 @@ export default function Search({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   const hits = useMemo(() => searchAll(state, q), [state, q])
   const tags = useMemo(() => allTags(state).slice(0, 12), [state])
+  const box = useRef<HTMLDivElement>(null)
+  useDialog(box, onClose)
   useEffect(() => { input.current?.focus() }, [])
   useEffect(() => setSel(0), [q])
   const open = (i: number) => { const h = hits[i]; if (!h) return; go(h.tab, h.focus); onClose() }
   return (
     <div className="backdrop search-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="search-box" role="dialog" aria-label="Search everything">
+      <div className="search-box" role="dialog" aria-modal="true" aria-label="Search everything" ref={box} tabIndex={-1}>
         <label className="search-field">
           <LineIcon name="search" size={20} />
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks, bills, assets, habits… or #tag" aria-label="Search"
             onKeyDown={(e) => {
-              if (e.key === 'Escape') onClose()
-              else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)) }
+              if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)) }
               else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)) }
               else if (e.key === 'Enter') open(sel)
             }} />

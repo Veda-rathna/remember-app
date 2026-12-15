@@ -252,7 +252,7 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="stat-strip enter" style={stagger(1)}>
+      <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
         <div className="ss"><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
         <div className="ss"><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>

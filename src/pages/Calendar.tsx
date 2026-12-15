@@ -7,7 +7,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { ItemKind, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
-import { IconText, LineIcon, Modal, Pill, useApp } from '../ui'
+import { IconText, LineIcon, Modal, Pill, useApp, useDialog } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
 
@@ -264,6 +264,7 @@ export default function CalendarPage() {
 
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
+      {phone && <h1 className="sr-only">Calendar</h1>}
       {wide && <aside className="calx-side">{side}</aside>}
       <section className="calx-main">
         <div className="calx-bar">
@@ -299,21 +300,17 @@ export default function CalendarPage() {
         </div>
       )}
       {drawer && createPortal(
-        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
-          <div className="sheet calx-drawer" role="dialog" aria-label="Tasks and calendars">
-            <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => setDrawer(false)}><LineIcon name="close" size={20} /></button></div>
-            {side}
-          </div>
-        </div>, document.body
+        <Sheet label="Tasks and calendars" className="sheet calx-drawer" onClose={() => setDrawer(false)}>
+          <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => setDrawer(false)}><LineIcon name="close" size={20} /></button></div>
+          {side}
+        </Sheet>, document.body
       )}
       {quickOpen && createPortal(
-        <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && setQuickOpen(false)}>
-          <div className="sheet" role="dialog" aria-label="Quick add">
-            <h2>Quick add</h2>
-            <QuickAddInput autoFocus onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
-            <button className="btn ghost" onClick={() => setQuickOpen(false)}>Cancel</button>
-          </div>
-        </div>, document.body
+        <Sheet label="Quick add" className="sheet" onClose={() => setQuickOpen(false)}>
+          <h2>Quick add</h2>
+          <QuickAddInput autoFocus onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
+          <button className="btn ghost" onClick={() => setQuickOpen(false)}>Cancel</button>
+        </Sheet>, document.body
       )}
       {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
         onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onGo={() => { const tab = detail.kind === 'subscription' || detail.kind === 'income' ? 'money' : 'assets'; setDetail(null); go(tab) }} />, document.body)}
@@ -630,7 +627,7 @@ function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChi
       <div className="tp-list">
         {groups.map(([g, list]) => list.length > 0 && (
           <section key={g}>
-            <h4 className={g === 'Overdue' ? 'neg' : ''}>{g}<span>{list.length}</span></h4>
+            <h2 className={g === 'Overdue' ? 'neg' : ''}>{g}<span>{list.length}</span></h2>
             <ul>
               {list.slice(0, 8).map((t) => {
                 const color = state.categories.find((c) => c.id === t.categoryId)?.color ?? KIND_COLOR.task
@@ -724,5 +721,16 @@ function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo }: { ev: CalEv
         {ev.date < refDate && ev.kind === 'task' && !ev.done && <p className="hint">This is in the past and still open.</p>}
       </div>
     </Modal>
+  )
+}
+
+/** A bottom sheet that closes on Escape or a tap outside, and keeps keyboard focus inside while open. */
+function Sheet({ label, className, onClose, children }: { label: string; className: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useDialog(ref, onClose)
+  return (
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={className} role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>{children}</div>
+    </div>
   )
 }

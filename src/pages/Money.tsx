@@ -50,7 +50,7 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
       <label className="check"><input type="checkbox" checked={!!s.autopay} onChange={(e) => set({ autopay: e.target.checked })} /> Autopay: paid automatically by bank or card (recorded as paid on the renewal date)</label>
       <Field label="Remind me (days before)"><OffsetsInput value={s.reminders} onChange={(v) => set({ reminders: v })} /></Field>
       {sub && sub.payments.length > 0 && <>
-        <h3 className="sub-title">Payments</h3>
+        <h2 className="sub-title">Payments</h2>
         <ul className="history">{sub.payments.map((p) => <li key={p.id}>{nice(p.date, true)} · {money(p.amount, state.settings.currency)}</li>)}</ul>
       </>}
     </Modal>
@@ -85,7 +85,7 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
         }}>Save</button></>}>
       <div className="seg">
         {(['salary', 'business', 'freelance', 'rent', 'interest', 'other'] as IncomeType[]).map((t) => (
-          <button key={t} className={i.type === t ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ type: t, name: !i.name || ['Salary', 'Business', 'Freelance', 'Rent', 'Interest', 'Other income'].includes(i.name) ? INCOME_LABEL[t] : i.name })}>{INCOME_ICON[t]} {INCOME_LABEL[t]}</button>
+          <button key={t} aria-pressed={i.type === t} className={i.type === t ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ type: t, name: !i.name || ['Salary', 'Business', 'Freelance', 'Rent', 'Interest', 'Other income'].includes(i.name) ? INCOME_LABEL[t] : i.name })}>{INCOME_ICON[t]} {INCOME_LABEL[t]}</button>
         ))}
       </div>
       <div className="grid2">
@@ -111,7 +111,7 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
         </div>
       )}
       {income && income.receipts.length > 0 && <>
-        <h3 className="sub-title">Received</h3>
+        <h2 className="sub-title">Received</h2>
         <ul className="history">{income.receipts.slice(0, 24).map((p) => <li key={p.id}>{nice(p.date, true)} · {money(p.amount, state.settings.currency)}</li>)}</ul>
       </>}
     </Modal>
@@ -172,7 +172,7 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         }}>Save</button></>}>
       <Field label="Time period">
         <div className="seg">
-          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
+          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} aria-pressed={b.period === p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
         </div>
       </Field>
       {b.period === 'custom' && (
@@ -225,7 +225,7 @@ function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPe
     <div className="period">
       <div className="seg">
         {(['week', 'month', 'quarter', 'year', 'custom'] as BudgetPeriod[]).map((p) => (
-          <button key={p} className={period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => { setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</button>
+          <button key={p} aria-pressed={period === p} className={period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => { setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</button>
         ))}
       </div>
       {period === 'custom' ? (
@@ -315,7 +315,7 @@ export default function Money() {
         </div>
         <div className="two-col">
           <div className="card enter" style={stagger(4)}>
-            <h3 className="sub-title">Cash flow, last 6 months</h3>
+            <h2 className="sub-title">Cash flow, last 6 months</h2>
             <div className="flow">
               {flow.map((f) => (
                 <div key={f.label} className="flow-col" title={`${f.label}: in ${fmtM(f.inc)}, out ${fmtM(f.out)}`}>
@@ -330,7 +330,7 @@ export default function Money() {
             <div className="legend"><span><i className="lg in" /> Income</span><span><i className="lg out" /> Spending</span></div>
           </div>
           <div className="card enter" style={stagger(5)}>
-            <h3 className="sub-title">Where the money went</h3>
+            <h2 className="sub-title">Where the money went</h2>
             {byCat.length ? <div className="bars">{byCat.map((r, k) => (
               <div key={r.label} className="bar-row enter" style={stagger(k)}>
                 <span className="bar-label"><span className="dot" style={{ background: r.color }} /> {r.label}</span>
@@ -340,7 +340,7 @@ export default function Money() {
             ))}</div> : <p className="muted">No spending in this period.</p>}
           </div>
           <div className="card enter" style={stagger(6)}>
-            <h3 className="sub-title">Next 30 days</h3>
+            <h2 className="sub-title">Next 30 days</h2>
             <ul className="timeline">
               {[...expected.map((e) => ({ ...e, kind: 'in' as const })), ...upcoming.map((u) => ({ date: u.date, name: u.label, amount: u.amount, kind: 'out' as const }))]
                 .sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 10).map((r, k) => (
@@ -350,7 +350,7 @@ export default function Money() {
             </ul>
           </div>
           <div className="card enter" style={stagger(7)}>
-            <h3 className="sub-title">Budgets now</h3>
+            <h2 className="sub-title">Budgets now</h2>
             {state.budgets.length ? state.budgets.slice(0, 5).map((b) => { const bi = budgetInfo(state, b); const tone = bi.state === 'over' ? 'over' : bi.state === 'warn' ? 'warn' : 'ok'; return (
               <div key={b.id} className="mini-budget"><span>{b.name}</span><Progress pct={bi.pct} tone={tone} /><span className="small muted">{Math.round(bi.pct * 100)}%</span></div>
             ) }) : <p className="muted">No budgets yet. <button className="linklike link" onClick={() => setView('budgets')}>Create one</button></p>}
@@ -385,7 +385,7 @@ export default function Money() {
           </ul>
         )}
         {earned.length > 0 && <>
-          <h3 className="sub-title">Received {nice(range.from)} – {nice(range.to)}</h3>
+          <h2 className="sub-title">Received {nice(range.from)} – {nice(range.to)}</h2>
           <ul className="history">{earned.map((e) => <li key={e.id}>{nice(e.date, true)} · {e.name} · {money(e.amount, cur)}</li>)}</ul>
         </>}
       </>}
