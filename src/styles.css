@@ -45,10 +45,10 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 @keyframes shimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
-.enter { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
-.fade-in, .page-wrap { animation: fade .35s var(--ease) both; }
-.page-wrap > .page { animation: rise .45s var(--ease) both; }
-.title-anim { animation: rise .4s var(--ease) both; }
+.enter { animation: rise .5s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.fade-in, .page-wrap { animation: fade .35s var(--ease) backwards; }
+.page-wrap > .page { animation: rise .45s var(--ease) backwards; }
+.title-anim { animation: rise .4s var(--ease) backwards; }
 .lift { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s; }
 .lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; } }
@@ -87,7 +87,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 /* ---------- Hero ---------- */
 .hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between;
   padding: 24px; border-radius: 26px; color: #fff; margin-bottom: 16px;
-  background: linear-gradient(120deg, #4f46e5, #7c3aed 45%, #db2777); background-size: 200% 200%; animation: rise .5s var(--ease) both, shimmer 12s ease-in-out infinite alternate;
+  background: linear-gradient(120deg, #4f46e5, #7c3aed 45%, #db2777); background-size: 200% 200%; animation: rise .5s var(--ease) backwards, shimmer 12s ease-in-out infinite alternate;
   box-shadow: 0 18px 40px -12px rgba(91, 70, 229, .55); }
 .hero::after { content: ""; position: absolute; width: 320px; height: 320px; right: -80px; top: -120px; border-radius: 50%; background: rgba(255,255,255,.12); pointer-events: none; }
 .hero-text { position: relative; z-index: 1; flex: 1 1 320px; }
@@ -204,7 +204,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .period-nav { display: inline-flex; align-items: center; gap: 8px; }
 .period-nav input { width: auto; }
 
-.empty { background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 32px 24px; text-align: center; animation: rise .5s var(--ease) both; }
+.empty { background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 32px 24px; text-align: center; animation: rise .5s var(--ease) backwards; }
 .empty h3 { margin-bottom: 8px; font-size: 19px; }
 
 /* ---------- FAB, sheets, modals ---------- */
@@ -301,7 +301,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .flow { display: flex; align-items: flex-end; gap: 10px; height: 180px; padding-top: 6px; }
 .flow-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
 .flow-bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
-.fb { width: 40%; max-width: 22px; border-radius: 8px 8px 3px 3px; transform-origin: bottom; animation: grow .9s var(--ease) both; }
+.fb { width: 40%; max-width: 22px; border-radius: 8px 8px 3px 3px; transform-origin: bottom; animation: grow .9s var(--ease) backwards; }
 .fb.in { background: linear-gradient(180deg, #4ade80, #16a34a); }
 .fb.out { background: linear-gradient(180deg, #a78bfa, var(--brand)); animation-delay: .12s; }
 @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }

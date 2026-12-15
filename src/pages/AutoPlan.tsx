@@ -39,7 +39,7 @@ export default function AutoPlan({ taskIds, days: startDays, onClose }: { taskId
       {r.placed.length === 0 && r.unplaced.length === 0 ? (
         <div className="empty"><h3>Nothing to place</h3><p>Every active task in this window already has a time. Tasks without a time (and without a repeat or bill amount) show up here.</p></div>
       ) : (
-        <ul className="plan-list">
+        <ul className="autoplan-list">
           {r.placed.map((p) => {
             const head = p.date !== lastDay ? (lastDay = p.date) : null
             return (

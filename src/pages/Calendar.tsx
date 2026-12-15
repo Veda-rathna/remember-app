@@ -8,7 +8,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
-import { IconText, LineIcon, Modal, Pill, useApp, useDialog, type LineName } from '../ui'
+import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, type LineName } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
 
@@ -831,8 +831,10 @@ function Sheet({ label, className, onClose, focusFirst, children }: { label: str
   const ref = useRef<HTMLDivElement>(null)
   useDialog(ref, onClose, { focusFirst })
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={className} role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>{children}</div>
-    </div>
+    <Layer>
+      <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className={className} role="dialog" aria-modal="true" aria-label={label} ref={ref} tabIndex={-1}>{children}</div>
+      </div>
+    </Layer>
   )
 }
