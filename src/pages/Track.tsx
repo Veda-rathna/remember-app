@@ -227,7 +227,7 @@ function ReviewView() {
       <div className="cards">
         <div className="card stat ring-stat enter" style={stagger(0)}>
           <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>
-          <span className="stat-label">done of planned{r.prevRate || delta ? <small className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : ''}{delta} vs last week</small> : null}</span>
+          <span className="stat-label">Done of planned{r.prevRate || delta ? <small className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : ''}{delta} vs last week</small> : null}</span>
         </div>
         <div className="card stat enter" style={stagger(1)}><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><small className="muted">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</small></div>
         <div className="card stat enter" style={stagger(2)}><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><small className="muted">{r.sessions} session{r.sessions === 1 ? '' : 's'}</small></div>

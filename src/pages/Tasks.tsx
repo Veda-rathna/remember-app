@@ -206,8 +206,8 @@ export default function Tasks() {
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} />
-                    {t.categoryId && state.categories.some((c) => c.id === t.categoryId) ? ' · ' : ''}{t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
+                    <CatDot id={t.categoryId} sep />
+                    {t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}

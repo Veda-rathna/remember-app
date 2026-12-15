@@ -129,11 +129,12 @@ export function CategorySelect({ value, onChange, emptyLabel = 'No category', la
   )
 }
 
-export function CatDot({ id }: { id?: string }) {
+/** Category dot and name. With `sep`, adds " · " after it, so the text that follows reads as the next part of the line. */
+export function CatDot({ id, sep }: { id?: string; sep?: boolean }) {
   const { state } = useApp()
   const c = state.categories.find((x) => x.id === id)
   if (!c) return null
-  return <span className="cat"><span className="dot" style={{ background: c.color }} />{c.name}</span>
+  return <><span className="cat"><span className="dot" style={{ background: c.color }} />{c.name}</span>{sep ? ' · ' : null}</>
 }
 
 /** Comma separated day offsets, e.g. "30, 7, 1". */

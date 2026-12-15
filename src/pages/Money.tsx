@@ -4,7 +4,7 @@ import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcom
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -85,7 +85,7 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
         }}>Save</button></>}>
       <div className="seg">
         {(['salary', 'business', 'freelance', 'rent', 'interest', 'other'] as IncomeType[]).map((t) => (
-          <button key={t} aria-pressed={i.type === t} className={i.type === t ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ type: t, name: !i.name || ['Salary', 'Business', 'Freelance', 'Rent', 'Interest', 'Other income'].includes(i.name) ? INCOME_LABEL[t] : i.name })}>{INCOME_ICON[t]} {INCOME_LABEL[t]}</button>
+          <button key={t} aria-pressed={i.type === t} className={i.type === t ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ type: t, name: !i.name || ['Salary', 'Business', 'Freelance', 'Rent', 'Interest', 'Other income'].includes(i.name) ? INCOME_LABEL[t] : i.name })}><IconText name={INCOME_ICON[t]} size={16}>{INCOME_LABEL[t]}</IconText></button>
         ))}
       </div>
       <div className="grid2">
@@ -311,7 +311,7 @@ export default function Money() {
           <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n"><AnimatedNumber value={totalIn} format={fmtM} /></span></div>
           <div className="card stat enter tint-bad" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
           <div className="card stat enter tint-brand" style={stagger(2)}><span className="stat-label">{saved >= 0 ? 'Saved' : 'Overspent'}</span><span className={`stat-n ${saved < 0 ? 'neg' : ''}`}><AnimatedNumber value={Math.abs(saved)} format={fmtM} /></span></div>
-          <div className="card stat enter ring-stat" style={stagger(3)}><Ring pct={Math.max(0, rate)} size={64} stroke={7} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'}><b>{Math.round(rate * 100)}%</b></Ring><span className="stat-label">savings rate</span></div>
+          <div className="card stat enter ring-stat" style={stagger(3)}><Ring pct={Math.max(0, rate)} size={64} stroke={7} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'}><b>{Math.round(rate * 100)}%</b></Ring><span className="stat-label">Savings rate</span></div>
         </div>
         <div className="two-col">
           <div className="card enter" style={stagger(4)}>
@@ -403,7 +403,7 @@ export default function Money() {
                 <span className="row-icon" aria-hidden><LineIcon name={e.source === 'manual' ? 'receipt' : e.source === 'service' ? 'wrench' : e.source === 'subscription' ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => { const m = state.manualExpenses.find((x) => x.id === e.id); if (m) setEdit({ expense: m }) }}>
                   <span className="row-title">{e.label}</span>
-                  <span className="row-sub"><CatDot id={e.categoryId} /> · {nice(e.date)}{e.source !== 'manual' ? ` · from ${e.source}` : ''}</span>
+                  <span className="row-sub"><CatDot id={e.categoryId} sep />{nice(e.date)}{e.source !== 'manual' ? ` · from ${e.source}` : ''}</span>
                 </button>
                 <b className="amount">−{money(e.amount, cur)}</b>
               </li>
@@ -418,9 +418,9 @@ export default function Money() {
 
       {view === 'subs' && <>
         <div className="cards">
-          <div className="card stat enter" style={stagger(0)}><span className="stat-label">per month ({live.length} active)</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(1)}><span className="stat-label">per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(2)}><span className="stat-label">free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
+          <div className="card stat enter" style={stagger(0)}><span className="stat-label">Per month ({live.length} active)</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span></div>
+          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
+          <div className="card stat enter" style={stagger(2)}><span className="stat-label">Free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
         </div>
         {subs.length === 0 ? <Empty title="No subscriptions yet"><p>Add streaming, mobile, broadband, gym, insurance premiums or any recurring payment.</p></Empty> : (
           <ul className="list">
@@ -432,7 +432,7 @@ export default function Money() {
                   <span className="row-icon" aria-hidden><LineIcon name="repeat" size={20} /></span>
                   <button className="row-main linklike" onClick={() => setEdit({ sub: s })}>
                     <span className="row-title">{s.name} <span className="muted">{money(s.amount, cur)} / {unitLabel(s.cycleEvery, s.cycleUnit).replace(/^1 /, '')}</span></span>
-                    <span className="row-sub"><CatDot id={s.categoryId} /> {s.status === 'trial' ? `Trial ends ${nice(due)} (${relative(due!, ref)})` : s.status === 'cancelled' ? `Cancelled ${nice(s.cancelledAt)}` : s.status === 'paused' ? 'Paused' : `Renews ${nice(due)} (${relative(due!, ref)})`}{s.paymentLabel ? ` · ${s.paymentLabel}` : ''}</span>
+                    <span className="row-sub"><CatDot id={s.categoryId} sep />{s.status === 'trial' ? `Trial ends ${nice(due)} (${relative(due!, ref)})` : s.status === 'cancelled' ? `Cancelled ${nice(s.cancelledAt)}` : s.status === 'paused' ? 'Paused' : `Renews ${nice(due)} (${relative(due!, ref)})`}{s.paymentLabel ? ` · ${s.paymentLabel}` : ''}</span>
                   </button>
                   {s.status === 'trial' ? <Pill status={st} text="Trial" /> : s.status === 'cancelled' ? <Pill status="none" text="Cancelled" /> : <Pill status={st} />}
                   <span className="row-actions">
