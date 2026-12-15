@@ -84,7 +84,7 @@ function Habits() {
         <h2 className="section-title">Today <span className="count">{doneCount}/{todays.length}</span></h2>
         <span className="spacer" />
         {(state.habits ?? []).some((h) => h.archived) && <button className="btn ghost sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Active' : 'Archived'}</button>}
-        <button className="btn primary sm" onClick={() => setEdit(null)}>+ New habit</button>
+        {habits.length > 0 && !showArchived && <button className="btn primary sm" onClick={() => setEdit(null)}>+ New habit</button>}
       </div>
       {habits.length === 0 ? (
         <Empty title={showArchived ? 'No archived habits' : 'Build a habit'}><p>Add something you want to do regularly, like a walk, reading or drinking water. Tap it each day to keep your streak going.</p>

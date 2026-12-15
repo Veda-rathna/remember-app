@@ -16,11 +16,7 @@ function Notifications() {
   })
   return (
     <section>
-      <div className="toolbar">
-        <h2 className="section-title">Notifications</h2><span className="spacer" />
-        {list.some((n) => !n.read) && <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button>}
-        <button className="btn ghost sm" onClick={() => go('more', 'settings')}>Alert settings</button>
-      </div>
+      <h2 className="sr-only">Notifications</h2>
       {list.length === 0 ? <p className="muted">No notifications. Reminders appear here as items come due.</p> : (
         <ul className="list">
           {list.slice(0, 60).map((n, k) => (
@@ -33,7 +29,7 @@ function Notifications() {
                 go(kind === 'task' ? 'tasks' : kind === 'subscription' || kind === 'income' || kind === 'budget' ? 'money' : 'assets', focus)
               }}>
                 <span className="row-title">{n.title}</span>
-                <span className="row-sub">{n.body} · {relative(n.createdAt.slice(0, 10))}</span>
+                <span className="row-sub">{n.body}{n.createdAt.slice(0, 10) !== today() ? ` · ${relative(n.createdAt.slice(0, 10))}` : ''}</span>
               </button>
               <span className="row-actions">
                 <button className="btn ghost sm" onClick={() => snooze(n.id, 1)}>1 hour</button>
@@ -132,8 +128,9 @@ function Settings() {
 }
 
 export default function More() {
-  const { focus } = useApp()
+  const { focus, state, update } = useApp()
   const [view, setView] = useState<'notifications' | 'settings'>(focus === 'settings' ? 'settings' : 'notifications')
+  const unread = visibleNotifications(state.notifications, new Date().toISOString()).some((n) => !n.read)
   return (
     <div className="page">
       <div className="toolbar">
@@ -142,6 +139,8 @@ export default function More() {
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
           ))}
         </div>
+        {view === 'notifications' && unread && <><span className="spacer" />
+          <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button></>}
       </div>
       <div key={view} className="fade-in">{view === 'notifications' ? <Notifications /> : <Settings />}</div>
     </div>

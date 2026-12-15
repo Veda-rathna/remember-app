@@ -28,7 +28,7 @@ function MenuIcon() {
   )
 }
 
-export function SideNav({ tab, unread, onPrefetch }: { tab: Tab; unread: number; onPrefetch: (t: Tab) => void }) {
+export function SideNav({ tab, onPrefetch }: { tab: Tab; onPrefetch: (t: Tab) => void }) {
   const { state, go, open } = useApp()
   const plans = state.plans.filter((p) => !p.paused).slice(0, 6)
   const pct = (id: string) => {
@@ -51,8 +51,8 @@ export function SideNav({ tab, unread, onPrefetch }: { tab: Tab; unread: number;
       <div className="side-group">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'side-item on' : 'side-item'} aria-current={tab === t.id ? 'page' : undefined}
-            onClick={() => go(t.id)} onPointerEnter={() => onPrefetch(t.id)} {...tip(t.id === 'more' && unread > 0 ? `${t.label}, ${unread} unread` : t.label)}>
-            <LineIcon name={t.icon} size={20} /><span className="side-text">{t.label}</span>{t.id === 'more' && unread > 0 && <span className="side-count">{unread > 99 ? '99+' : unread}</span>}
+            onClick={() => go(t.id)} onPointerEnter={() => onPrefetch(t.id)} {...tip(t.label)}>
+            <LineIcon name={t.icon} size={20} /><span className="side-text">{t.label}</span>
           </button>
         ))}
       </div>
@@ -81,13 +81,13 @@ export function SideNav({ tab, unread, onPrefetch }: { tab: Tab; unread: number;
 
 /* ---------- Phone tab bar ---------- */
 
-export function TabBar({ tab, unread }: { tab: Tab; unread: number }) {
+export function TabBar({ tab }: { tab: Tab }) {
   const { go } = useApp()
   return (
     <nav className="tabbar" aria-label="Main">
       {TABS.map((t) => (
         <button key={t.id} className={tab === t.id ? 'tb on' : 'tb'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-          <LineIcon name={t.icon} size={22} /><span>{t.label}</span>{t.id === 'more' && unread > 0 && <i className="tb-dot" />}
+          <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
         </button>
       ))}
     </nav>

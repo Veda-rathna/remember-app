@@ -190,7 +190,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal }}>
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
-          <SideNav tab={tab} unread={unread} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
+          <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
           <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
             <header className="top">
               <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
@@ -210,7 +210,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             </div>
           </main>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
-          <TabBar tab={tab} unread={unread} />
+          <TabBar tab={tab} />
           {tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={() => setAdd(add === 'menu' ? null : 'menu')} aria-label="Add"><LineIcon name="plus" size={22} /><span className="fab-text">Add</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} />}
           <Suspense fallback={null}>

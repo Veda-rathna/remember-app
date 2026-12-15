@@ -57,11 +57,9 @@ export default function BriefCard() {
           <LineIcon name="receipt" size={16} /> Bills this week: {b.bills.slice(0, 2).map((x) => `${x.label} ${money(x.amount, cur)} ${x.date === ref ? 'today' : nice(x.date)}${x.autopay ? ' (autopay)' : ''}`).join(', ')}{b.bills.length > 2 ? ` and ${b.bills.length - 2} more` : ''}
         </button>
       )}
-      <div className="brief-actions">
-        {untimedOpen && <button className="btn ghost sm" onClick={() => open?.({ kind: 'autoplan', days: 1 })}><LineIcon name="wand" size={16} /> Auto-plan my day</button>}
-        <button className="btn ghost sm" onClick={() => go('calendar')}><LineIcon name="calendar" size={16} /> Calendar</button>
-        <button className="btn ghost sm" onClick={() => go('track', 'timer')}><LineIcon name="timer" size={16} /> Focus</button>
-      </div>
+      {untimedOpen && <div className="brief-actions">
+        <button className="btn ghost sm" onClick={() => open?.({ kind: 'autoplan', days: 1 })}><LineIcon name="wand" size={16} /> Auto-plan my day</button>
+      </div>}
     </section>
   )
 }

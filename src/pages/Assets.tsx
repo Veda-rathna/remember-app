@@ -310,9 +310,8 @@ export default function Assets() {
 
   return (
     <div className="page">
-      <div className="toolbar"><span className="spacer" /><button className="btn primary" onClick={() => setAdding(true)}>+ Add asset</button></div>
       {state.assets.length === 0 ? (
-        <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p></Empty>
+        <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p><p><button className="btn primary" onClick={() => setAdding(true)}>Add your first asset</button></p></Empty>
       ) : (
         <div className="asset-grid">
           {state.assets.map((a, k) => {
