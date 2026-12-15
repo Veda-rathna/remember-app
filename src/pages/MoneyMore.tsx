@@ -46,7 +46,7 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
                 <span className="row-icon" aria-hidden><LineIcon name={b.autopay ? 'card' : b.kind === 'sub' ? 'repeat' : 'receipt'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => (b.kind === 'sub' ? onEditSub(b.id) : go('tasks', b.id))}>
                   <span className="row-title">{b.name} <span className="muted">{money(b.amount, cur)}</span></span>
-                  <span className="row-sub"><CatDot id={b.categoryId} /> {b.cycle}{b.next ? ` · ${late ? 'was due' : 'next'} ${nice(b.next)} (${relative(b.next, ref)})` : ''}</span>
+                  <span className="row-sub"><CatDot id={b.categoryId} sep />{state.categories.some((c) => c.id === b.categoryId) ? b.cycle : b.cycle[0].toUpperCase() + b.cycle.slice(1)}{b.next ? ` · ${late ? 'was due' : 'next'} ${nice(b.next)} (${relative(b.next, ref)})` : ''}</span>
                 </button>
                 <label className="switch" title="Paid automatically by bank or card">
                   <input type="checkbox" checked={b.autopay} onChange={(e) => { toggle(b.kind, b.id, e.target.checked); toast(e.target.checked ? `${b.name} set to autopay` : `${b.name}: you pay it yourself`) }} />

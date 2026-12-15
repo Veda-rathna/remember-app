@@ -1,5 +1,5 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
-import { addDays, addInterval, diffDays, minDate, parse, today } from './dates.js'
+import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './dates.js'
 import { budgetInfo } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import type {
@@ -324,7 +324,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
     const occ = `${m.lastDate}`
     if (m.status === 'overdue') push(`mnt:${s.id}:${occ}:over`, 'maintenance', s.id, `Overdue: ${s.title}`, `${a?.name ?? ''} needs service`)
     else if (m.status === 'due' || m.status === 'soon') {
-      const why = m.remainingUnits !== null && a?.meterUnit ? `${Math.max(0, Math.round(m.remainingUnits))} ${a.meterUnit} left` : `Due ${m.effectiveDate ?? ''}`
+      const why = m.remainingUnits !== null && a?.meterUnit ? `${Math.max(0, Math.round(m.remainingUnits))} ${a.meterUnit} left` : (m.effectiveDate ? `Due ${nice(m.effectiveDate)}` : 'Due')
       push(`mnt:${s.id}:${occ}:soon`, 'maintenance', s.id, `${s.title} coming up`, `${a?.name ?? ''} · ${why}`)
     }
   }

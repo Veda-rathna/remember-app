@@ -244,7 +244,7 @@ export default function CalendarPage() {
   }, [view, cursor, ref, phone, setView])
 
   const pickDay = (d: string) => { setCursor(d); setSelDay(d); setView('day') }
-  const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 Days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
+  const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
 
   const todayBtn = <button className="btn ghost sm" onClick={() => { setCursor(ref); setSelDay(ref) }}>Today</button>
   const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
@@ -679,7 +679,7 @@ function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChi
                     <input type="checkbox" aria-label={`Mark ${t.title} done`} onChange={() => done(t)} checked={false} />
                     <button className="tp-open linklike" onClick={() => onOpenTask(t)}>
                       <span>{t.title}</span>
-                      <small>{[t.dueDate && g !== 'Today' ? nice(t.dueDate) : '', t.dueTime ? labelTime(Number(t.dueTime.slice(0, 2)) * 60 + Number(t.dueTime.slice(3))) : '', t.recurrence ? 'repeats' : ''].filter(Boolean).join(' · ')}</small>
+                      <small>{[t.dueDate && g !== 'Today' ? nice(t.dueDate) : '', t.dueTime ? labelTime(Number(t.dueTime.slice(0, 2)) * 60 + Number(t.dueTime.slice(3))) : '', t.recurrence ? 'repeats' : ''].filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase())}</small>
                     </button>
                     <LineIcon name="grip" size={16} />
                   </li>
