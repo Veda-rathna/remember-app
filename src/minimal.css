@@ -485,3 +485,13 @@ select option { background: #151518; }
 .bulk-group .fld-step, .shift-inline .fld-step { width: 30px; height: 30px; }
 @media (max-width: 380px) { .dp-chips.quick { grid-template-columns: repeat(2, 1fr); } }
 .field > .fld.num { align-self: flex-start; }
+
+/* Google Calendar sync: settings and the check-before-sync dialog */
+.gsync { display: flex; flex-direction: column; gap: 12px; }
+.gsync .setting-text small + small { margin-top: 4px; }
+.gsync-actions { flex-wrap: wrap; gap: 8px; }
+.gsync-preview { display: flex; flex-direction: column; gap: 16px; }
+.gsync-preview section { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--panel-2); }
+.gsync-preview h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.gsync-preview p { margin: 0; }
+.gsync-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); max-height: 160px; overflow: auto; }

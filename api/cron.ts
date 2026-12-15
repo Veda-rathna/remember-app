@@ -32,7 +32,7 @@ export const GET = handle(async (req) => {
   }
   await q(`delete from push_log where sent_at < now() - interval '45 days'`)
   if (googleConfig()) {
-    const accts = await q(`select user_id from google_accounts where last_sync is null or last_sync < now() - interval '10 minutes' order by last_sync nulls first limit 25`)
+    const accts = await q(`select user_id from google_accounts where mode = 'on' and (last_sync is null or last_sync < now() - interval '10 minutes') order by last_sync nulls first limit 25`)
     for (const a of accts) {
       try { await syncUser(q, String(a.user_id), now); synced++ } catch (e) { console.error('google sync failed', a.user_id, (e as Error).message) }
     }
