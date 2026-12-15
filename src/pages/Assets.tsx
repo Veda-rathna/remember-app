@@ -3,7 +3,7 @@ import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/engine'
 import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
-import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, ask } from '../ui'
+import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 
@@ -205,6 +205,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
   const taskCost = state.tasks.filter((t) => t.assetId === asset.id).flatMap((t) => t.history).reduce((s, c) => s + (c.cost ?? 0), 0)
   const rate = dailyUsage(asset, ref)
   const lr = latestReading(asset)
+  usePageAdd('New schedule', () => setModal('schedule'))
 
   return (
     <div className="page">
@@ -223,7 +224,6 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
         </div>
         <div className="head-actions">
           {asset.meterUnit && <button className="btn primary" onClick={() => setModal('reading')}>Log reading</button>}
-          <button className="btn ghost" onClick={() => setModal('schedule')}>+ Schedule</button>
           <button className="btn ghost" onClick={() => setModal('task')}>+ Task</button>
           <button className="btn ghost" onClick={() => setModal('edit')}>Edit</button>
           <button className="btn danger ghost" onClick={async () => {

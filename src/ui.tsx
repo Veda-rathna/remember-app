@@ -23,6 +23,26 @@ export interface Ctx {
   setGoogle?: (g: GoogleStatus | null) => void
   /** open a modal that lives in the app shell (search, auto-plan) */
   open?: (what: ShellModal) => void
+  /** the page's own add action, shown as the header button (FAB on phones) */
+  setPageAdd?: (fn: (cur: PageAdd | null) => PageAdd | null) => void
+}
+/** What the header add button does on the current page. */
+export interface PageAdd { owner: object; label: string; run: () => void }
+
+/**
+ * Gives the header add button (FAB on phones) this page's own label and action.
+ * Pass null to show no add button while this part of the page is on screen.
+ */
+export function usePageAdd(label: string | null, run: () => void) {
+  const { setPageAdd } = useApp()
+  const [owner] = useState(() => ({}))
+  const runRef = useRef(run)
+  runRef.current = run
+  useEffect(() => {
+    setPageAdd?.(() => (label === null ? { owner, label: '', run: () => {} } : { owner, label, run: () => runRef.current() }))
+  }, [label, owner, setPageAdd])
+  // only clear our own entry: the next page may already have set its own
+  useEffect(() => () => setPageAdd?.((cur) => (cur?.owner === owner ? null : cur)), [owner, setPageAdd])
 }
 export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number }
 export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'settings' | 'notifications'
