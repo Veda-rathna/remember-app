@@ -35,7 +35,7 @@ export default function Search({ onClose }: { onClose: () => void }) {
         {!q.trim() ? (
           <div className="search-empty">
             {tags.length > 0 && <><span className="field-label">Tags</span><div className="chips">{tags.map((t) => <button key={t.tag} className="chip tag-chip" onClick={() => setQ(`#${t.tag}`)}>#{t.tag} <small>{t.count}</small></button>)}</div></>}
-            <p className="muted small">Type to search across everything. Tip: Ctrl+K opens this from anywhere.</p>
+            <p className="muted small">Type to search across everything.<span className="kbd-tip"> Tip: Ctrl+K opens this from anywhere.</span></p>
           </div>
         ) : hits.length === 0 ? <p className="muted search-empty">Nothing found for “{q}”.</p> : (
           <ul className="search-hits" role="listbox">
