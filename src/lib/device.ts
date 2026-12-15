@@ -8,8 +8,36 @@ export const pushSupported = () => swSupported() && 'PushManager' in window && '
 let reg: Promise<ServiceWorkerRegistration | null> | null = null
 export function registerSW(): Promise<ServiceWorkerRegistration | null> {
   if (!swSupported() || import.meta.env.DEV) return Promise.resolve(null)
-  reg ??= navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null)
+  if (!reg) {
+    reg = navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null)
+    reloadOnUpdate()
+  }
   return reg
+}
+
+/**
+ * The page opens from the cached app shell, so right after a deploy the old version shows
+ * while the new one downloads. When the new version takes over, reload into it, waiting
+ * until no dialog is open so nothing being typed is lost. Also check for a new version
+ * whenever the app comes back to the front.
+ */
+function reloadOnUpdate() {
+  const sw = navigator.serviceWorker
+  // the very first install also "takes over"; that is not an update
+  if (!sw.controller) return
+  let done = false
+  sw.addEventListener('controllerchange', () => {
+    if (done) return
+    done = true
+    const tryReload = () => {
+      if (document.querySelector('[role=dialog], [role=alertdialog]')) setTimeout(tryReload, 2000)
+      else location.reload()
+    }
+    tryReload()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void reg?.then((r) => r?.update().catch(() => {}))
+  })
 }
 
 function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
