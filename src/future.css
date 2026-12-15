@@ -77,7 +77,7 @@ select option { background: var(--panel-2); }
 
 /* ---------- Hero ---------- */
 .hero {
-  color: var(--ink); border-radius: var(--radius); padding: 22px 20px; gap: 18px; animation: rise .5s var(--ease) both;
+  color: var(--ink); border-radius: var(--radius); padding: 22px 20px; gap: 18px; animation: rise .5s var(--ease) backwards;
   background: var(--brackets), linear-gradient(160deg, rgba(var(--accent-rgb), .10), var(--panel) 55%), var(--panel);
   border: 1px solid var(--line); box-shadow: none;
 }

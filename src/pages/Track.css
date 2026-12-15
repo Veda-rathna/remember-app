@@ -25,12 +25,7 @@
   .habit-week { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
   .hw { flex: 1; height: 32px; }
 }
-.day-pick { display: flex; gap: 6px; flex-wrap: wrap; }
-.day-btn { min-width: 44px; min-height: 44px; border: 1px solid var(--line-2); background: none; color: var(--muted); font-family: var(--cond); font-weight: 600; letter-spacing: 0; cursor: pointer; }
-.day-btn.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 48px; }
-.swatch { width: 32px; height: 32px; border: 2px solid transparent; cursor: pointer; padding: 0; }
-.swatch.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
 .heat-card { overflow: hidden; }
 .heat-card .toolbar select { width: auto; min-height: 40px; }
 .heat { display: flex; gap: 3px; overflow-x: auto; padding: 18px 0 4px; }

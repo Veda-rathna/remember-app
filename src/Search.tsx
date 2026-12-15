@@ -1,7 +1,7 @@
 // Search everything (Ctrl+K or the search button). "#tag" shows tasks with that tag.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allTags, searchAll, type HitKind } from './lib/search'
-import { LineIcon, type LineName, useApp, useDialog } from './ui'
+import { Layer, LineIcon, type LineName, useApp, useDialog } from './ui'
 import './Search.css'
 
 const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy' }
@@ -20,37 +20,39 @@ export default function Search({ onClose }: { onClose: () => void }) {
   useEffect(() => setSel(0), [q])
   const open = (i: number) => { const h = hits[i]; if (!h) return; go(h.tab, h.focus); onClose() }
   return (
-    <div className="backdrop search-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="search-box" role="dialog" aria-modal="true" aria-label="Search everything" ref={box} tabIndex={-1}>
-        <label className="search-field">
-          <LineIcon name="search" size={20} />
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks, bills, assets, habits… or #tag" aria-label="Search"
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)) }
-              else if (e.key === 'Enter') open(sel)
-            }} />
-          <button className="icon-btn" aria-label="Close" onClick={onClose}><LineIcon name="close" size={18} /></button>
-        </label>
-        {!q.trim() ? (
-          <div className="search-empty">
-            {tags.length > 0 && <><span className="field-label">Tags</span><div className="chips">{tags.map((t) => <button key={t.tag} className="chip tag-chip" onClick={() => setQ(`#${t.tag}`)}>#{t.tag} <small>{t.count}</small></button>)}</div></>}
-            <p className="muted small">Type to search across everything.<span className="kbd-tip"> Tip: Ctrl+K opens this from anywhere.</span></p>
-          </div>
-        ) : hits.length === 0 ? <p className="muted search-empty">Nothing found for “{q}”.</p> : (
-          <ul className="search-hits" role="listbox">
-            {hits.map((h, i) => (
-              <li key={h.kind + h.id} role="option" aria-selected={i === sel}>
-                <button className={i === sel ? 'hit on' : 'hit'} onMouseEnter={() => setSel(i)} onClick={() => open(i)}>
-                  <span className="hit-icon"><LineIcon name={ICON[h.kind]} size={18} /></span>
-                  <span className="hit-main"><b>{h.title}</b><small>{h.sub}</small></span>
-                  <span className="hit-kind">{KIND[h.kind]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+    <Layer>
+      <div className="backdrop search-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="search-box" role="dialog" aria-modal="true" aria-label="Search everything" ref={box} tabIndex={-1}>
+          <label className="search-field">
+            <LineIcon name="search" size={20} />
+            <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks, bills, assets, habits… or #tag" aria-label="Search"
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)) }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)) }
+                else if (e.key === 'Enter') open(sel)
+              }} />
+            <button className="icon-btn" aria-label="Close" onClick={onClose}><LineIcon name="close" size={18} /></button>
+          </label>
+          {!q.trim() ? (
+            <div className="search-empty">
+              {tags.length > 0 && <><span className="field-label">Tags</span><div className="chips">{tags.map((t) => <button key={t.tag} className="chip tag-chip" onClick={() => setQ(`#${t.tag}`)}>#{t.tag} <small>{t.count}</small></button>)}</div></>}
+              <p className="muted small">Type to search across everything.<span className="kbd-tip"> Tip: Ctrl+K opens this from anywhere.</span></p>
+            </div>
+          ) : hits.length === 0 ? <p className="muted search-empty">Nothing found for “{q}”.</p> : (
+            <ul className="search-hits" role="listbox">
+              {hits.map((h, i) => (
+                <li key={h.kind + h.id} role="option" aria-selected={i === sel}>
+                  <button className={i === sel ? 'hit on' : 'hit'} onMouseEnter={() => setSel(i)} onClick={() => open(i)}>
+                    <span className="hit-icon"><LineIcon name={ICON[h.kind]} size={18} /></span>
+                    <span className="hit-main"><b>{h.title}</b><small>{h.sub}</small></span>
+                    <span className="hit-kind">{KIND[h.kind]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </Layer>
   )
 }

@@ -1,7 +1,7 @@
 /* ---------- auto-plan ---------- */
 .autoplan-opts { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0; }
 .autoplan-opts .field { width: 130px; margin: 0; }
-.plan-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.autoplan-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .plan-day { font-family: var(--cond); text-transform: none; letter-spacing: 0; color: var(--brand); margin: 12px 0 6px; font-size: 14px; }
 .plan-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
 .plan-row.off { opacity: .55; }

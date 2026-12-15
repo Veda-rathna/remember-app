@@ -1,5 +1,6 @@
 import type React from 'react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Status } from './lib/engine'
 import type { State } from './lib/types'
 import type { GoogleStatus, User } from './lib/sync'
@@ -83,20 +84,31 @@ export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () 
   }, [])
 }
 
+/**
+ * Renders dialogs straight into <body>, so they always cover the whole window.
+ * Inside the page they could get trapped by an animated parent (a transform makes
+ * `position: fixed` follow that parent instead of the window) and end up clipped.
+ */
+export function Layer({ children }: { children: ReactNode }) {
+  return createPortal(children, document.body)
+}
+
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useDialog(ref, () => { if (!document.querySelector('.clash-back')) onClose() }, { focusFirst: !wide })
   return (
-    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
-      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
+    <Layer>
+      <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
+        <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
+          <div className="modal-head">
+            <h2>{title}</h2>
+            <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
+          </div>
+          <div className="modal-body">{children}</div>
+          {footer && <div className="modal-foot">{footer}</div>}
         </div>
-        <div className="modal-body">{children}</div>
-        {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </div>
+    </Layer>
   )
 }
 
