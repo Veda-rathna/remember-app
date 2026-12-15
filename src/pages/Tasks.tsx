@@ -6,6 +6,8 @@ import type { Priority, Task } from '../lib/types'
 import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
+import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput } from '../inputs'
+import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
@@ -54,10 +56,10 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       </>}>
       <Field label="What needs doing?"><input value={t.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Pay property tax" /></Field>
       <div className="grid2">
-        <Field label="Due date"><input type="date" value={t.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || undefined })} /></Field>
-        <Field label="Time (optional)"><input type="time" value={t.dueTime ?? ''} onChange={(e) => set({ dueTime: e.target.value || undefined })} /></Field>
-        <Field label="Length (minutes)" hint={t.dueTime ? 'Used to warn you about clashes' : 'Add a time to check clashes'}><input type="number" min={5} max={1440} value={t.durationMin ?? ''} onChange={(e) => set({ durationMin: num(e.target.value) })} placeholder={String(state.settings.defaultDurationMin ?? 60)} /></Field>
-        <Field label="Deadline (optional)" hint="Shows overdue once this passes"><input type="datetime-local" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : ''} onChange={(e) => set({ deadline: e.target.value || undefined })} /></Field>
+        <Field label="Due date"><DateInput optional value={t.dueDate} onChange={(v) => set({ dueDate: v })} /></Field>
+        <Field label="Time (optional)"><TimeInput optional value={t.dueTime} onChange={(v) => set({ dueTime: v })} /></Field>
+        <Field label="Length" hint={t.dueTime ? `Ends ${formatTime(minToHm(hmToMin(t.dueTime) + (t.durationMin ?? state.settings.defaultDurationMin ?? 60)))}, used to warn you about clashes` : 'Add a time to check clashes'}><DurationInput value={t.durationMin} onChange={(v) => set({ durationMin: v })} placeholder={state.settings.defaultDurationMin ?? 60} start={t.dueTime} /></Field>
+        <Field label="Deadline (optional)" hint="Shows overdue once this passes"><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => set({ deadline: v })} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Priority">
           <select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
@@ -69,7 +71,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       {repeat && (
         <div className="repeat-box">
           <span>Every</span>
-          <input className="w-num" type="number" min={1} value={r.every} onChange={(e) => set({ recurrence: { ...r, every: Math.max(1, Number(e.target.value) || 1) } })} />
+          <NumberInput label="Every how many" min={1} max={999} value={r.every} onChange={(v) => set({ recurrence: { ...r, every: v ?? 1 } })} />
           <select value={r.unit} onChange={(e) => set({ recurrence: { ...r, unit: e.target.value as Unit } })}>
             <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
           </select>
@@ -122,7 +124,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
 }
 
 function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { update, toast } = useApp()
+  const { state, update, toast } = useApp()
   const [date, setDate] = useState(today())
   const [cost, setCost] = useState('')
   const [notes, setNotes] = useState('')
@@ -135,8 +137,8 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
           onClose()
         }}>Mark done</button></>}>
       <div className="grid2">
-        <Field label="Done on"><input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="Cost (optional)"><input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" /></Field>
+        <Field label="Done on"><DateInput past value={date} max={today()} onChange={(v) => v && setDate(v)} /></Field>
+        <Field label="Cost (optional)"><AmountInput currency={state.settings.currency} value={num(cost)} onChange={(v) => setCost(v === undefined ? '' : String(v))} /></Field>
       </div>
       <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
     </Modal>

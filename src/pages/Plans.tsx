@@ -11,6 +11,7 @@ import {
 } from '../lib/schedule'
 import type { Plan, State, Task } from '../lib/types'
 import { Empty, Field, IconText, LineIcon, Modal, Progress, stagger, useApp } from '../ui'
+import { DateInput, DurationInput, NumberInput, TimeInput } from '../inputs'
 
 function download(name: string, text: string, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([text], { type }))
@@ -210,9 +211,9 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
       {note && <p className="muted small">{note}</p>}
       <div className="plan-settings">
         <Field label="Plan name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. DSA placement prep" /></Field>
-        <Field label="Start date" hint="Day 1 falls on this date"><input type="date" value={o.startDate} onChange={(e) => e.target.value && setO({ ...o, startDate: e.target.value })} /></Field>
-        <Field label="Default time" hint="For rows with no time. Empty = any time"><input type="time" value={o.defaultTime} onChange={(e) => setO({ ...o, defaultTime: e.target.value })} /></Field>
-        <Field label="Default length (min)"><input type="number" min={5} max={1440} value={o.defaultDuration} onChange={(e) => setO({ ...o, defaultDuration: Math.max(5, Number(e.target.value) || 60) })} /></Field>
+        <Field label="Start date" hint="Day 1 falls on this date"><DateInput value={o.startDate} onChange={(v) => v && setO({ ...o, startDate: v })} /></Field>
+        <Field label="Default time" hint="For rows with no time. Empty = any time"><TimeInput optional value={o.defaultTime || undefined} onChange={(v) => setO({ ...o, defaultTime: v ?? '' })} /></Field>
+        <Field label="Default length"><DurationInput value={o.defaultDuration} onChange={(v) => setO({ ...o, defaultDuration: v ?? 60 })} start={o.defaultTime || undefined} /></Field>
         <Field label="Deadlines">
           <select value={o.deadlineMode} onChange={(e) => setO({ ...o, deadlineMode: e.target.value as ImportOptions['deadlineMode'] })}>
             <option value="off">Off, no deadlines</option>
@@ -223,8 +224,8 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         {o.deadlineMode === 'default' && (
           <Field label="Default deadline" hint="Days after the task day, and time">
             <span className="inline2">
-              <input type="number" min={0} max={60} value={o.deadlineDays} onChange={(e) => setO({ ...o, deadlineDays: Math.max(0, Number(e.target.value) || 0) })} />
-              <input type="time" value={o.deadlineTime} onChange={(e) => setO({ ...o, deadlineTime: e.target.value })} />
+              <NumberInput label="Days after" min={0} max={60} unit="days" value={o.deadlineDays} onChange={(v) => setO({ ...o, deadlineDays: v ?? 0 })} />
+              <TimeInput label="Deadline time" value={o.deadlineTime || undefined} onChange={(v) => v && setO({ ...o, deadlineTime: v })} />
             </span>
           </Field>
         )}
@@ -232,7 +233,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
       <div className="plan-switches">
         <label className="check"><input type="checkbox" checked={repeatsOn} onChange={(e) => setRepeatsOn(e.target.checked)} /> Use row repeats (daily, weekly…)</label>
         <label className="check"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> Loop the whole plan when it ends</label>
-        {loop && <label className="check">restart every <input className="w-num" type="number" min={1} value={cycleDays} onChange={(e) => setCycle(Math.max(1, Number(e.target.value) || 7))} /> days</label>}
+        {loop && <label className="check">restart every <NumberInput label="Restart every how many days" min={1} max={366} value={cycleDays} onChange={(v) => setCycle(v ?? 7)} /> days</label>}
       </div>
 
       <details className="bulk" open={typeof window !== 'undefined' && window.innerWidth >= 700}>
@@ -256,8 +257,8 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         </div>
         <div className="bulk-group">
           <b>Shift</b>
-          <input className="sm-input w-num" type="number" value={shiftD} onChange={(e) => setShiftD(e.target.value)} aria-label="days" /><span className="small">days</span>
-          <input className="sm-input w-num" type="number" step="0.5" value={shiftH} onChange={(e) => setShiftH(e.target.value)} aria-label="hours" /><span className="small">hours</span>
+          <NumberInput label="Days" min={-365} max={365} unit="days" value={Number(shiftD) || 0} onChange={(v) => setShiftD(String(v ?? 0))} />
+          <NumberInput label="Hours" min={-48} max={48} step={0.5} unit="hours" value={Number(shiftH) || 0} onChange={(v) => setShiftH(String(v ?? 0))} />
           <button className="btn ghost sm" onClick={() => setRows((rs) => shiftRows(rs, target, Number(shiftD) || 0, Number(shiftH) || 0, o))}>Shift</button>
         </div>
         <div className="bulk-group">
@@ -384,12 +385,12 @@ function PlanCard({ plan, i }: { plan: Plan; i: number }) {
       <div className="plan-switches">
         <label className="check"><input type="checkbox" checked={plan.repeatsOn} onChange={(e) => { setPlan({ repeatsOn: e.target.checked }); toast(e.target.checked ? 'Row repeats on' : 'Row repeats off') }} /> Row repeats</label>
         <label className="check"><input type="checkbox" checked={plan.loop} onChange={(e) => { setPlan({ loop: e.target.checked }); toast(e.target.checked ? 'Plan will loop' : 'Loop off') }} /> Loop plan</label>
-        {plan.loop && <label className="check">every <input className="w-num" type="number" min={1} value={plan.cycleDays} onChange={(e) => setPlan({ cycleDays: Math.max(1, Number(e.target.value) || 7) })} /> days</label>}
+        {plan.loop && <label className="check">every <NumberInput label="Loop every how many days" min={1} max={366} value={plan.cycleDays} onChange={(v) => setPlan({ cycleDays: v ?? 7 })} /> days</label>}
       </div>
       <div className="row-btns">
         <button className="btn ghost sm" onClick={() => { setPlan({ paused: !plan.paused }); toast(plan.paused ? 'Plan resumed' : 'Plan paused. Its reminders are hidden.') }}>{plan.paused ? <IconText name="play" size={16}>Resume</IconText> : <IconText name="pause" size={16}>Pause</IconText>}</button>
         <span className="shift-inline">
-          <input className="sm-input w-num" type="number" value={shift} onChange={(e) => setShift(e.target.value)} aria-label="Days to shift" />
+          <NumberInput label="Days to shift" min={-365} max={365} unit="days" value={Number(shift) || 0} onChange={(v) => setShift(String(v ?? 0))} />
           <button className="btn ghost sm" onClick={() => { const n = Number(shift) || 0; if (!n) return; update((d) => { d.tasks = shiftPlan(plan.id, d.tasks, n) }); toast(`Open items moved ${n > 0 ? 'later' : 'earlier'} by ${Math.abs(n)} day${Math.abs(n) > 1 ? 's' : ''}`) }}>Shift days</button>
         </span>
         <button className="btn ghost sm" onClick={() => download(`${plan.name.replace(/[^\w-]+/g, '_')}.csv`, exportPlanCSV(plan, state.tasks, state.categories))}><IconText name="download" size={16}>Export CSV</IconText></button>

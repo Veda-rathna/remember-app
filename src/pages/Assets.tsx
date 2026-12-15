@@ -5,11 +5,12 @@ import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
 import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp } from '../ui'
 import { TaskForm } from './Tasks'
+import { AmountInput, DateInput, NumberInput } from '../inputs'
 
 const TYPE_ICON: Record<AssetType, LineName> = { vehicle: 'bike', appliance: 'plug', electronics: 'laptop', property: 'home', machine: 'assets', other: 'box' }
 
 export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose: () => void; onSaved?: (id: string) => void }) {
-  const { update, toast } = useApp()
+  const { state, update, toast } = useApp()
   const [a, setA] = useState<Asset>(asset ?? { id: uid(), name: '', type: 'vehicle', categoryId: 'vehicle', readings: [], createdAt: today(), meterUnit: 'km' })
   const [tpl, setTpl] = useState<string>('')
   const [start, setStart] = useState('')
@@ -70,14 +71,14 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
             <option value="">No meter</option><option value="km">Kilometres</option><option value="mi">Miles</option><option value="hours">Engine hours</option><option value="litres">Litres</option><option value="cycles">Cycles</option>
           </select>
         </Field>
-        {!asset && a.meterUnit && <Field label={`Current reading (${a.meterUnit})`}><input inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}
-        {!asset && tpl && <Field label="Last serviced on" hint="Schedules count from this date"><input type="date" value={lastService} max={today()} onChange={(e) => setLastService(e.target.value)} /></Field>}
+        {!asset && a.meterUnit && <Field label="Current reading"><AmountInput unit={a.meterUnit} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
+        {!asset && tpl && <Field label="Last serviced on" hint="Schedules count from this date"><DateInput past value={lastService} max={today()} onChange={(v) => v && setLastService(v)} /></Field>}
         <Field label="Make"><input value={a.make ?? ''} onChange={(e) => set({ make: e.target.value || undefined })} /></Field>
         <Field label="Model"><input value={a.model ?? ''} onChange={(e) => set({ model: e.target.value || undefined })} /></Field>
         <Field label="Registration / serial no."><input value={a.identifier ?? ''} onChange={(e) => set({ identifier: e.target.value || undefined })} /></Field>
-        <Field label="Purchase date"><input type="date" value={a.purchaseDate ?? ''} onChange={(e) => set({ purchaseDate: e.target.value || undefined })} /></Field>
-        <Field label="Purchase price"><input inputMode="decimal" value={a.purchasePrice ?? ''} onChange={(e) => set({ purchasePrice: num(e.target.value) })} /></Field>
-        <Field label="Warranty ends"><input type="date" value={a.warrantyUntil ?? ''} onChange={(e) => set({ warrantyUntil: e.target.value || undefined })} /></Field>
+        <Field label="Purchase date"><DateInput past optional value={a.purchaseDate} onChange={(v) => set({ purchaseDate: v })} /></Field>
+        <Field label="Purchase price"><AmountInput currency={state.settings.currency} value={a.purchasePrice} onChange={(v) => set({ purchasePrice: v })} /></Field>
+        <Field label="Warranty ends"><DateInput optional value={a.warrantyUntil} onChange={(v) => set({ warrantyUntil: v })} /></Field>
       </div>
       <Field label="Notes"><textarea rows={2} value={a.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
     </Modal>
@@ -104,10 +105,10 @@ export function ReadingModal({ asset, onClose }: { asset: Asset; onClose: () => 
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         {warn ? <button className="btn primary" onClick={() => save(true)}>Yes, save it</button> : <button className="btn primary" onClick={() => save()}>Save</button>}</>}>
       <div className="grid2">
-        <Field label={`Reading (${asset.meterUnit})`} hint={latestReading(asset) ? `Last: ${latestReading(asset)!.value} on ${nice(latestReading(asset)!.date)}` : undefined}>
-          <input inputMode="numeric" value={val} onChange={(e) => { setVal(e.target.value); setWarn(null) }} />
+        <Field label="Reading" hint={latestReading(asset) ? `Last: ${latestReading(asset)!.value} on ${nice(latestReading(asset)!.date)}` : undefined}>
+          <AmountInput unit={asset.meterUnit} value={num(val)} onChange={(v) => { setVal(v === undefined ? '' : String(v)); setWarn(null) }} />
         </Field>
-        <Field label="Date"><input type="date" value={date} max={today()} onChange={(e) => { setDate(e.target.value); setWarn(null) }} /></Field>
+        <Field label="Date"><DateInput past value={date} max={today()} onChange={(v) => { if (v) { setDate(v); setWarn(null) } }} /></Field>
       </div>
       {warn && <p className="warn">{warn}</p>}
     </Modal>
@@ -136,7 +137,7 @@ export function ScheduleForm({ assetId, schedule, onClose }: { assetId: string; 
       <p className="hint">Set one or both. The service is due at whichever comes first.</p>
       <div className="repeat-box">
         <span>Every</span>
-        <input className="w-num" type="number" min={0} value={s.timeEvery ?? ''} onChange={(e) => set({ timeEvery: num(e.target.value) || undefined })} placeholder="—" />
+        <NumberInput optional label="Every how many" min={1} max={999} value={s.timeEvery} onChange={(v) => set({ timeEvery: v || undefined })} placeholder="—" />
         <select value={s.timeUnit ?? 'month'} onChange={(e) => set({ timeUnit: e.target.value as Unit })}>
           <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
         </select>
@@ -144,15 +145,15 @@ export function ScheduleForm({ assetId, schedule, onClose }: { assetId: string; 
       {asset?.meterUnit && (
         <div className="repeat-box">
           <span>or every</span>
-          <input className="w-num wide" type="number" min={0} value={s.meterEvery ?? ''} onChange={(e) => set({ meterEvery: num(e.target.value) || undefined })} placeholder="—" />
+          <NumberInput optional className="wide" label={`Every how many ${asset.meterUnit}`} min={1} max={9999999} step={500} value={s.meterEvery} onChange={(v) => set({ meterEvery: v || undefined })} placeholder="—" />
           <span>{asset.meterUnit}</span>
         </div>
       )}
       <div className="grid2">
-        <Field label="Last done on"><input type="date" value={s.baselineDate} onChange={(e) => set({ baselineDate: e.target.value })} /></Field>
-        {asset?.meterUnit && <Field label={`Reading then (${asset.meterUnit})`}><input inputMode="numeric" value={s.baselineReading ?? ''} onChange={(e) => set({ baselineReading: num(e.target.value) })} /></Field>}
-        <Field label="Remind days before"><input type="number" min={0} value={s.reminderDays} onChange={(e) => set({ reminderDays: Number(e.target.value) || 0 })} /></Field>
-        {asset?.meterUnit && <Field label={`Remind when ${asset.meterUnit} left`}><input type="number" min={0} value={s.reminderUnits ?? ''} onChange={(e) => set({ reminderUnits: num(e.target.value) })} /></Field>}
+        <Field label="Last done on"><DateInput past value={s.baselineDate} onChange={(v) => v && set({ baselineDate: v })} /></Field>
+        {asset?.meterUnit && <Field label="Reading then"><AmountInput unit={asset.meterUnit} value={s.baselineReading} onChange={(v) => set({ baselineReading: v })} /></Field>}
+        <Field label="Remind before"><NumberInput min={0} max={365} unit="days" value={s.reminderDays} onChange={(v) => set({ reminderDays: v ?? 0 })} /></Field>
+        {asset?.meterUnit && <Field label="Remind when this much is left"><AmountInput unit={asset.meterUnit} value={s.reminderUnits} onChange={(v) => set({ reminderUnits: v })} /></Field>}
       </div>
     </Modal>
   )
@@ -182,9 +183,9 @@ export function RecordServiceModal({ scheduleId, onClose }: { scheduleId: string
     <Modal title={`Record service: ${s.title}`} onClose={onClose}
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
       <div className="grid2">
-        <Field label="Date"><input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Field>
-        {asset?.meterUnit && <Field label={`Reading (${asset.meterUnit})`}><input inputMode="numeric" value={reading} onChange={(e) => setReading(e.target.value)} /></Field>}
-        <Field label="Cost"><input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" /></Field>
+        <Field label="Date"><DateInput past value={date} max={today()} onChange={(v) => v && setDate(v)} /></Field>
+        {asset?.meterUnit && <Field label="Reading"><AmountInput unit={asset.meterUnit} value={num(reading)} onChange={(v) => setReading(v === undefined ? '' : String(v))} /></Field>}
+        <Field label="Cost"><AmountInput currency={state.settings.currency} value={num(cost)} onChange={(v) => setCost(v === undefined ? '' : String(v))} /></Field>
         <Field label="Service provider"><input value={provider} onChange={(e) => setProvider(e.target.value)} placeholder="Garage or technician" /></Field>
       </div>
       <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
