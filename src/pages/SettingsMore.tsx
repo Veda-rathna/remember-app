@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api } from '../lib/sync'
 import { Field, LineIcon, useApp } from '../ui'
+import { NumberInput, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -33,13 +34,13 @@ export function NotifySettings() {
         <div className="grid3">
           <Field label="Morning brief" hint="Today's plan, overdue and bills this week">
             <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
-              <input type="time" value={s.briefMorning ?? '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(e) => e.target.value && update((d) => { d.settings.briefMorning = e.target.value })} /></span>
+              <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>
           </Field>
           <Field label="Evening nudge" hint="What is still left today (optional)">
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
-              <input type="time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(e) => e.target.value && update((d) => { d.settings.briefEvening = e.target.value })} /></span>
+              <TimeInput label="Evening nudge time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} /></span>
           </Field>
-          <Field label="Timed tasks: alert before (min)"><input type="number" min={0} max={240} value={s.leadMin ?? 15} onChange={(e) => update((d) => { d.settings.leadMin = Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} /></Field>
+          <Field label="Timed tasks: alert before"><NumberInput min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} /></Field>
         </div>
         <p className="hint">Alerts are checked every 15 minutes, in your time zone ({s.timezone ?? 'detecting'}). Nothing is sent between 10 PM and 7 AM except timed tasks you scheduled then.</p>
       </div>
@@ -108,9 +109,9 @@ export function AppSettings() {
       <h3 className="sub-title">Planning</h3>
       <div className="card">
         <div className="grid3">
-          <Field label="Day starts"><input type="time" value={s.workStart ?? '09:00'} onChange={(e) => e.target.value && update((d) => { d.settings.workStart = e.target.value })} /></Field>
-          <Field label="Day ends"><input type="time" value={s.workEnd ?? '21:00'} onChange={(e) => e.target.value && update((d) => { d.settings.workEnd = e.target.value })} /></Field>
-          <Field label="Gap between tasks (min)"><input type="number" min={0} max={120} value={s.gapMin ?? 10} onChange={(e) => update((d) => { d.settings.gapMin = Math.max(0, Math.min(120, Number(e.target.value) || 0)) })} /></Field>
+          <Field label="Day starts"><TimeInput value={s.workStart ?? '09:00'} onChange={(v) => v && update((d) => { d.settings.workStart = v })} /></Field>
+          <Field label="Day ends"><TimeInput value={s.workEnd ?? '21:00'} onChange={(v) => v && update((d) => { d.settings.workEnd = v })} /></Field>
+          <Field label="Gap between tasks"><NumberInput min={0} max={120} step={5} unit="min" value={s.gapMin ?? 10} onChange={(v) => update((d) => { d.settings.gapMin = v ?? 0 })} /></Field>
         </div>
         <Field label="Days auto-plan may use">
           <div className="day-pick">{WD.map((l, i) => (

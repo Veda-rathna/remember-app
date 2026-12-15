@@ -3,8 +3,9 @@ import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from 
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
+import { AmountInput, DateInput, NumberInput } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, num, stagger, useApp } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -26,7 +27,7 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
         }}>Save</button></>}>
       <Field label="Name"><input value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Netflix, gym, broadband" /></Field>
       <div className="grid2">
-        <Field label={`Amount (${state.settings.currency})`}><input inputMode="decimal" value={s.amount || ''} onChange={(e) => set({ amount: num(e.target.value) ?? 0 })} /></Field>
+        <Field label="Amount"><AmountInput currency={state.settings.currency} value={s.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
         <Field label="Status">
           <select value={s.status} onChange={(e) => set({ status: e.target.value as SubStatus, cancelledAt: e.target.value === 'cancelled' ? today() : undefined })}>
             <option value="trial">Free trial</option><option value="active">Active</option><option value="paused">Paused</option><option value="cancelled">Cancelled</option>
@@ -35,15 +36,15 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
       </div>
       <div className="repeat-box">
         <span>Billed every</span>
-        <input className="w-num" type="number" min={1} value={s.cycleEvery} onChange={(e) => set({ cycleEvery: Math.max(1, Number(e.target.value) || 1) })} />
+        <NumberInput label="Billed every how many" min={1} max={99} value={s.cycleEvery} onChange={(v) => set({ cycleEvery: v ?? 1 })} />
         <select value={s.cycleUnit} onChange={(e) => set({ cycleUnit: e.target.value as Unit })}>
           <option value="day">days</option><option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
         </select>
         <span className="hint">(3 months = quarterly)</span>
       </div>
       <div className="grid2">
-        <Field label="Next renewal date"><input type="date" value={s.nextRenewal} onChange={(e) => set({ nextRenewal: e.target.value })} /></Field>
-        {s.status === 'trial' && <Field label="Trial ends"><input type="date" value={s.trialEnds ?? ''} onChange={(e) => set({ trialEnds: e.target.value || undefined, nextRenewal: e.target.value || s.nextRenewal })} /></Field>}
+        <Field label="Next renewal date"><DateInput value={s.nextRenewal} onChange={(v) => v && set({ nextRenewal: v })} /></Field>
+        {s.status === 'trial' && <Field label="Trial ends"><DateInput optional value={s.trialEnds} onChange={(v) => set({ trialEnds: v, nextRenewal: v || s.nextRenewal })} /></Field>}
         <Field label="Category"><CategorySelect value={s.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Paid with" hint="A label only, never a full card number"><input value={s.paymentLabel ?? ''} onChange={(e) => set({ paymentLabel: e.target.value.replace(/\d{9,}/g, '') || undefined })} placeholder="e.g. HDFC card, UPI" /></Field>
       </div>
@@ -90,24 +91,24 @@ export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose
       </div>
       <div className="grid2">
         <Field label="Name"><input value={i.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-        <Field label={`Amount (${state.settings.currency})`}><input inputMode="decimal" value={i.amount || ''} onChange={(e) => set({ amount: num(e.target.value) ?? 0 })} placeholder="e.g. 45000" /></Field>
+        <Field label="Amount"><AmountInput currency={state.settings.currency} value={i.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} placeholder="e.g. 45,000" /></Field>
       </div>
       <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Repeats (salary, rent, interest)</label>
       {repeat && (
         <div className="repeat-box">
           <span>Every</span>
-          <input className="w-num" type="number" min={1} value={i.every ?? 1} onChange={(e) => set({ every: Math.max(1, Number(e.target.value) || 1) })} />
+          <NumberInput label="Every how many" min={1} max={99} value={i.every ?? 1} onChange={(v) => set({ every: v ?? 1 })} />
           <select value={i.unit ?? 'month'} onChange={(e) => set({ unit: e.target.value as Unit })}>
             <option value="week">weeks</option><option value="month">months</option><option value="year">years</option>
           </select>
           <span>next on</span>
-          <input type="date" value={i.nextDate ?? ''} onChange={(e) => set({ nextDate: e.target.value || undefined })} style={{ width: 'auto' }} />
+          <DateInput optional label="Next payment date" value={i.nextDate} onChange={(v) => set({ nextDate: v })} />
         </div>
       )}
       {!income && (
         <div className="repeat-box">
           <label className="check"><input type="checkbox" checked={receivedNow} onChange={(e) => setReceivedNow(e.target.checked)} /> Already received on</label>
-          {receivedNow && <input type="date" value={recvDate} max={today()} onChange={(e) => setRecvDate(e.target.value)} style={{ width: 'auto' }} />}
+          {receivedNow && <DateInput past label="Received on" value={recvDate} max={today()} onChange={(v) => v && setRecvDate(v)} />}
         </div>
       )}
       {income && income.receipts.length > 0 && <>
@@ -136,14 +137,14 @@ export function ExpenseForm({ expense, onClose }: { expense?: ManualExpense; onC
           update((d) => { const k = d.manualExpenses.findIndex((x) => x.id === e.id); if (k >= 0) d.manualExpenses[k] = e; else d.manualExpenses.unshift(e) })
           toast(expense ? 'Expense saved' : 'Expense added'); onClose()
         }}>Save</button></>}>
-      <Field label={`Amount (${state.settings.currency})`}><input className="big-input" inputMode="decimal" value={e.amount || ''} onChange={(x) => set({ amount: num(x.target.value) ?? 0 })} placeholder="0" /></Field>
+      <Field label="Amount"><AmountInput big currency={state.settings.currency} value={e.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       <div className="cat-pick">
         {state.categories.map((c) => (
           <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>
         ))}
       </div>
       <div className="grid2">
-        <Field label="Date"><input type="date" value={e.date} onChange={(x) => set({ date: x.target.value })} /></Field>
+        <Field label="Date"><DateInput past value={e.date} onChange={(v) => v && set({ date: v })} /></Field>
         <Field label="Note"><input value={e.note ?? ''} onChange={(x) => set({ note: x.target.value || undefined })} placeholder="e.g. Vegetables" /></Field>
       </div>
     </Modal>
@@ -177,8 +178,8 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
       </Field>
       {b.period === 'custom' && (
         <div className="grid2">
-          <Field label="From"><input type="date" value={b.start ?? ''} onChange={(e) => set({ start: e.target.value })} /></Field>
-          <Field label="To"><input type="date" value={b.end ?? ''} onChange={(e) => set({ end: e.target.value })} /></Field>
+          <Field label="From"><DateInput value={b.start} max={b.end} onChange={(v) => v && set({ start: v })} /></Field>
+          <Field label="To"><DateInput value={b.end} min={b.start} onChange={(v) => v && set({ end: v })} /></Field>
         </div>
       )}
       <div className="grid2">
@@ -186,7 +187,7 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
           <option value="">All spending</option>
           {state.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select></Field>
-        <Field label={`Limit (${state.settings.currency})`}><input inputMode="decimal" value={b.amount || ''} onChange={(e) => set({ amount: num(e.target.value) ?? 0 })} /></Field>
+        <Field label="Limit"><AmountInput currency={state.settings.currency} value={b.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       </div>
       <Field label="Name (optional)"><input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Diwali shopping" /></Field>
       <p className="hint">You'll get an alert at 80% and when the limit is crossed. Spending counts expenses you add, services, paid bills and subscription payments.</p>
@@ -230,9 +231,9 @@ function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPe
       </div>
       {period === 'custom' ? (
         <span className="period-nav">
-          <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+          <DateInput label="From" value={range.from} max={range.to} onChange={(v) => v && setRange({ ...range, from: v })} />
           <span>to</span>
-          <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          <DateInput label="To" value={range.to} min={range.from} onChange={(v) => v && setRange({ ...range, to: v })} />
         </span>
       ) : (
         <span className="period-nav">

@@ -5,6 +5,7 @@ import { completeTask, renewSub, uid } from '../lib/engine'
 import { bills, goalInfo, monthReport, reportMonths } from '../lib/bills'
 import type { SavingsGoal } from '../lib/types'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp } from '../ui'
+import { AmountInput, DateInput } from '../inputs'
 import './MoneyMore.css'
 
 /* ---------- Bills and autopay ---------- */
@@ -146,9 +147,9 @@ function GoalForm({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }
         }}>Save</button></>}>
       <Field label="Saving for"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Emergency fund, new bike, Goa trip" /></Field>
       <div className="grid2">
-        <Field label={`Target (${state.settings.currency})`}><input inputMode="decimal" value={g.target || ''} onChange={(e) => set({ target: num(e.target.value) ?? 0 })} /></Field>
-        <Field label="By (optional)"><input type="date" value={g.targetDate ?? ''} onChange={(e) => set({ targetDate: e.target.value || undefined })} /></Field>
-        {!goal && <Field label="Already saved (optional)"><input inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} /></Field>}
+        <Field label="Target"><AmountInput currency={state.settings.currency} value={g.target || undefined} onChange={(v) => set({ target: v ?? 0 })} /></Field>
+        <Field label="By (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
+        {!goal && <Field label="Already saved (optional)"><AmountInput currency={state.settings.currency} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
       </div>
     </Modal>
   )
@@ -164,8 +165,8 @@ function DepositForm({ goal, withdraw, onClose }: { goal: SavingsGoal; withdraw?
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!v} onClick={() => { update((d) => { d.savingsGoals.find((x) => x.id === goal.id)!.deposits.unshift({ id: uid(), date, amount: withdraw ? -v! : v! }) }); toast(withdraw ? 'Withdrawal saved' : 'Added to goal'); onClose() }}>Save</button></>}>
       <div className="grid2">
-        <Field label={`Amount (${state.settings.currency})`}><input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} /></Field>
-        <Field label="Date"><input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Amount"><AmountInput currency={state.settings.currency} value={num(amt)} onChange={(v) => setAmt(v === undefined ? '' : String(v))} /></Field>
+        <Field label="Date"><DateInput past value={date} max={today()} onChange={(v) => v && setDate(v)} /></Field>
       </div>
     </Modal>
   )

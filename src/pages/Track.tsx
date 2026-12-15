@@ -10,6 +10,7 @@ import { HABIT_DURATION, toMin } from '../lib/schedule'
 import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp } from '../ui'
+import { DateButton, DurationInput, NumberInput, TimeInput } from '../inputs'
 import './Track.css'
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
@@ -45,14 +46,13 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
         ))}</div>
       </Field>
       <div className="grid2">
-        <Field label="Time (optional)" hint="Shows it on the calendar"><input type="time" value={h.time ?? ''} onChange={(e) => set({ time: e.target.value || undefined })} /></Field>
-        <Field label="Length (minutes)" hint={h.time ? 'How long it blocks on the calendar' : 'Add a time first'}>
-          <input type="number" min={5} max={720} disabled={!h.time} value={h.durationMin ?? ''} placeholder={String(HABIT_DURATION)}
-            onChange={(e) => set({ durationMin: e.target.value ? Math.max(5, Math.min(720, Number(e.target.value) || HABIT_DURATION)) : undefined })} />
+        <Field label="Time (optional)" hint="Shows it on the calendar"><TimeInput optional value={h.time} onChange={(v) => set({ time: v })} /></Field>
+        <Field label="Length" hint={h.time ? 'How long it blocks on the calendar' : 'Add a time first'}>
+          <DurationInput disabled={!h.time} max={720} value={h.durationMin} placeholder={HABIT_DURATION} start={h.time} onChange={(v) => set({ durationMin: v })} />
         </Field>
       </div>
       <div className="grid2">
-        <Field label="Times per day" hint="e.g. 8 for glasses of water"><input type="number" min={1} max={50} value={h.target} onChange={(e) => set({ target: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="Times per day" hint="e.g. 8 for glasses of water"><NumberInput min={1} max={50} value={h.target} onChange={(v) => set({ target: v ?? 1 })} /></Field>
         <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
       </div>
     </Modal>
@@ -201,7 +201,7 @@ function FocusView() {
           <summary className="sub-title">Timer lengths</summary>
           <div className="grid3">
             {([['focusMin', 'Focus', 25], ['shortBreakMin', 'Short break', 5], ['longBreakMin', 'Long break', 15]] as const).map(([k, l, dv]) => (
-              <Field key={k} label={`${l} (min)`}><input type="number" min={1} max={180} value={s[k] ?? dv} onChange={(e) => update((d) => { d.settings[k] = Math.max(1, Math.min(180, Number(e.target.value) || dv)) })} /></Field>
+              <Field key={k} label={l}><NumberInput min={1} max={180} unit="min" value={s[k] ?? dv} onChange={(v) => update((d) => { d.settings[k] = v ?? dv })} /></Field>
             ))}
           </div>
           <p className="hint">A long break comes after every {ROUNDS} focus sessions. The timer keeps running when you switch pages; you get an alert when it ends.</p>
@@ -265,7 +265,7 @@ function ReviewView() {
                 <span><b>{m.title}</b><small>was due {nice(m.date)}</small></span>
                 <span className="row-actions">
                   <button className="btn ghost sm" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
-                  <label className="btn ghost sm date-btn">Pick date<input type="date" min={ref} onChange={(e) => { if (e.target.value) { move(m.taskId, e.target.value); toast(`Moved to ${nice(e.target.value)}`) } }} /></label>
+                  <DateButton min={ref} label={`Move ${m.title} to`} onPick={(v) => { move(m.taskId, v); toast(`Moved to ${nice(v)}`) }}>Pick date</DateButton>
                   <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button>
                 </span>
               </li>

@@ -4,7 +4,8 @@ import { fmtDuration } from '../lib/focus'
 import { allTags, normTag } from '../lib/search'
 import { api } from '../lib/sync'
 import type { Attachment, Task } from '../lib/types'
-import { Field, LineIcon, num, useApp } from '../ui'
+import { Field, LineIcon, useApp } from '../ui'
+import { AmountInput } from '../inputs'
 
 export function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { state } = useApp()
@@ -76,8 +77,8 @@ export function TaskExtras({ t, set }: { t: Task; set: (p: Partial<Task>) => voi
     <>
       <Field label="Tags"><TagInput value={t.tags ?? []} onChange={(v) => set({ tags: v.length ? v : undefined })} /></Field>
       <div className="grid2">
-        <Field label={`Bill amount (${state.settings.currency}, optional)`} hint="Shows under Money > Bills and is recorded when paid">
-          <input inputMode="decimal" value={t.amount ?? ''} onChange={(e) => set({ amount: num(e.target.value) })} placeholder="e.g. 1200" />
+        <Field label="Bill amount (optional)" hint="Shows under Money > Bills and is recorded when paid">
+          <AmountInput currency={state.settings.currency} value={t.amount} onChange={(v) => set({ amount: v })} placeholder="e.g. 1,200" />
         </Field>
         <label className="check autopay-check"><input type="checkbox" checked={!!t.autopay} disabled={!t.amount} onChange={(e) => set({ autopay: e.target.checked || undefined })} /> Autopay (bank or card pays it; marked paid on the due date)</label>
       </div>

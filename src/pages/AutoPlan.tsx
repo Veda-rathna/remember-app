@@ -4,6 +4,7 @@ import { applyProposals, autoSchedule, defaultAutoOptions } from '../lib/autosch
 import { nice } from '../lib/dates'
 import { niceTime } from '../lib/schedule'
 import { Field, LineIcon, Modal, useApp } from '../ui'
+import { TimeInput } from '../inputs'
 import './AutoPlan.css'
 
 export default function AutoPlan({ taskIds, days: startDays, onClose }: { taskIds?: string[]; days?: number; onClose: () => void }) {
@@ -33,8 +34,8 @@ export default function AutoPlan({ taskIds, days: startDays, onClose }: { taskId
       <p className="muted">Tasks without a time are placed into free time, urgent and earlier-due first, with a short gap between things. Nothing changes until you press Place.</p>
       <div className="autoplan-opts">
         <div className="seg">{[1, 3, 7, 14].map((n) => <button key={n} aria-pressed={days === n} className={days === n ? 'seg-btn on' : 'seg-btn'} onClick={() => setDays(n)}>{n === 1 ? 'Today' : `${n} days`}</button>)}</div>
-        <Field label="From"><input type="time" value={ws} onChange={(e) => e.target.value && setWs(e.target.value)} /></Field>
-        <Field label="Until"><input type="time" value={we} onChange={(e) => e.target.value && setWe(e.target.value)} /></Field>
+        <Field label="From"><TimeInput value={ws} onChange={(v) => v && setWs(v)} /></Field>
+        <Field label="Until"><TimeInput value={we} onChange={(v) => v && setWe(v)} /></Field>
       </div>
       {r.placed.length === 0 && r.unplaced.length === 0 ? (
         <div className="empty"><h3>Nothing to place</h3><p>Every active task in this window already has a time. Tasks without a time (and without a repeat or bill amount) show up here.</p></div>
