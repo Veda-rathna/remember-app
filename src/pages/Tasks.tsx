@@ -178,8 +178,8 @@ export default function Tasks() {
           ))}
         </div>
         {tab !== 'plans' && <>
-          <input className="search" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
-          <CategorySelect value={cat} onChange={setCat} />
+          <input className="search" type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
+          <CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" />
           {state.plans.length > 0 && (
             <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
               <option value="">All plans</option>
@@ -207,7 +207,7 @@ export default function Tasks() {
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
                   <span className="row-sub">
                     <CatDot id={t.categoryId} />
-                    {t.dueDate ? ` Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : ' No date'}
+                    {t.categoryId && state.categories.some((c) => c.id === t.categoryId) ? ' · ' : ''}{t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}

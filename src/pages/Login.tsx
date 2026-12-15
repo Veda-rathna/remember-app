@@ -29,9 +29,9 @@ export default function Login({ onSignedIn }: { onSignedIn: (u: User) => void })
   const switchTo = (m: 'login' | 'signup') => { setMode(m); setError('') }
 
   return (
-    <div className="auth-wrap">
+    <main className="auth-wrap">
       <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-brand"><LineIcon name="logo" size={34} /> Remember</div>
+        <h1 className="auth-brand"><LineIcon name="logo" size={34} /> Remember</h1>
         <p className="auth-tag">Bills, tasks, assets and money, in one place.</p>
         <div className="tabs auth-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab on' : 'tab'} onClick={() => switchTo('login')}>Sign in</button>
@@ -61,6 +61,6 @@ export default function Login({ onSignedIn }: { onSignedIn: (u: User) => void })
           <p className="hint auth-note">Data already saved in this browser will be moved into the account you sign in to, so it is safe on every device.</p>
         )}
       </form>
-    </div>
+    </main>
   )
 }

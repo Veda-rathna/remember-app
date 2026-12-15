@@ -43,19 +43,52 @@ export function Pill({ status, text }: { status: Status; text?: string }) {
   return <span className={`pill pill-${status}`}>{text ?? LABEL[status]}</span>
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
+// Open dialogs, newest last. Only the top one reacts to Escape and Tab.
+const dialogStack: object[] = []
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * Makes an element behave like a proper dialog for keyboard and screen reader users:
+ * Escape closes it, Tab stays inside it, and focus goes back to where it was when it closes.
+ */
+export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () => void, opts: { focusFirst?: boolean } = {}) {
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.clash-back') && close.current()
+    const me = {}
+    dialogStack.push(me)
+    const before = document.activeElement as HTMLElement | null
+    const el = ref.current
+    if (el && !el.contains(document.activeElement)) {
+      const first = opts.focusFirst ? el.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=radio]), select, textarea') : null
+      ;(first ?? el).focus({ preventScroll: true })
+    }
+    const k = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== me || !ref.current) return
+      if (e.key === 'Escape') { e.preventDefault(); close.current(); return }
+      if (e.key !== 'Tab') return
+      const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null)
+      if (!items.length) { e.preventDefault(); return }
+      const a = items[0], b = items[items.length - 1]
+      if (e.shiftKey && (document.activeElement === a || document.activeElement === ref.current)) { e.preventDefault(); b.focus() }
+      else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus() }
+    }
     window.addEventListener('keydown', k)
-    if (!wide) ref.current?.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')?.focus()
-    return () => window.removeEventListener('keydown', k)
-  }, [wide])
+    return () => {
+      window.removeEventListener('keydown', k)
+      dialogStack.splice(dialogStack.indexOf(me), 1)
+      if (before && document.contains(before)) before.focus({ preventScroll: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}
+
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useDialog(ref, () => { if (!document.querySelector('.clash-back')) onClose() }, { focusFirst: !wide })
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
-      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
@@ -86,11 +119,11 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   )
 }
 
-export function CategorySelect({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+export function CategorySelect({ value, onChange, emptyLabel = 'No category', label }: { value?: string; onChange: (v: string | undefined) => void; emptyLabel?: string; label?: string }) {
   const { state } = useApp()
   return (
-    <select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
-      <option value="">No category</option>
+    <select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} aria-label={label}>
+      <option value="">{emptyLabel}</option>
       {state.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
     </select>
   )

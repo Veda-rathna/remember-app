@@ -32,7 +32,7 @@ export default function AutoPlan({ taskIds, days: startDays, onClose }: { taskId
         <button className="btn primary" disabled={!chosen.length} onClick={apply}>Place {chosen.length || ''} task{chosen.length === 1 ? '' : 's'}</button></>}>
       <p className="muted">Tasks without a time are placed into free time, urgent and earlier-due first, with a short gap between things. Nothing changes until you press Place.</p>
       <div className="autoplan-opts">
-        <div className="seg">{[1, 3, 7, 14].map((n) => <button key={n} className={days === n ? 'seg-btn on' : 'seg-btn'} onClick={() => setDays(n)}>{n === 1 ? 'Today' : `${n} days`}</button>)}</div>
+        <div className="seg">{[1, 3, 7, 14].map((n) => <button key={n} aria-pressed={days === n} className={days === n ? 'seg-btn on' : 'seg-btn'} onClick={() => setDays(n)}>{n === 1 ? 'Today' : `${n} days`}</button>)}</div>
         <Field label="From"><input type="time" value={ws} onChange={(e) => e.target.value && setWs(e.target.value)} /></Field>
         <Field label="Until"><input type="time" value={we} onChange={(e) => e.target.value && setWe(e.target.value)} /></Field>
       </div>
