@@ -24,7 +24,9 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
   const build = (): Task => {
     const rec = repeat ? { ...r, anchorDay: t.dueDate ? anchorDayOf(t.dueDate) : undefined } : undefined
     if (rec && !(rec.every === 1 && rec.unit === 'day')) delete rec.weekdays
-    return { ...t, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
+    // a time without a date would never show on the calendar, so it goes on today
+    const dueDate = t.dueTime && !t.dueDate ? today() : t.dueDate
+    return { ...t, dueDate, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
   }
   const save = (force?: Task) => {
     if (!t.title.trim()) return

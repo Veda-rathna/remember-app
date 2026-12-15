@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import {
   buildEvents, fmtMin, hourRange, isTimed, isoWeek, KIND_COLOR, labelHour, labelTime, layoutDay, monthStart, moveTask, parseQuickAdd, stepView, viewRange,
-  type CalEvent, type CalView, type QuickAdd,
+  type CalEvent, type CalKind, type CalView, type QuickAdd,
 } from '../lib/calendar'
+import { checkIn, countOn } from '../lib/habits'
 import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
-import type { ItemKind, Task } from '../lib/types'
+import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
 import { IconText, LineIcon, Modal, Pill, useApp, useDialog, type LineName } from '../ui'
 import { TaskForm } from './Tasks'
@@ -19,7 +20,7 @@ const wdName = (d: string) => WD_SHORT[(dow(d) + 6) % 7]
 const SNAP = 15
 const snap = (n: number) => Math.round(n / SNAP) * SNAP
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
-const KIND_LABEL: Record<ItemKind, string> = { task: 'Tasks', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets' }
+const KIND_LABEL: Record<CalKind, string> = { task: 'Tasks', habit: 'Habits', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets' }
 
 function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => { try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : init } catch { return init } })
@@ -65,6 +66,8 @@ function title(view: CalView, cursor: string, days: string[], short = false) {
 interface Drag {
   mode: 'move' | 'resize' | 'create' | 'chip'
   taskId?: string
+  /** set when a timed habit is dragged: only its time and length change */
+  habitId?: string
   fromDate?: string
   dur: number
   /** minutes between the pointer and the block's start when the drag began */
@@ -121,8 +124,19 @@ export default function CalendarPage() {
     update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = fn(d.tasks[i]) })
     toast(msg, () => update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = before }))
   }
+  const setHabit = (id: string, p: { time?: string; durationMin?: number }, msg: string) => {
+    const before = state.habits.find((h) => h.id === id)
+    if (!before) return
+    update((d) => { const h = d.habits.find((x) => x.id === id); if (h) Object.assign(h, p) })
+    toast(msg, () => update((d) => { const i = d.habits.findIndex((x) => x.id === id); if (i >= 0) d.habits[i] = before }))
+  }
   const dropOn = (dr: Drag) => {
     const tgt = dr.target
+    if (tgt && dr.habitId) {
+      if (dr.mode === 'resize') setHabit(dr.habitId, { durationMin: dr.dur }, `Now ${dr.dur} min long`)
+      else if (tgt.min !== undefined && tgt.min !== dr.anchorMin) setHabit(dr.habitId, { time: fmtMin(tgt.min) }, `Habit moved to ${labelTime(tgt.min)} on every day it is planned`)
+      return
+    }
     if (!tgt || !dr.taskId) return
     const t = state.tasks.find((x) => x.id === dr.taskId)
     if (!t) return
@@ -133,6 +147,7 @@ export default function CalendarPage() {
   }
   const openNew = (preset: Partial<Task>) => setForm({ preset })
   const complete = (e: CalEvent) => setTask(e.refId, (t) => completeTask(t, ref), 'Marked done')
+  const tapHabit = (e: CalEvent, step = 1) => update((d) => { const i = d.habits.findIndex((h) => h.id === e.refId); if (i >= 0) d.habits[i] = checkIn(d.habits[i], e.date, step) })
 
   /* ---------- pointer drag controller ---------- */
   const targetAt = (x: number, y: number, dr: Drag): Drag['target'] => {
@@ -202,15 +217,18 @@ export default function CalendarPage() {
   }
   const startEventDrag = (e: RPointerEvent, ev: CalEvent, resize = false) => {
     e.stopPropagation()
-    if (ev.kind !== 'task' || ev.done) return
-    const t = state.tasks.find((x) => x.id === ev.refId)
-    if (!t) return
+    if (!movable(ev)) return
+    const t = ev.kind === 'task' ? state.tasks.find((x) => x.id === ev.refId) : undefined
+    const hb = ev.kind === 'habit' ? state.habits.find((x) => x.id === ev.refId) : undefined
+    if (!t && !hb) return
+    // habits keep their weekly pattern, so they only move in time on a time grid
+    if (hb && !(e.currentTarget as HTMLElement).closest('.tg-col')) return
     let grab = 0
     if (isTimed(ev) && grid.current && !resize) {
       const col = (e.currentTarget as HTMLElement).closest<HTMLElement>('.tg-col')
       if (col) grab = clamp(grid.current.lo * 60 + (e.clientY - col.getBoundingClientRect().top) / grid.current.ppm - ev.start!, 0, ev.end! - ev.start!)
     }
-    begin(e, { mode: resize ? 'resize' : 'move', taskId: t.id, fromDate: ev.date, dur: (ev.end ?? 0) - (ev.start ?? 0) || 60, grab: snap(grab), label: ev.title, color: ev.color,
+    begin(e, { mode: resize ? 'resize' : 'move', taskId: t?.id, habitId: hb?.id, fromDate: ev.date, dur: (ev.end ?? 0) - (ev.start ?? 0) || 60, grab: snap(grab), label: ev.title, color: ev.color,
       anchorMin: ev.start, colDate: ev.date, timed: isTimed(ev) })
   }
   const startChipDrag = (e: RPointerEvent, t: Task, fromDate?: string) => {
@@ -331,7 +349,8 @@ export default function CalendarPage() {
         </Sheet>, document.body
       )}
       {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
-        onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onGo={() => { const tab = detail.kind === 'subscription' || detail.kind === 'income' ? 'money' : 'assets'; setDetail(null); go(tab) }} />, document.body)}
+        onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onHabit={(step) => tapHabit(detail, step)}
+        onGo={() => { const k = detail.kind; setDetail(null); if (k === 'habit') go('track', detail.refId); else go(k === 'subscription' || k === 'income' ? 'money' : 'assets') }} />, document.body)}
       {form && createPortal(<TaskForm task={form.task} preset={form.preset} onClose={() => setForm(null)} />, document.body)}
     </div>
   )
@@ -402,16 +421,16 @@ function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onP
               return (
                 <div key={d} className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} data-date={d} data-tg="1" onPointerDown={(e) => onCreateDown(e, d)}>
                   {placed.map(({ ev, col, cols }) => {
-                    const dragging = drag?.moved && drag.taskId === ev.refId && (drag.fromDate === ev.date)
+                    const dragging = drag?.moved && (drag.taskId ?? drag.habitId) === ev.refId && (drag.fromDate === ev.date || !!drag.habitId)
                     const h = (ev.end! - ev.start!) * ppm
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 34 ? 'short' : ''} ${dragging ? 'ghosted' : ''} ${ev.kind === 'task' && !ev.done ? 'movable' : ''}`}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 34 ? 'short' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
                         style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(16, h - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
                         <b>{ev.recurring && <LineIcon name="repeat" size={11} />}{ev.title}</b>
                         {h >= 34 && <span>{labelTime(ev.start!)} – {labelTime(ev.end!)}</span>}
-                        {ev.kind === 'task' && !ev.done && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
+                        {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
                   })}
@@ -431,9 +450,12 @@ function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onP
   )
 }
 
+/** Open tasks can be dragged anywhere; habits that are not done yet can change time and length. */
+const movable = (ev: CalEvent) => (ev.kind === 'task' || ev.kind === 'habit') && !ev.done
+
 function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEvent) => void; onDown?: (e: RPointerEvent, ev: CalEvent) => void; compact?: boolean }) {
   return (
-    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${ev.kind === 'task' && !ev.done ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
+    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${movable(ev) ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
       onPointerDown={onDown ? (e) => onDown(e, ev) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(ev) }} title={ev.title}>
       {isTimed(ev) && !compact && <time>{labelTime(ev.start!).replace(':00', '')}</time>}<span>{ev.title}</span>
     </button>
@@ -498,7 +520,7 @@ function YearView({ year, refDate, visible, onPickDay }: { year: string; refDate
   const { state } = useApp()
   const counts = useMemo(() => {
     const m = new Map<string, number>()
-    for (const e of buildEvents(state, `${year}-01-01`, `${year}-12-31`, refDate)) if (visible(e)) m.set(e.date, (m.get(e.date) ?? 0) + 1)
+    for (const e of buildEvents(state, `${year}-01-01`, `${year}-12-31`, refDate, { habits: false })) if (visible(e)) m.set(e.date, (m.get(e.date) ?? 0) + 1)
     return m
   }, [state, year, refDate, visible])
   return (
@@ -557,7 +579,8 @@ function SearchResults({ query, refDate, visible, onOpen }: { query: string; ref
   const { state } = useApp()
   const q = query.trim().toLowerCase()
   const res = useMemo(() => buildEvents(state, addDays(refDate, -60), addDays(refDate, 365), refDate, { showDone: true })
-    .filter((e) => visible(e) && (e.title.toLowerCase().includes(q) || e.detail?.toLowerCase().includes(q))).slice(0, 80), [state, refDate, q, visible])
+    .filter((e) => visible(e) && (e.title.toLowerCase().includes(q) || e.detail?.toLowerCase().includes(q)))
+    .filter((e, i, all) => e.kind !== 'habit' || e.date >= refDate && all.findIndex((x) => x.kind === 'habit' && x.refId === e.refId && x.date >= refDate) === i).slice(0, 80), [state, refDate, q, visible])
   return (
     <div className="ag">
       <p className="muted small">{res.length ? `${res.length}${res.length === 80 ? '+' : ''} matches from 2 months ago to a year ahead` : 'No matches.'}</p>
@@ -577,7 +600,7 @@ function Sidebar({ cursor, refDate, range, onPick, onChipDown, onOpenTask, dropD
   const [m, setM] = useState(monthStart(cursor))
   useEffect(() => setM(monthStart(cursor)), [cursor])
   const days = viewRange('month', m).days
-  const busy = useMemo(() => new Set(buildEvents(state, days[0], days[41], refDate).map((e) => e.date)), [state, days, refDate])
+  const busy = useMemo(() => new Set(buildEvents(state, days[0], days[41], refDate, { habits: false }).map((e) => e.date)), [state, days, refDate])
   return (
     <div className="side-in">
       <div className="mini">
@@ -606,7 +629,7 @@ function CalFilters({ hidden, setHidden, showDone, setShowDone }: { hidden: stri
   const toggle = (k: string) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
   return (
     <ul className="cal-filters">
-      {(['task', 'subscription', 'income', 'maintenance', 'warranty'] as ItemKind[]).map((k) => (
+      {(['task', 'habit', 'subscription', 'income', 'maintenance', 'warranty'] as CalKind[]).map((k) => (
         <li key={k}><label className="check"><input type="checkbox" checked={!hidden.includes('kind:' + k)} onChange={() => toggle('kind:' + k)} style={{ accentColor: KIND_COLOR[k] }} />{KIND_LABEL[k]}</label></li>
       ))}
       {usedCats.map((c) => (
@@ -739,8 +762,13 @@ function QuickAddInput({ onAdd, onMore, autoFocus }: { onAdd: () => void; onMore
 }
 
 /* ---------- Event detail ---------- */
-function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo }: { ev: CalEvent; refDate: string; onClose: () => void; onDone: () => void; onEdit: (t: Task) => void; onGo: () => void }) {
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo, onHabit }: {
+  ev: CalEvent; refDate: string; onClose: () => void; onDone: () => void; onEdit: (t: Task) => void; onGo: () => void; onHabit: (step?: number) => void
+}) {
   const { state, update, toast } = useApp()
+  const hb = ev.kind === 'habit' ? state.habits.find((x) => x.id === ev.refId) : undefined
+  if (hb) return <HabitDetail ev={ev} hb={hb} refDate={refDate} onClose={onClose} onGo={onGo} onHabit={onHabit} />
   const t = ev.kind === 'task' ? state.tasks.find((x) => x.id === ev.refId) : undefined
   const cat = state.categories.find((c) => c.id === ev.categoryId)
   const canDone = t && t.status === 'active' && t.dueDate === ev.date && !ev.done
@@ -762,6 +790,37 @@ function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo }: { ev: CalEv
         <p>{ev.done ? <span className="pill pill-ok">Done</span> : <Pill status={ev.status} />}{t && !canDone && !ev.done && t.dueDate && t.dueDate < ev.date && <span className="muted small">Finish the {nice(t.dueDate)} one first.</span>}</p>
         {ev.kind === 'task' && !ev.done && <p className="hint">Tip: drag a block to move it, or drag its bottom edge to change the length.{ev.recurring ? ' Moving a repeating task moves the whole series.' : ''}</p>}
         {ev.date < refDate && ev.kind === 'task' && !ev.done && <p className="hint">This is in the past and still open.</p>}
+      </div>
+    </Modal>
+  )
+}
+
+/** A timed habit on the calendar: check it in for that day, or open it in Track. */
+function HabitDetail({ ev, hb, refDate, onClose, onGo, onHabit }: {
+  ev: CalEvent; hb: Habit; refDate: string; onClose: () => void; onGo: () => void; onHabit: (step?: number) => void
+}) {
+  const target = Math.max(1, hb.target)
+  const c = countOn(hb, ev.date)
+  const done = c >= target
+  const days = hb.days?.length && hb.days.length < 7 ? hb.days.map((d) => DAY_LONG[d].slice(0, 3)).join(', ') : 'Every day'
+  const future = ev.date > refDate
+  return (
+    <Modal title={hb.name} onClose={onClose}
+      footer={<>
+        <span className="spacer" />
+        <button className="btn ghost" onClick={onGo}>Open in Track</button>
+        {!future && target > 1 && c > 0 && <button className="btn ghost" onClick={() => onHabit(-1)}>Undo one</button>}
+        {!future && (target > 1
+          ? <button className="btn primary" disabled={done} onClick={() => onHabit(1)}><IconText name="plus" size={16}>Add one</IconText></button>
+          : <button className={done ? 'btn ghost' : 'btn primary'} onClick={() => { onHabit(1); onClose() }}>{done ? 'Undo' : <IconText name="check" size={16}>Done</IconText>}</button>)}
+      </>}>
+      <div className="evd" style={{ ['--c' as string]: ev.color } as CSSProperties}>
+        <p className="evd-when"><LineIcon name="clock" size={18} /><span>{nice(ev.date, true)} · {wdName(ev.date)} · {labelTime(ev.start!)} – {labelTime(ev.end!)}</span></p>
+        <p><LineIcon name="repeat" size={18} /><span>Habit · {days}</span></p>
+        {target > 1 && <p><LineIcon name="dot" size={18} /><span>{c} of {target}{ev.date === refDate ? ' today' : ''}</span></p>}
+        <p>{done ? <span className="pill pill-ok">Done</span> : <Pill status={ev.status} />}</p>
+        {!done && <p className="hint">Tip: drag the block to change its time, or its bottom edge to change the length. It changes every day the habit is planned.</p>}
+        {future && <p className="hint">You can check this in on the day.</p>}
       </div>
     </Modal>
   )

@@ -5,7 +5,8 @@ import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
 import { focusToday, fmtClock, fmtDuration, lengthMs, minutesByTask, ROUNDS } from '../lib/focus'
 import { weekReview } from '../lib/review'
-import { weekStart } from '../lib/calendar'
+import { labelTime, weekStart } from '../lib/calendar'
+import { HABIT_DURATION, toMin } from '../lib/schedule'
 import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp } from '../ui'
@@ -24,9 +25,9 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6]
   const save = () => {
     if (!h.name.trim()) return
-    const out = { ...h, name: h.name.trim(), days: days.length === 7 ? undefined : days }
+    const out = { ...h, name: h.name.trim(), days: days.length === 7 ? undefined : days, durationMin: h.time ? h.durationMin : undefined }
     update((d) => { const i = d.habits.findIndex((x) => x.id === h.id); if (i >= 0) d.habits[i] = out; else d.habits.push(out) })
-    toast(habit ? 'Habit saved' : 'Habit added')
+    toast(`${habit ? 'Habit saved' : 'Habit added'}${out.time ? ', shown on the calendar' : ''}`)
     onClose()
   }
   return (
@@ -43,6 +44,13 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
             onClick={() => { const n = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort(); if (n.length) set({ days: n }) }}>{l}</button>
         ))}</div>
       </Field>
+      <div className="grid2">
+        <Field label="Time (optional)" hint="Shows it on the calendar"><input type="time" value={h.time ?? ''} onChange={(e) => set({ time: e.target.value || undefined })} /></Field>
+        <Field label="Length (minutes)" hint={h.time ? 'How long it blocks on the calendar' : 'Add a time first'}>
+          <input type="number" min={5} max={720} disabled={!h.time} value={h.durationMin ?? ''} placeholder={String(HABIT_DURATION)}
+            onChange={(e) => set({ durationMin: e.target.value ? Math.max(5, Math.min(720, Number(e.target.value) || HABIT_DURATION)) : undefined })} />
+        </Field>
+      </div>
       <div className="grid2">
         <Field label="Times per day" hint="e.g. 8 for glasses of water"><input type="number" min={1} max={50} value={h.target} onChange={(e) => set({ target: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} /></Field>
         <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
@@ -103,7 +111,7 @@ function Habits() {
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
-                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}</small>
+                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}</small>
                 </button>
                 <span className="habit-week" aria-label="Last 7 days">
                   {week.map((d) => (

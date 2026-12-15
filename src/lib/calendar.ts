@@ -1,15 +1,19 @@
 // Calendar model: turns tasks, subscriptions, income, maintenance and warranties
-// into dated events, lays timed events out side by side, and parses quick-add text.
+// and timed habits into dated events, lays timed events out side by side, and parses quick-add text.
 import { addDays, addInterval, diffDays, fmt, parse, today, type Unit } from './dates.js'
 import { maintInfo, subDue, taskStatus, type Status } from './engine.js'
-import { DEFAULT_DURATION, occurrences, pausedPlanIds, toMin } from './schedule.js'
+import { doneOn } from './habits.js'
+import { DEFAULT_DURATION, HABIT_DURATION, habitDates, occurrences, pausedPlanIds, toMin } from './schedule.js'
 import type { ItemKind, Priority, Recurrence, State, Task } from './types.js'
 
 export type CalView = 'day' | '3day' | 'week' | 'month' | 'year' | 'agenda'
 
+/** What an event comes from: an app item, or a habit with a set time. */
+export type CalKind = ItemKind | 'habit'
+
 export interface CalEvent {
   key: string
-  kind: ItemKind
+  kind: CalKind
   refId: string
   title: string
   date: string
@@ -25,8 +29,8 @@ export interface CalEvent {
   priority?: Priority
 }
 
-export const KIND_COLOR: Record<ItemKind, string> = {
-  task: '#6fd6ff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b',
+export const KIND_COLOR: Record<CalKind, string> = {
+  task: '#6fd6ff', habit: '#8c9bff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b',
 }
 
 export const isTimed = (e: CalEvent) => e.start !== undefined
@@ -86,7 +90,7 @@ const project = (start: string | undefined, every: number | undefined, unit: Uni
 }
 
 /** Every event between from and to (inclusive). */
-export function buildEvents(st: State, from: string, to: string, ref = today(), opts: { showDone?: boolean } = {}): CalEvent[] {
+export function buildEvents(st: State, from: string, to: string, ref = today(), opts: { showDone?: boolean; habits?: boolean } = {}): CalEvent[] {
   const out: CalEvent[] = []
   const cat = new Map(st.categories.map((c) => [c.id, c.color]))
   const paused = pausedPlanIds(st)
@@ -135,6 +139,20 @@ export function buildEvents(st: State, from: string, to: string, ref = today(), 
     if (!a.warrantyUntil || a.warrantyUntil < from || a.warrantyUntil > to || st.settings.dismissedWarranty.includes(a.id)) continue
     out.push({ key: `warranty:${a.id}`, kind: 'warranty', refId: a.id, title: `${a.name} warranty ends`, date: a.warrantyUntil, color: KIND_COLOR.warranty,
       status: a.warrantyUntil < ref ? 'overdue' : 'ok', recurring: false, detail: 'Warranty' })
+  }
+  // habits with a set time: today and ahead, plus past days that were done (with "show completed")
+  if (opts.habits !== false) {
+    for (const h of st.habits ?? []) {
+      if (!h.time) continue
+      const start = toMin(h.time)
+      const end = Math.min(24 * 60, start + Math.max(15, h.durationMin ?? HABIT_DURATION))
+      for (const d of habitDates(h, from, to)) {
+        const done = doneOn(h, d)
+        if (done ? !opts.showDone : d < ref) continue
+        out.push({ key: `habit:${h.id}:${d}`, kind: 'habit', refId: h.id, title: h.name, date: d, start, end, color: h.color,
+          status: done || d > ref ? 'ok' : 'due', recurring: true, done, detail: 'Habit' })
+      }
+    }
   }
   return out.sort((x, y) => x.date.localeCompare(y.date) || (x.start ?? -1) - (y.start ?? -1) || x.title.localeCompare(y.title))
 }
