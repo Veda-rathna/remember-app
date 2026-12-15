@@ -6,14 +6,16 @@ import { useFocus } from './focusTimer'
 import BriefCard from './pages/Brief'
 import { LineIcon, useApp, type LineName, type Tab } from './ui'
 
-export const TABS: { id: Tab; label: string; icon: LineName }[] = [
+export const TABS: { id: Tab; label: string; icon: LineName; nav?: false }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   { id: 'tasks', label: 'Tasks', icon: 'tasks' },
   { id: 'track', label: 'Track', icon: 'flame' },
   { id: 'money', label: 'Money', icon: 'money' },
   { id: 'assets', label: 'Assets', icon: 'assets' },
-  { id: 'more', label: 'More', icon: 'more' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+  // opened from the bell in the header, so it has no menu item
+  { id: 'notifications', label: 'Notifications', icon: 'bell', nav: false },
 ]
 
 /* ---------- Left sidebar ---------- */
@@ -49,7 +51,7 @@ export function SideNav({ tab, onPrefetch }: { tab: Tab; onPrefetch: (t: Tab) =>
       </div>
       <button className="side-item" onClick={() => open?.({ kind: 'search' })} {...tip('Search (Ctrl K)')}><LineIcon name="search" size={20} /><span className="side-text">Search</span><kbd>Ctrl K</kbd></button>
       <div className="side-group">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.nav !== false).map((t) => (
           <button key={t.id} className={tab === t.id ? 'side-item on' : 'side-item'} aria-current={tab === t.id ? 'page' : undefined}
             onClick={() => go(t.id)} onPointerEnter={() => onPrefetch(t.id)} {...tip(t.label)}>
             <LineIcon name={t.icon} size={20} /><span className="side-text">{t.label}</span>
@@ -85,7 +87,7 @@ export function TabBar({ tab }: { tab: Tab }) {
   const { go } = useApp()
   return (
     <nav className="tabbar" aria-label="Main">
-      {TABS.map((t) => (
+      {TABS.filter((t) => t.nav !== false).map((t) => (
         <button key={t.id} className={tab === t.id ? 'tb on' : 'tb'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
           <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
         </button>

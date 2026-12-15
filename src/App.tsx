@@ -21,12 +21,14 @@ const loaders = {
   track: () => import('./pages/Track'),
   assets: () => import('./pages/Assets'),
   money: () => import('./pages/Money'),
-  more: () => import('./pages/More'),
+  settings: () => import('./pages/More'),
+  notifications: () => import('./pages/More'),
 }
 const PAGES: Record<Tab, ComponentType> = {
   home: Home,
   calendar: lazy(loaders.calendar), tasks: lazy(loaders.tasks), track: lazy(loaders.track),
-  assets: lazy(loaders.assets), money: lazy(loaders.money), more: lazy(loaders.more),
+  assets: lazy(loaders.assets), money: lazy(loaders.money),
+  settings: named(loaders.settings, 'Settings'), notifications: named(loaders.notifications, 'NotificationsPage'),
 }
 const TaskForm = named(loaders.tasks, 'TaskForm') as unknown as ComponentType<{ onClose: () => void }>
 const AssetForm = named(loaders.assets, 'AssetForm') as unknown as ComponentType<{ onClose: () => void; onSaved: (id: string) => void }>
@@ -38,6 +40,8 @@ const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
 
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
+/** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
+const fromUrl = (t: string | null, focus?: string): Tab | null => (t === 'more' ? (focus === 'settings' ? 'settings' : 'notifications') : isTab(t) ? t : null)
 type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'
 
 const SYNC_LABEL = { loading: 'Loading', saving: 'Saving', offline: 'Offline', error: 'Not saved', saved: '' } as const
@@ -58,7 +62,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const toastRef = useRef<(msg: string) => void>(() => {})
   const { state, update, replace, status, ready, loadError, flush, retry, refresh } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
   const [start] = useState(takeUrl)
-  const [tab, setTab] = useState<Tab>(isTab(start.tab) ? start.tab : 'home')
+  const [tab, setTab] = useState<Tab>(fromUrl(start.tab, start.focus) ?? 'home')
   const [focus, setFocus] = useState<string | undefined>(start.focus)
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
   const [add, setAdd] = useState<AddKind>((['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
@@ -92,7 +96,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type !== 'open') return
       const p = new URL(e.data.url).searchParams
-      if (isTab(p.get('tab'))) go(p.get('tab') as Tab, p.get('focus') ?? undefined)
+      const t = fromUrl(p.get('tab'), p.get('focus') ?? undefined)
+      if (t) go(t, p.get('focus') ?? undefined)
     }
     navigator.serviceWorker?.addEventListener('message', onMsg)
     return () => { clearTimeout(t); navigator.serviceWorker?.removeEventListener('message', onMsg) }
@@ -197,9 +202,9 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
               <span className="top-tools">
                 {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
                 <button className="bell top-search" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
-                <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('more')}>
+                {tab !== 'notifications' && <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('notifications')}>
                   <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
-                </button>
+                </button>}
                 {wide && <button className={showPanel ? 'bell on' : 'bell'} aria-pressed={showPanel} aria-label="Today and focus panel" title="Today and focus panel"
                   onClick={() => (tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}><LineIcon name="sidePanel" /></button>}
                 <button className="btn primary sm add-btn" onClick={() => setAdd(add === 'menu' ? null : 'menu')}><LineIcon name="plus" size={18} /> Add</button>

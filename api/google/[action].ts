@@ -19,7 +19,7 @@ export const GET = handle(async (req) => {
   }
   if (a === 'connect') {
     const userId = await requireUser(req)
-    if (!cfg) return redirect('/?tab=more&focus=settings&google=not-configured')
+    if (!cfg) return redirect('/?tab=settings&google=not-configured')
     const state = await signValue({ u: userId, e: Date.now() + 10 * 60_000 })
     const qs = new URLSearchParams({ client_id: cfg.id, redirect_uri: `${origin(req)}/api/google/callback`, response_type: 'code', scope: SCOPES,
       access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state })
@@ -29,14 +29,14 @@ export const GET = handle(async (req) => {
     const url = new URL(req.url)
     const st = await verifySigned<{ u: string; e: number }>(url.searchParams.get('state'))
     const userId = await requireUser(req).catch(() => null)
-    if (!cfg || !st || st.e < Date.now() || st.u !== userId) return redirect('/?tab=more&focus=settings&google=failed')
-    if (url.searchParams.get('error') || !url.searchParams.get('code')) return redirect('/?tab=more&focus=settings&google=cancelled')
+    if (!cfg || !st || st.e < Date.now() || st.u !== userId) return redirect('/?tab=settings&google=failed')
+    if (url.searchParams.get('error') || !url.searchParams.get('code')) return redirect('/?tab=settings&google=cancelled')
     const r = await (globalThis.__rememberFetch ?? fetch)('https://oauth2.googleapis.com/token', {
       method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ code: url.searchParams.get('code')!, client_id: cfg.id, client_secret: cfg.secret, redirect_uri: `${origin(req)}/api/google/callback`, grant_type: 'authorization_code' }),
     })
     const t = await r.json() as { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string }
-    if (!r.ok || !t.refresh_token) return redirect('/?tab=more&focus=settings&google=failed')
+    if (!r.ok || !t.refresh_token) return redirect('/?tab=settings&google=failed')
     let email = ''
     try { email = JSON.parse(Buffer.from(String(t.id_token).split('.')[1], 'base64url').toString()).email ?? '' } catch { /* optional */ }
     const q = await db()
@@ -45,7 +45,7 @@ export const GET = handle(async (req) => {
              expires_at = excluded.expires_at, last_error = null`,
       [userId, email, t.refresh_token, t.access_token ?? '', Date.now() + (t.expires_in ?? 3600) * 1000])
     await q(`delete from gcal_links where user_id = $1`, [userId])
-    return redirect('/?tab=more&focus=settings&google=connected')
+    return redirect('/?tab=settings&google=connected')
   }
   throw new HttpError(404, 'Not found')
 })

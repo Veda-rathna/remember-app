@@ -158,7 +158,7 @@ describe('google calendar mapping', () => {
     const st = await (await google.GET(req('GET', '/api/google/status', undefined, me))).json()
     expect(st).toMatchObject({ configured: false, connected: false })
     const r = await google.GET(req('GET', '/api/google/connect', undefined, me))
-    expect(r.headers.get('location')).toBe('/?tab=more&focus=settings&google=not-configured')
+    expect(r.headers.get('location')).toBe('/?tab=settings&google=not-configured')
   })
 
   it('runs a full sync against a fake Google', async () => {
@@ -181,9 +181,9 @@ describe('google calendar mapping', () => {
     const go = await google.GET(req('GET', '/api/google/connect', undefined, me))
     const stateParam = new URL(go.headers.get('location')!).searchParams.get('state')!
     const cb = await google.GET(req('GET', `/api/google/callback?code=abc&state=${encodeURIComponent(stateParam)}`, undefined, me))
-    expect(cb.headers.get('location')).toBe('/?tab=more&focus=settings&google=connected')
+    expect(cb.headers.get('location')).toBe('/?tab=settings&google=connected')
     const forged = await google.GET(req('GET', `/api/google/callback?code=abc&state=${encodeURIComponent(stateParam.replace(/.$/, 'A'))}`, undefined, me))
-    expect(forged.headers.get('location')).toBe('/?tab=more&focus=settings&google=failed')
+    expect(forged.headers.get('location')).toBe('/?tab=settings&google=failed')
 
     const s = emptyState()
     s.settings.timezone = 'Asia/Kolkata'
