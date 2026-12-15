@@ -127,3 +127,4 @@ button.owed-entry:hover { background: rgba(255, 255, 255, .04); }
 }
 .owed-row { flex-wrap: nowrap; }
 .owed-row .row-main { min-width: 0; }
+.group-cols.solo { display: grid; }

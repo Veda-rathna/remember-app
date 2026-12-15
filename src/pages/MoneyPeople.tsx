@@ -270,7 +270,9 @@ function GroupForm({ group, onClose, onSaved }: { group?: ExpenseGroup; onClose:
   const { state, update, toast } = useApp()
   const [g, setG] = useState<ExpenseGroup>(group ?? { id: uid(), name: '', members: [{ id: ME, name: 'You' }], expenses: [], countMyShare: true, createdAt: today() })
   const [who, setWho] = useState('')
+  const [solo, setSolo] = useState(!!group && group.members.length === 1)
   const set = (p: Partial<ExpenseGroup>) => setG((x) => ({ ...x, ...p }))
+  const othersInUse = !!group && group.members.some((m) => m.id !== ME && memberInUse(group, m.id))
   const addMember = (raw = who) => {
     const names = raw.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
     if (!names.length) return
@@ -282,7 +284,7 @@ function GroupForm({ group, onClose, onSaved }: { group?: ExpenseGroup; onClose:
     setWho('')
   }
   const suggestions = (state.people ?? []).map((p) => p.name).filter((n) => !g.members.some((m) => m.name.toLowerCase() === n.toLowerCase())).slice(0, 8)
-  const ok = !!g.name.trim() && g.members.length >= 2
+  const ok = !!g.name.trim() && (solo || g.members.length >= 2 || !!who.trim())
   return (
     <Modal title={group ? 'Edit group' : 'New group'} onClose={onClose}
       footer={<>
@@ -293,12 +295,17 @@ function GroupForm({ group, onClose, onSaved }: { group?: ExpenseGroup; onClose:
         }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => {
-          const extra = who.trim() ? who.split(/[,\n]/).map((s) => s.trim()).filter((n) => n && !g.members.some((m) => m.name.toLowerCase() === n.toLowerCase())) : []
-          const out = { ...g, name: g.name.trim(), members: [...g.members, ...extra.map((name) => ({ id: uid(), name }))] }
+          const extra = !solo && who.trim() ? who.split(/[,\n]/).map((s) => s.trim()).filter((n) => n && !g.members.some((m) => m.name.toLowerCase() === n.toLowerCase())) : []
+          const out = { ...g, name: g.name.trim(), members: solo ? g.members.filter((m) => m.id === ME) : [...g.members, ...extra.map((name) => ({ id: uid(), name }))] }
           update((d) => { d.groups ??= []; const i = d.groups.findIndex((x) => x.id === out.id); if (i >= 0) d.groups[i] = out; else d.groups.unshift(out) })
           toast(group ? 'Group saved' : `${out.name} created`); onClose(); onSaved?.(out.id)
         }}>{group ? 'Save' : 'Create group'}</button></>}>
-      <Field label="Group name"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Ooty trip, flat expenses" autoFocus /></Field>
+      <div className="seg" role="group" aria-label="Who is in it">
+        <button aria-pressed={!solo} className={!solo ? 'seg-btn on' : 'seg-btn'} onClick={() => setSolo(false)}>With others</button>
+        <button aria-pressed={solo} className={solo ? 'seg-btn on' : 'seg-btn'} disabled={othersInUse} title={othersInUse ? 'Others already have expenses in this group' : undefined} onClick={() => setSolo(true)}>Just me</button>
+      </div>
+      <Field label="Group name"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder={solo ? 'e.g. Wedding shopping, house repair, Goa trip' : 'e.g. Ooty trip, flat expenses'} autoFocus /></Field>
+      {solo ? <p className="hint">A solo group keeps your own spending for one thing together, like a trip or a project. You can add people later.</p> : <>
       <Field label="People" hint="Type a name and press Enter. Separate several with commas.">
         <div className="member-box">
           {g.members.map((m) => {
@@ -316,10 +323,11 @@ function GroupForm({ group, onClose, onSaved }: { group?: ExpenseGroup; onClose:
         </div>
       </Field>
       {suggestions.length > 0 && <div className="person-picks">{suggestions.map((n) => <button key={n} className="chip" onClick={() => addMember(n)}>+ {n}</button>)}</div>}
+      </>}
       <div className="grid2">
-        <Field label="Category for your share"><CategorySelect value={g.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
+        <Field label={solo ? 'Category' : 'Category for your share'}><CategorySelect value={g.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
       </div>
-      <label className="check"><input type="checkbox" checked={g.countMyShare} onChange={(e) => set({ countMyShare: e.target.checked })} /> Count my share as my spending (shows in reports and budgets)</label>
+      <label className="check"><input type="checkbox" checked={g.countMyShare} onChange={(e) => set({ countMyShare: e.target.checked })} /> {solo ? 'Count these as my spending' : 'Count my share as my spending'} (shows in reports and budgets)</label>
       {group && <label className="check"><input type="checkbox" checked={!!g.archived} onChange={(e) => set({ archived: e.target.checked || undefined })} /> Finished (moves it to the finished list)</label>}
     </Modal>
   )
@@ -358,7 +366,7 @@ function GroupExpenseForm({ group, expense, start, onClose }: { group: ExpenseGr
           toast('Deleted'); onClose()
         }}>Delete</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ok} onClick={save}>Save</button></>}>
-      {!expense && <div className="seg" role="group" aria-label="Type">
+      {!expense && ids.length > 1 && <div className="seg" role="group" aria-label="Type">
         <button aria-pressed={!settle} className={!settle ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ kind: 'expense', to: undefined })}>Expense</button>
         <button aria-pressed={settle} className={settle ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ kind: 'settle', to: ids.find((v) => v !== x.paidBy) })}>Payment between people</button>
       </div>}
@@ -367,7 +375,7 @@ function GroupExpenseForm({ group, expense, start, onClose }: { group: ExpenseGr
         <Field label="Amount"><AmountInput currency={cur} value={x.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
         <Field label="Date"><DateInput past value={x.date} onChange={(v) => v && set({ date: v })} /></Field>
       </div>
-      <Field label={settle ? 'Paid by' : 'Who paid'}>
+      {ids.length > 1 && <><Field label={settle ? 'Paid by' : 'Who paid'}>
         <div className="chip-row">{group.members.map((m) => <button key={m.id} aria-pressed={x.paidBy === m.id} className={x.paidBy === m.id ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ paidBy: m.id, ...(settle && x.to === m.id ? { to: ids.find((v) => v !== m.id) } : {}) })}>{memberName(group, m.id)}</button>)}</div>
       </Field>
       {settle ? (
@@ -395,7 +403,7 @@ function GroupExpenseForm({ group, expense, start, onClose }: { group: ExpenseGr
             </Field>
           )}
         </>
-      )}
+      )}</>}
     </Modal>
   )
 }
@@ -459,6 +467,9 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
     toast(`${memberName(group, t.from)} paid ${memberName(group, t.to)} ${money(t.amount, cur)}`, () => update((d) => { const gg = d.groups.find((v) => v.id === group.id); if (gg) gg.expenses = gg.expenses.filter((v) => v.id !== x.id) }))
   }
   const mineT = transfers.filter((t) => t.from === ME || t.to === ME)
+  const solo = group.members.length === 1
+  const count = group.expenses.filter((x) => x.kind === 'expense').length
+  const daysSpan = list.length ? Math.round((Date.parse(list[0].date) - Date.parse(list[list.length - 1].date)) / 864e5) + 1 : 0
 
   return (
     <div className="group-detail">
@@ -468,11 +479,15 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
         <span className="spacer" />
         <button className="btn ghost sm" onClick={() => setEditing(true)}>Edit group</button>
       </div>
-      <div className="cards">
+      {solo ? <div className="cards">
+        <div className="card stat enter" style={stagger(0)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span><small className="muted">{count} expense{count === 1 ? '' : 's'}</small></div>
+        <div className="card stat enter" style={stagger(1)}><span className="stat-label">Biggest</span><span className="stat-n">{money(Math.max(0, ...group.expenses.map((x) => x.amount)), cur)}</span><small className="muted">{count ? group.expenses.reduce((a, b) => (b.amount > a.amount ? b : a)).title : 'Nothing yet'}</small></div>
+        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Per day</span><span className="stat-n">{money(daysSpan ? Math.round(total / daysSpan) : 0, cur)}</span><small className="muted">over {daysSpan} day{daysSpan === 1 ? '' : 's'}</small></div>
+      </div> : <div className="cards">
         <div className="card stat enter" style={stagger(0)}><span className="stat-label">Group spent</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span><small className="muted">{group.members.length} people</small></div>
         <div className="card stat enter" style={stagger(1)}><span className="stat-label">Your share</span><span className="stat-n">{money(mine, cur)}</span><small className="muted">You paid {money(sum.paid[ME] ?? 0, cur)}</small></div>
         <div className={`card stat enter ${myNet > 0 ? 'tint-ok' : myNet < 0 ? 'tint-bad' : ''}`} style={stagger(2)}><span className="stat-label">{myNet > 0 ? 'You get back' : myNet < 0 ? 'You owe' : 'Your balance'}</span><span className="stat-n">{money(Math.abs(myNet), cur)}</span><small className="muted">{myNet === 0 ? 'All square' : myNet > 0 ? 'from the others' : 'to the others'}</small></div>
-      </div>
+      </div>}
 
       {!group.archived && (
         <div className="card quick-add enter" style={stagger(3)}>
@@ -480,7 +495,7 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
             <input ref={box} value={text} onChange={(e) => { setText(e.target.value); setBad(false) }} placeholder="e.g. Dinner 1800" aria-label="What and how much" aria-invalid={bad || undefined} className={bad ? 'bad' : ''} autoComplete="off" enterKeyHint="done" />
             <button className="btn primary" type="submit" disabled={!parsed || !among.length}>Add</button>
           </form>
-          <div className="qa-opts">
+          {!solo && <><div className="qa-opts">
             <span className="qa-label">Paid by</span>
             <div className="chip-row">{group.members.map((m) => <button type="button" key={m.id} aria-pressed={paidBy === m.id} className={paidBy === m.id ? 'seg-btn on' : 'seg-btn'} onClick={() => setPaidBy(m.id)}>{memberName(group, m.id)}</button>)}</div>
           </div>
@@ -490,16 +505,16 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
               <button type="button" aria-pressed={all} className={all ? 'seg-btn on' : 'seg-btn'} onClick={() => setAmong(all ? [] : ids)}>Everyone</button>
               {group.members.map((m) => <button type="button" key={m.id} aria-pressed={!all && among.includes(m.id)} className={!all && among.includes(m.id) ? 'seg-btn on' : 'seg-btn'} onClick={() => (all ? setAmong([m.id]) : toggle(m.id))}>{memberName(group, m.id)}</button>)}
             </div>
-          </div>
+          </div></>}
           <p className="hint qa-hint">
-            <span>{parsed ? <>Adds <b>{parsed.title}</b> {money(parsed.amount, cur)}, paid by {memberName(group, paidBy).toLowerCase() === 'you' ? 'you' : memberName(group, paidBy)}, {among.length ? `${money(parsed.amount / among.length, cur)} each for ${all ? 'everyone' : among.map((v) => memberName(group, v)).join(', ')}` : 'pick who shares it'}.</> : bad ? <span className="warn-text">Type what it was and the amount, e.g. Petrol 2500.</span> : <>Type what it was and how much. Amounts like 2.5k work.</>}</span>
+            <span>{parsed && solo ? <>Adds <b>{parsed.title}</b> {money(parsed.amount, cur)} for today.</> : parsed ? <>Adds <b>{parsed.title}</b> {money(parsed.amount, cur)}, paid by {memberName(group, paidBy).toLowerCase() === 'you' ? 'you' : memberName(group, paidBy)}, {among.length ? `${money(parsed.amount / among.length, cur)} each for ${all ? 'everyone' : among.map((v) => memberName(group, v)).join(', ')}` : 'pick who shares it'}.</> : bad ? <span className="warn-text">Type what it was and the amount, e.g. Petrol 2500.</span> : <>Type what it was and how much. Amounts like 2.5k work.</>}</span>
             <button type="button" className="linklike link" onClick={() => setForm({})}>More options</button>
           </p>
         </div>
       )}
 
-      <div className="two-col group-cols">
-        <div className="card enter" style={stagger(4)}>
+      <div className={solo ? 'group-cols solo' : 'two-col group-cols'}>
+        {!solo && <div className="card enter" style={stagger(4)}>
           <h3 className="sub-title">Settle up</h3>
           {transfers.length === 0 ? <p className="muted">{group.expenses.length ? 'Everyone is square.' : 'Add expenses to see who owes whom.'}</p> : (
             <ul className="settle-list">
@@ -527,9 +542,9 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
             })}</tbody>
           </table>
           <p className="hint">+ gets money back, − still has to pay.</p>
-        </div>
+        </div>}
         <div className="card enter" style={stagger(5)}>
-          <h3 className="sub-title">Expenses <small className="muted">{group.expenses.filter((x) => x.kind === 'expense').length}</small></h3>
+          <h3 className="sub-title">Expenses <small className="muted">{count}</small></h3>
           {days.length === 0 ? <p className="muted">Nothing added yet. Type the first one above, like "Train tickets 3200".</p> : days.map((dd) => (
             <div key={dd.date} className="gx-day">
               <h4 className="gx-date">{nice(dd.date, true)}</h4>
@@ -541,7 +556,7 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
                     <button className={`linklike gx-row ${x.kind === 'settle' ? 'settle' : ''}`} onClick={() => setForm({ x })}>
                       <span className="gx-main">
                         <span className="gx-title">{x.kind === 'settle' ? `${memberName(group, x.paidBy)} paid ${memberName(group, x.to ?? '')}` : x.title}</span>
-                        <span className="gx-sub">{x.kind === 'settle' ? x.title : `${memberName(group, x.paidBy)} paid · ${x.shares && Object.keys(x.shares).length ? 'exact split' : n === ids.length ? 'everyone' : `${n} of ${ids.length}`}${s[ME] ? ` · your part ${money(s[ME], cur)}` : ''}`}</span>
+                        <span className="gx-sub">{x.kind === 'settle' ? x.title : solo ? '' : `${memberName(group, x.paidBy)} paid · ${x.shares && Object.keys(x.shares).length ? 'exact split' : n === ids.length ? 'everyone' : `${n} of ${ids.length}`}${s[ME] ? ` · your part ${money(s[ME], cur)}` : ''}`}</span>
                       </span>
                       <b className="gx-amt">{money(x.amount, cur)}</b>
                     </button>
@@ -550,7 +565,7 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
               })}</ul>
             </div>
           ))}
-          {!group.archived && <button className="btn ghost sm" onClick={() => setForm({ settle: { kind: 'settle', among: undefined, paidBy: ids.find((v) => v !== ME) ?? ME, to: ME } })}>Record a payment</button>}
+          {!group.archived && !solo && <button className="btn ghost sm" onClick={() => setForm({ settle: { kind: 'settle', among: undefined, paidBy: ids.find((v) => v !== ME) ?? ME, to: ME } })}>Record a payment</button>}
         </div>
       </div>
       {form && <GroupExpenseForm group={group} expense={form.x} start={form.settle} onClose={() => setForm(null)} />}
@@ -578,9 +593,9 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
     return (
       <button key={g.id} className={`card group-card lift enter ${g.archived ? 'done' : ''}`} style={stagger(k)} onClick={() => setOpenId(g.id)}>
         <span className="group-card-head"><LineIcon name="suitcase" size={20} /><b>{g.name}</b></span>
-        <span className="muted small">{g.members.map((m) => (m.id === ME ? 'You' : m.name)).join(', ')}</span>
+        <span className="muted small">{g.members.length === 1 ? 'Just you' : g.members.map((m) => (m.id === ME ? 'You' : m.name)).join(', ')}</span>
         <span className="group-card-nums"><span><small className="muted">Spent</small> {money(groupTotal(g), cur)}</span>
-          <span className={b > 0 ? 'up' : b < 0 ? 'down' : 'muted'}>{b > 0 ? `You get back ${money(b, cur)}` : b < 0 ? `You owe ${money(-b, cur)}` : 'All square'}</span></span>
+          {g.members.length === 1 ? <span className="muted">{g.expenses.length} expense{g.expenses.length === 1 ? '' : 's'}</span> : <span className={b > 0 ? 'up' : b < 0 ? 'down' : 'muted'}>{b > 0 ? `You get back ${money(b, cur)}` : b < 0 ? `You owe ${money(-b, cur)}` : 'All square'}</span>}</span>
       </button>
     )
   }
@@ -588,7 +603,7 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
     <>
       {groups.length === 0 ? (
         <Empty title="No groups yet">
-          <p>Going on a trip or sharing a flat? Make a group like "Ooty trip", add your friends, and type each expense as it happens, like "Dinner 1800". Remember works out who owes whom.</p>
+          <p>Going on a trip or sharing a flat? Make a group like "Ooty trip", add your friends, and type each expense as it happens, like "Dinner 1800". Remember works out who owes whom.</p><p>Or make a "Just me" group to keep your own spending for one thing together, like a solo trip or a house repair.</p>
           <p><button className="btn primary" onClick={() => setAdding(true)}>New group</button></p>
         </Empty>
       ) : (
