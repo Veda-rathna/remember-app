@@ -1,6 +1,6 @@
 // Renewals: insurance, PUC, licence, warranty and other documents that expire and need renewing.
 import { useEffect, useRef, useState } from 'react'
-import { nice, relative, today, type Unit } from '../lib/dates'
+import { diffDays, nice, relative, today, type Unit } from '../lib/dates'
 import { renewalStatus, uid } from '../lib/engine'
 import { groupRenewals, nextExpiry, renew, RENEWAL_KINDS, RENEWAL_KIND_LIST, suggestTitle } from '../lib/renewals'
 import type { Renewal, RenewalKind } from '../lib/types'
@@ -119,7 +119,7 @@ function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: 
   const rs = renewalStatus(r, ref)
   const kind = RENEWAL_KINDS[r.kind]
   const cls = r.notRenewing ? 'none' : rs.state === 'expired' ? 'overdue' : rs.state === 'soon' ? 'soon' : 'ok'
-  const sub = [kind.label, r.provider, (() => { const rel = relative(r.expires, ref); const d = nice(r.expires, true); return rel === nice(r.expires) ? `expires ${d}` : `expires ${d} (${rel})` })()].filter(Boolean).join(' · ')
+  const sub = [kind.label, r.provider, (() => { const n = diffDays(ref, r.expires); const d = nice(r.expires, true); const rel = n >= 14 && n < 60 ? `in ${n} days` : n < 14 ? relative(r.expires, ref) : ''; return `${n < 0 ? 'expired' : 'expires'} ${d}${rel ? ` (${rel})` : ''}` })()].filter(Boolean).join(' · ')
   return (
     <li ref={el} className={`row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
       <span className="row-icon" aria-hidden><LineIcon name={kind.icon} size={20} /></span>
