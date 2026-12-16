@@ -63,6 +63,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
         dueTime: p.kind === 'task' ? p.dueTime : undefined, recurrence: p.recurrence, categoryId: p.categoryId, reminders: state.settings.taskReminders,
         history: [], createdAt: day, goalId: p.goalId,
         amount: p.amount,
+        steps: p.kind === 'task' && p.steps ? p.steps.map((x) => ({ id: uid(), title: x, done: false })) : undefined,
         notes: p.kind === 'bill' && p.times ? `${p.times} payments in all` : undefined,
       }
       for (const k of Object.keys(t) as (keyof Task)[]) if (t[k] === undefined) delete t[k]
@@ -160,6 +161,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
           {(full.kind === 'task' || full.kind === 'bill') && <TaskForm onClose={close} preset={{
             title: full.title, dueDate: full.dueDate, dueTime: full.kind === 'task' ? full.dueTime : undefined,
             recurrence: full.recurrence, categoryId: full.categoryId, priority: full.kind === 'task' ? full.priority : 'medium', goalId: full.goalId, amount: full.amount,
+            steps: full.kind === 'task' && full.steps ? full.steps.map((x) => ({ id: uid(), title: x, done: false })) : undefined,
             notes: full.kind === 'bill' && full.times ? `${full.times} payments in all` : undefined,
           } satisfies Partial<Task>} />}
           {full.kind === 'expense' && <ExpenseForm onClose={close} initial={{ amount: full.amount, date: full.date, categoryId: full.categoryId ?? 'other', note: full.note || undefined } satisfies Partial<ManualExpense>} />}
