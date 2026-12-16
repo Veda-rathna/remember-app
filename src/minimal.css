@@ -497,7 +497,7 @@ select option { background: #151518; }
 .gsync-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); max-height: 160px; overflow: auto; }
 
 /* ---- Plain-words entry and the mic ---- */
-.quick { display: grid; gap: 10px; min-width: 0; }
+.qa { display: grid; gap: 10px; min-width: 0; width: 100%; align-self: stretch; }
 .quick-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .quick-input { flex: 1 1 auto; min-width: 0; min-height: 44px; }
 .quick-card { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; min-width: 0; }
@@ -511,7 +511,7 @@ select option { background: #151518; }
 .quick-fields .field:first-child { grid-column: 1 / -1; }
 .quick-repeat { margin: 0; }
 .quick-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.quick-compact .quick-input { background: var(--panel); }
+.qa-compact .quick-input { background: var(--panel); }
 .home-quick { margin-top: 4px; }
 .mic-wrap { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .mic-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -1,6 +1,7 @@
 // Plain-words entry: type one sentence, check the preview card, tap Save.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { today } from './lib/dates'
+import { nice, today } from './lib/dates'
+import { niceTime } from './lib/schedule'
 import { uid } from './lib/engine'
 import { KIND_LABEL, describeRepeat, parseEntry, type Kind, type Parsed } from './lib/quick'
 import type { Habit, IncomeSource, ManualExpense, Task } from './lib/types'
@@ -95,7 +96,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
   const question = names.length ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}?` : ''
 
   return (
-    <div className={compact ? 'quick quick-compact' : 'quick'}>
+    <div className={compact ? 'qa qa-compact' : 'qa'}>
       <div className="quick-row">
         <input ref={box} className="quick-input" value={text} aria-label="Type it" placeholder="e.g. Pay rent 15k on 5th every month" enterKeyHint="done"
           onChange={(e) => { setText(e.target.value); setAs(undefined) }}
@@ -171,7 +172,9 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
 }
 
 function summaryLine(p: Parsed, cur: string) {
-  const when = p.kind === 'task' ? [p.dueDate, p.dueTime].filter(Boolean).join(' ') : p.kind === 'bill' ? p.dueDate : p.kind === 'habit' ? p.time ?? '' : p.date
+  const d = (x?: string) => (x ? (x === today() ? 'today' : nice(x)) : '')
+  const t = (x?: string) => (x ? niceTime(x) : '')
+  const when = p.kind === 'task' ? [d(p.dueDate), t(p.dueTime)].filter(Boolean).join(' ') : p.kind === 'bill' ? d(p.dueDate) : p.kind === 'habit' ? t(p.time) : d(p.date)
   const amt = 'amount' in p && p.amount ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(p.amount) : ''
   const days = p.kind === 'habit' && p.days ? p.days.map((d) => DAY_NAMES[d]).join(' ') : ''
   return [amt, when, days].filter(Boolean).join(' · ')

@@ -119,7 +119,7 @@ function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: 
   const rs = renewalStatus(r, ref)
   const kind = RENEWAL_KINDS[r.kind]
   const cls = r.notRenewing ? 'none' : rs.state === 'expired' ? 'overdue' : rs.state === 'soon' ? 'soon' : 'ok'
-  const sub = [kind.label, r.provider, `expires ${nice(r.expires, true)} (${relative(r.expires, ref)})`].filter(Boolean).join(' · ')
+  const sub = [kind.label, r.provider, (() => { const rel = relative(r.expires, ref); const d = nice(r.expires, true); return rel === nice(r.expires) ? `expires ${d}` : `expires ${d} (${rel})` })()].filter(Boolean).join(' · ')
   return (
     <li ref={el} className={`row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
       <span className="row-icon" aria-hidden><LineIcon name={kind.icon} size={20} /></span>

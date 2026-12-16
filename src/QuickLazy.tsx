@@ -6,7 +6,7 @@ export const QuickModal = lazy(() => import('./QuickAdd').then((m) => ({ default
 
 export function LazyQuickAdd(props: ComponentProps<typeof QuickAdd>) {
   return (
-    <Suspense fallback={<div className="quick"><div className="quick-row"><input className="quick-input" disabled placeholder="e.g. Pay rent 15k on 5th every month" aria-label="Type it" /></div></div>}>
+    <Suspense fallback={<div className="qa"><div className="quick-row"><input className="quick-input" disabled placeholder="e.g. Pay rent 15k on 5th every month" aria-label="Type it" /></div></div>}>
       <QuickAdd {...props} />
     </Suspense>
   )
