@@ -11,9 +11,12 @@ import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 import { GoalChip, GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
+import { moveTask, pushCount } from '../lib/taskflow'
+import { describePush } from '../lib/pushes'
+import { offerAfterPush } from '../PushOffer'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
-  const { state, update, toast } = useApp()
+  const { state, update, toast, go } = useApp()
   const [t, setT] = useState<Task>(
     task ?? {
       id: uid(), title: '', priority: 'medium', status: 'active', dueDate: today(), reminders: state.settings.taskReminders,
@@ -30,7 +33,9 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
     if (rec && !(rec.every === 1 && rec.unit === 'day')) delete rec.weekdays
     // a time without a date would never show on the calendar, so it goes on today
     const dueDate = t.dueTime && !t.dueDate ? today() : t.dueDate
-    return { ...t, dueDate, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
+    // T4: editing to a later date counts as a push
+    const pushed = task && task.dueDate && dueDate && dueDate > task.dueDate ? moveTask(task, dueDate, 'edit').pushes : t.pushes
+    return { ...t, pushes: pushed, dueDate, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
   }
   const save = (force?: Task) => {
     if (!t.title.trim()) return
@@ -45,6 +50,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       else d.tasks.unshift(out)
     })
     toast(task ? 'Task saved' : 'Task added')
+    if (task && out.pushes !== task.pushes) offerAfterPush(out, { update, go, toast })
     onClose()
   }
 
@@ -112,10 +118,11 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
       <TaskExtras t={t} set={set} />
-      {task && task.history.length > 0 && (
+      {task && (task.history.length > 0 || pushCount(task) > 0) && (
         <div>
           <h3 className="sub-title">History</h3>
           <ul className="history">
+            {(task.pushes ?? []).map((p, i) => <li key={'p' + i}>{describePush(p, (s) => nice(s, true))}</li>)}
             {task.history.map((c) => (
               <li key={c.id}>{c.skipped ? 'Skipped' : 'Done'} {nice(c.doneDate, true)} (due {nice(c.dueDate, true)}){c.cost ? ` · ${money(c.cost, state.settings.currency)}` : ''}{c.missed ? ` · missed ${c.missed}` : ''}{c.notes ? ` · ${c.notes}` : ''}</li>
             ))}
@@ -225,6 +232,7 @@ export default function Tasks() {
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
                     {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
                     {t.history.length ? ` · done ${t.history.length}×` : ''}
+                    {pushCount(t) >= 2 ? <span className="psh-label"> · Pushed {pushCount(t)} times</span> : null}
                     {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
                     {t.source === 'google' ? ' · Google' : ''}
                     {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}

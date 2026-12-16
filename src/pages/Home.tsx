@@ -6,6 +6,8 @@ import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, m
 import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
+import { snoozeTask } from '../lib/taskflow'
+import { offerAfterPush } from '../PushOffer'
 import { LazyQuickAdd } from '../QuickLazy'
 import { goalProgress } from '../lib/goals'
 
@@ -85,7 +87,12 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const ref = today()
   const cur = state.settings.currency
 
+  const pushed = item.kind === 'task' ? (state.tasks.find((y) => y.id === item.id)?.pushes?.length ?? 0) : 0
   const snooze = (until: string) => {
+    if (item.kind === 'task') {
+      const cur0 = state.tasks.find((y) => y.id === item.id)
+      if (cur0) { const n = snoozeTask(cur0, until); update((d) => { const i = d.tasks.findIndex((y) => y.id === item.id); if (i >= 0) d.tasks[i] = n }); toast(`Snoozed until ${nice(until)}`); offerAfterPush(n, { update, go, toast }); return }
+    }
     update((d) => {
       const list = item.kind === 'task' ? d.tasks : item.kind === 'maintenance' ? d.schedules : item.kind === 'subscription' ? d.subscriptions : item.kind === 'income' ? d.incomes : null
       const x = list?.find((y) => y.id === item.id)
@@ -138,7 +145,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
         <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
-        <span className="pick-sub">{item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+        <span className="pick-sub">{item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
       </button>
       <span className="pick-acts">
         {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
@@ -153,7 +160,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       <button className="row-main linklike" onClick={() => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)}>
         <span className="row-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
         <span className="row-sub">
-          {item.detail}
+          {item.detail}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}
           {item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}
           {item.date ? ` · ${relative(item.date, ref)}` : ''}
         </span>
