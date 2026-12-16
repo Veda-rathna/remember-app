@@ -17,8 +17,11 @@ export interface Ctx {
   user?: User
   sync?: SyncStatus
   signOut?: () => void
+  /** edits made since the last successful save, and when the last save or fetch happened (ISO) */
+  pending?: number
+  lastSynced?: string
   /** fetch the latest data from the server now */
-  refresh?: () => void
+  refresh?: () => void | Promise<unknown>
   google?: GoogleStatus | null
   setGoogle?: (g: GoogleStatus | null) => void
   /** open a modal that lives in the app shell (search, auto-plan) */

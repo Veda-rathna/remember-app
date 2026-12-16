@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { agoText } from '../lib/offline'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
@@ -45,7 +46,11 @@ function Notifications() {
 }
 
 export function Settings() {
-  const { state, update, replace, toast, user, sync, signOut } = useApp()
+  const { state, update, replace, toast, user, sync, signOut, lastSynced, refresh } = useApp()
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t) }, [])
+  const [syncing, setSyncing] = useState(false)
+  const syncNow = async () => { setSyncing(true); try { await refresh?.() } finally { setSyncing(false) } }
   const file = useRef<HTMLInputElement>(null)
   const [newCat, setNewCat] = useState('')
   const exportJson = () => {
@@ -65,8 +70,12 @@ export function Settings() {
           <b>{user?.name || user?.email}</b>
           {user?.name && <span className="muted">{user.email}</span>}
           <span className={`sync-line sync-${sync}`}>{{ saved: 'All changes saved to your account', saving: 'Saving changes…', loading: 'Loading…', offline: 'Offline: changes are kept on this device and saved when you are back online', error: 'Could not save. Retrying shortly.' }[sync ?? 'saved']}</span>
+          <span className="muted">Last synced {agoText(lastSynced, now)}</span>
         </div>
-        <button className="btn ghost" onClick={signOut}>Sign out</button>
+        <span className="account-actions">
+          <button className="btn ghost" disabled={syncing || sync === 'loading'} onClick={syncNow}>{syncing ? 'Syncing…' : 'Sync now'}</button>
+          <button className="btn ghost" onClick={signOut}>Sign out</button>
+        </span>
       </div>
 
       <NotifySettings />

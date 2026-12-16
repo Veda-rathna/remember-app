@@ -546,3 +546,12 @@ select option { background: #151518; }
 /* home goals shelf */
 .goal-shelf-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; width: 100%; min-height: 48px; text-align: left; padding: 6px 0; }
 .goal-shelf-row .progress { grid-column: 1 / -1; }
+/* Offline bar under the header */
+.off-bar { display: flex; align-items: center; min-height: 28px; max-height: 36px; margin: 0 0 8px; padding: 4px 12px; border-radius: var(--radius); overflow: hidden;
+  font-size: 12px; line-height: 18px; color: var(--muted); background: var(--panel-2); animation: rise .25s var(--ease) backwards; }
+.off-offline { color: var(--warn); background: var(--warn-bg); }
+.off-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-short { display: none; }
+@media (max-width: 640px) { .off-long { display: none; } .off-short { display: block; } }
+.attach-wait { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.account-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }

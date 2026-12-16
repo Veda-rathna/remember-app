@@ -29,7 +29,8 @@ export function NotifySettings() {
     toast(err ?? 'Notifications are on for this device')
   }
   const turnOff = async () => { setPush('busy'); await disablePush(); setPush(await pushState()); toast('Notifications off for this device') }
-  const test = async () => { const r = await api.pushTest().catch(() => ({ sent: 0 })); toast(r.sent ? 'Test sent. It should arrive in a few seconds.' : 'Could not send. Turn notifications on first.') }
+  const test = async () => { if (!navigator.onLine) { toast('You are offline. Try again when you are back online.'); return }
+    const r = await api.pushTest().catch(() => ({ sent: 0 })); toast(r.sent ? 'Test sent. It should arrive in a few seconds.' : 'Could not send. Turn notifications on first.') }
   return (
     <>
       <h3 className="sub-title">Notifications and daily brief</h3>
