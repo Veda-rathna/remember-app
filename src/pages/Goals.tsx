@@ -120,7 +120,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
     const archive = habits.length > 0 && await ask({ title: 'Archive its habits too?', body: `${habits.length} linked habit${habits.length === 1 ? '' : 's'} will move to Archived. Their streaks are kept.`, ok: 'Archive habits', cancel: 'Keep habits' })
     update((d) => {
       const x = d.goals.find((y) => y.id === g.id)
-      if (x) x.done = true
+      if (x) { x.done = true; x.doneAt = today() }
       if (archive) for (const h of d.habits) if (h.goalId === g.id) h.archived = true
     })
     toast('Goal done. Well done.')
@@ -142,7 +142,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
       footer={<>
         {goal && <button className="btn danger ghost" onClick={remove}>Delete</button>}
         {goal && !live?.done && <button className="btn ghost" onClick={markDone}>Mark done</button>}
-        {goal && live?.done && <button className="btn ghost" onClick={() => { update((d) => { const x = d.goals.find((y) => y.id === g.id); if (x) x.done = false }); onClose() }}>Reopen</button>}
+        {goal && live?.done && <button className="btn ghost" onClick={() => { update((d) => { const x = d.goals.find((y) => y.id === g.id); if (x) { x.done = false; delete x.doneAt } }); onClose() }}>Reopen</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!g.name.trim()} onClick={save}>Save</button>
       </>}>
       <Field label="Goal"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Japan 2027" autoFocus={!goal} /></Field>
