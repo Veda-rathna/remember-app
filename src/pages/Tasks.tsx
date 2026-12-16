@@ -25,6 +25,8 @@ import { offerAfterPush } from '../PushOffer'
 import { ActualTime } from './ActualTime'
 import { focusMinutesFor } from '../lib/estimates'
 import { SaveAsTemplate, TemplatePicker } from './Templates'
+import { criticalTasks, scoreTask } from '../lib/critical'
+import { CritMark } from '../CritMark'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast, go } = useApp()
@@ -193,6 +195,7 @@ export default function Tasks() {
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState<'date' | 'importance'>('date')
   const [edit, setEdit] = useState<Task | null>(null)
   const [complete, setComplete] = useState<Task | null>(null)
   const ref = today()
@@ -212,7 +215,8 @@ export default function Tasks() {
     .filter((t) => !cat || t.categoryId === cat)
     .filter((t) => !tag || t.tags?.includes(tag))
     .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${(t.tags ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+    .sort((a, b) => (tab === 'active' && sort === 'importance' ? scoreTask(b, state, ref).score - scoreTask(a, state, ref).score : 0) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+  const crit = tab === 'active' ? new Map(criticalTasks(state, ref).map((c) => [c.task.id, c.reasons[0]])) : new Map<string, string>()
 
   return (
     <div className="page">
@@ -233,6 +237,7 @@ export default function Tasks() {
             </Select>
           )}
           {tab === 'active' && <button className="btn ghost" onClick={() => setFromTpl(true)}><LineIcon name="copy" size={18} /> From template</button>}
+          {tab === 'active' && <Select className="crit-sort" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'importance')} aria-label="Sort"><option value="date">Sort: Date</option><option value="importance">Sort: Importance</option></Select>}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
           <button className="btn ghost export-btn" onClick={() => setExporting(true)} aria-label="Export tasks" title="Export tasks"><LineIcon name="download" size={18} /><span className="btn-text"> Export</span></button>
         </>}
@@ -253,7 +258,7 @@ export default function Tasks() {
               <li key={t.id} className={`row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
-                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
+                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id)} /></>}</span>
                   <span className="row-sub">
                     <CatDot id={t.categoryId} sep />
                     {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}

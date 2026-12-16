@@ -1,6 +1,7 @@
 // Auto-schedule: places tasks that have no time into free slots, most important first.
 import { addDays, today } from './dates.js'
 import { DEFAULT_DURATION, effectiveDue, fromMin, pausedPlanIds, stateBlocks, toMin, weekday, type Block } from './schedule.js'
+import { scoreTask } from './critical.js'
 import { isParked } from './taskflow.js'
 import { padFactor } from './estimates.js'
 import type { Priority, State, Task } from './types.js'
@@ -42,8 +43,9 @@ export function autoSchedule(st: State, o: AutoOptions, taskIds?: string[]): Aut
   const dflt = st.settings.defaultDurationMin ?? DEFAULT_DURATION
   const pad = padFactor(st)
   const last = addDays(o.from, o.days - 1)
+  const score = new Map(pool.map((t) => [t.id, scoreTask(t, st, o.from).score]))
   const order = [...pool].sort((a, b) =>
-    RANK[a.priority] - RANK[b.priority] ||
+    score.get(b.id)! - score.get(a.id)! || RANK[a.priority] - RANK[b.priority] ||
     (effectiveDue(a) ?? '9999').localeCompare(effectiveDue(b) ?? '9999') ||
     (b.durationMin ?? dflt) - (a.durationMin ?? dflt) || a.title.localeCompare(b.title))
   const ids = new Set(pool.map((t) => t.id))

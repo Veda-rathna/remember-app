@@ -15,6 +15,8 @@ import { inboxCount } from '../lib/inbox'
 import '../inbox.css'
 import { WaitingAction } from './TaskWaiting'
 import { bufferState } from '../lib/buffer'
+import { criticalTasks } from '../lib/critical'
+import { CritMark } from '../CritMark'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -147,14 +149,16 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
 
   const task = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
+  const crit = task ? criticalTasks(state, ref).find((c) => c.task.id === task.id) : undefined
   const inBuffer = !!task && bufferState(task, ref) === 'buffer'
   const openItem = () => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)
   if (compact) return (
     <div className={`pick st-${item.status}${first ? ' pick-first' : ''}`}>
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
-        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
+        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}{crit && <> <CritMark /></>}</span>
         <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
+        {crit && <span className="crit-why">{crit.reasons[0]}</span>}
       </button>
       <span className="pick-acts">
         {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
