@@ -50,7 +50,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
             {step === 3 && <Reminders />}
           </div>
           <div className="guide-nav">
-            <button className="btn ghost" disabled={step === 0} onClick={() => go(step - 1)}>Back</button>
+            {step > 0 && <button className="btn ghost" onClick={() => go(step - 1)}>Back</button>}
             {step === STEPS - 1 ? <button className="btn primary" onClick={finish}>Done</button> : step > 0 && <button className="btn primary" onClick={() => go(step + 1)}>Next</button>}
           </div>
         </div>

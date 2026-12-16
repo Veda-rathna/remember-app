@@ -578,3 +578,4 @@ select option { background: #151518; }
 .calx-note b { color: var(--text, inherit); font-weight: 600; }
 .calx-note .btn { flex: none; min-height: 44px; }
 @media (max-width: 520px) { .calx-note .muted { display: none; } }
+.home-summary-link { font-weight: 600; color: var(--accent); white-space: nowrap; }

@@ -204,7 +204,7 @@ const dayNum = (d: string) => Number(d.slice(8, 10))
 const dayName = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })
 
 export default function Home() {
-  const { state, go, user } = useApp()
+  const { state, go, user, open } = useApp()
   const ref = today()
   const items = useMemo(() => allItems(state, ref), [state, ref])
   const attention = needsAttention(items, ref)
@@ -241,7 +241,7 @@ export default function Home() {
         <div className="hh-text">
           <span className="kicker">{nice(ref, true)}</span>
           <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
-          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
+          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'} <button className="linklike home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button></p>
         </div>
       </section>
 
