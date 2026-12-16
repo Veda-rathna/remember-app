@@ -300,7 +300,7 @@ function ReviewView() {
 
 export default function Track() {
   const { focus, state } = useApp()
-  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals' | 'balance' | 'insights'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
+  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals' | 'balance' | 'insights'>(focus === 'insights' ? 'insights' : focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
     <div className="page">
       <div className="toolbar">

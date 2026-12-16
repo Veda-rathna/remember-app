@@ -32,4 +32,14 @@ describe('pdf', () => {
       expect(file).toMatch(/\.pdf$/)
     })
   }
+  for (const [period, key] of [['month', '2026-12'], ['year', '2026']] as const) {
+    it(`builds the ${period} review PDF`, async () => {
+      const { buildPdf } = await import('./exportFiles')
+      const { blob, file } = await buildPdf(fixture(), 'insights', { period, key })
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
+      expect(bytes.length).toBeGreaterThan(20_000)
+      expect(file).toBe(`remember-review-${key}.pdf`)
+    })
+  }
 })

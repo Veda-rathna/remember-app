@@ -1,6 +1,8 @@
 // Makes the Excel and PDF files. Browser code. The libraries and the PDF font are loaded only when a file is made.
 import { addDays, nice, today } from './dates.js'
+import { areaBalance } from './balance.js'
 import { monthReport, sheets, type Sheet } from './exportData.js'
+import { compare, insights, periodRange, prevRange } from './insights.js'
 import type { Range } from './finance.js'
 import { netWorth, monthlySeries } from './networth.js'
 import { niceTime } from './schedule.js'
@@ -58,8 +60,9 @@ export async function downloadExcel(st: State, range?: Range): Promise<void> {
 
 /* ---------- PDF ---------- */
 
-export type PdfKind = 'month' | 'tasks' | 'networth'
-export interface PdfOptions { month?: string }
+export type PdfKind = 'month' | 'tasks' | 'networth' | 'insights'
+/** period and key ('YYYY-MM' or 'YYYY') are for the 'insights' kind */
+export interface PdfOptions { month?: string; period?: 'month' | 'year'; key?: string }
 
 const b64 = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1)
 
@@ -133,6 +136,60 @@ export async function buildPdf(st: State, kind: PdfKind, opts: PdfOptions = {}):
     if (r.billsPaid.length) { heading('Bills paid'); table(['Bill', 'Date', 'Amount'], r.billsPaid.map((b) => [b.name, nice(b.date, true), fmt(b.amount)]), [2]) }
     if (r.billsDue.length) { heading('Bills still due'); table(['Bill', 'Due', 'Amount'], r.billsDue.map((b) => [b.name, nice(b.date, true), fmt(b.amount)]), [2]) }
     if (r.topExpenses.length) { heading('Biggest expenses'); table(['What', 'Date', 'Amount'], r.topExpenses.map((e) => [e.label, nice(e.date, true), fmt(e.amount)]), [2]) }
+  } else if (kind === 'insights') {
+    const period = opts.period ?? 'month'
+    const key = opts.key ?? (period === 'month' ? ref.slice(0, 7) : ref.slice(0, 4))
+    const refDay = period === 'month' ? `${key}-01` : `${key}-01-01`
+    const range = periodRange(period, refDay)
+    const cur = insights(st, range.from, range.to, ref)
+    const pr = prevRange(period, refDay)
+    const before = insights(st, pr.from, pr.to, ref)
+    const d = compare(cur, before)
+    const cmp = before.tasks.done > 0 || before.focusMin > 0 || before.habits.planned > 0
+    file = `remember-review-${key}.pdf`
+    title(`Your ${range.label} in review`, `Made on ${nice(ref, true)}`)
+    const hrs = (min: number) => `${Math.round(min / 6) / 10} h`
+    const sg = (n: number, u = '') => (n === 0 ? 'Same as before' : `${n > 0 ? '+' : '-'}${Math.abs(n)}${u} vs before`)
+    const t = cur.tasks
+    const tiles: [string, string, string][] = [
+      ['Tasks done', String(t.done), cmp ? sg(d.done) : ''],
+      ['On time', t.done ? `${Math.round((t.onTime / t.done) * 100)}%` : '-', cmp && t.done && before.tasks.done ? sg(d.onTimePct, ' pts') : ''],
+      ['Postponed', String(t.postponed), cmp ? sg(d.postponed) : ''],
+      ['Habits', cur.habits.planned ? `${Math.round(cur.habits.rate * 100)}%` : '-', cmp && cur.habits.planned && before.habits.planned ? sg(d.habitPct, ' pts') : ''],
+      ['Goals reached', String(cur.goals.reached), cmp ? sg(d.goalsReached) : ''],
+      ['Focus', hrs(cur.focusMin), cmp && (cur.focusMin || before.focusMin) ? sg(Math.round(d.focusMin / 6) / 10, ' h') : ''],
+    ]
+    const tw = (W - 2 * M) / 6
+    tiles.forEach(([label, value, delta], i) => {
+      const x = M + i * tw
+      font('normal', 8); doc.setTextColor(90); doc.text(label, x, y + 3)
+      font('bold', 15); doc.text(value, x, y + 10)
+      font('normal', 7); doc.setTextColor(90); doc.text(delta, x, y + 14)
+    })
+    y += 20
+    heading('Time by area')
+    if (!cur.timeByArea.length) { font('normal', 10); doc.text('No focus time or timed tasks in this period.', M, y + 4); y += 10 }
+    else {
+      const total = cur.timeByArea.reduce((a, r) => a + r.minutes, 0) || 1
+      table(['Area', 'Hours', 'Share'], cur.timeByArea.map((r) => [r.name, hrs(r.minutes), `${Math.round((r.minutes / total) * 100)}%`]), [1, 2])
+    }
+    heading('Most postponed')
+    if (!cur.mostPostponed.length) { font('normal', 10); doc.text('Nothing was postponed in this period.', M, y + 4); y += 10 }
+    else table(['Task', 'Times'], cur.mostPostponed.map((m) => [m.title, `${m.count}x`]), [1])
+    heading('Routines and estimates')
+    font('normal', 10)
+    const lines = [
+      cur.routines.planned || cur.habits.planned
+        ? [cur.routines.planned ? `Repeating tasks: ${Math.round(cur.routines.rate * 100)}% (${cur.routines.done} of ${cur.routines.planned})` : '', cur.habits.planned ? `Habits: ${Math.round(cur.habits.rate * 100)}% (${cur.habits.done} of ${cur.habits.planned})` : ''].filter(Boolean).join('   ')
+        : 'No repeating tasks or habits in this period.',
+      cur.estimates.count >= 5 ? `You take about ${cur.estimates.ratio}x your estimate (from ${cur.estimates.count} tasks).` : `Not enough timed tasks to compare estimates (${cur.estimates.count} so far, 5 needed).`,
+    ]
+    for (const l of lines) { doc.text(l, M, y + 4); y += 6 }
+    y += 3
+    heading('Life balance')
+    const bal = areaBalance(st, ref)
+    if (!bal.length) { font('normal', 10); doc.text('No life areas yet.', M, y + 4); y += 10 }
+    else table(['Area', 'Score', 'Last activity'], bal.map((b) => [b.name, b.score === null ? 'Nothing planned' : String(b.score), b.lastActivity ? nice(b.lastActivity, true) : '-']), [1])
   } else if (kind === 'tasks') {
     title('Task list', `Active tasks · ${nice(ref, true)}`)
     const cat = new Map(st.categories.map((c) => [c.id, c.name]))

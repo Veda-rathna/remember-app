@@ -260,6 +260,10 @@ export function AppSettings() {
       <div className="card">
         <label className="check"><input type="checkbox" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /> Nudge me about neglected life areas</label>
       </div>
+      <h3 className="sub-title">Reports</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /> Send me a monthly review on the 1st</label>
+      </div>
       <h3 className="sub-title">Auto-plan</h3>
       <div className="card">
         <label className="check"><input type="checkbox" checked={!!s.estimatePad} onChange={(e) => update((d) => { d.settings.estimatePad = e.target.checked })} /> Stretch Auto-plan lengths by how long tasks really take</label>

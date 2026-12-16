@@ -6,6 +6,7 @@ import { compare, insights, periodRange, prevRange, type PeriodKind, type TrendP
 import type { Task } from '../lib/types'
 import { LineIcon, useApp } from '../ui'
 import './insights.css'
+import './report.css'
 
 const TaskForm = lazy(() => import('./Tasks').then((m) => ({ default: m.TaskForm })))
 
@@ -43,7 +44,8 @@ function Trend({ points }: { points: TrendPoint[] }) {
 }
 
 export default function Insights({ onBalance }: { onBalance?: () => void }) {
-  const { state } = useApp()
+  const { state, toast } = useApp()
+  const [busy, setBusy] = useState(false)
   const ref = today()
   const [kind, setKind] = useState<PeriodKind>('week')
   const [offset, setOffset] = useState(0)
@@ -60,6 +62,16 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
   const est = cur.estimates
   const hasTrend = cur.trend.some((p) => p.done > 0 || p.habitRate > 0)
   const cmp = before.tasks.done > 0 || before.focusMin > 0 || before.habits.planned > 0
+  const download = async () => {
+    if (kind === 'week' || busy) return
+    setBusy(true)
+    try {
+      const { buildPdf, saveBlob } = await import('../lib/exportFiles')
+      const { blob, file } = await buildPdf(state, 'insights', { period: kind, key: range.from.slice(0, kind === 'month' ? 7 : 4) })
+      saveBlob(blob, file)
+    } catch { toast('Could not make the PDF. Try again.') }
+    setBusy(false)
+  }
   const tile = (label: string, value: string, delta?: React.ReactNode) => (
     <div className="card stat ins-tile"><span className="stat-label">{label}</span><span className="ins-n">{value}</span>{delta}</div>
   )
@@ -75,6 +87,10 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
           <button className="icon-btn" aria-label={`Next ${kind}`} disabled={offset >= 0} onClick={() => setOffset(offset + 1)}><LineIcon name="chevRight" size={20} /></button>
         </div>
       </div>
+
+      {kind !== 'week' && (
+        <div className="rep-dl"><button className="btn ghost sm" disabled={busy} onClick={download}><LineIcon name="download" size={18} /> {busy ? 'Making PDF' : 'Download PDF'}</button></div>
+      )}
 
       <div className="ins-tiles">
         {tile('Tasks done', String(t.done), <Delta n={cmp ? d.done : undefined} />)}
