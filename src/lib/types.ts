@@ -78,6 +78,8 @@ export interface Attachment {
   type: string
   size: number
   addedAt: string
+  /** attached while offline: the file is still on this device and uploads when the connection returns */
+  pending?: boolean
 }
 
 export type RepeatKind = 'none' | 'daily' | 'weekly' | 'weekdays' | 'weekends'

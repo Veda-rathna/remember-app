@@ -73,7 +73,7 @@ export function RenewalForm({ renewal, presetAssetId, onClose }: { renewal?: Ren
       </Field>
       <Field label="Remind me (days before)" hint="0 = on the day. Several allowed, e.g. 30, 7, 1"><OffsetsInput value={r.reminders} onChange={(v) => set({ reminders: v })} /></Field>
       <Field label="Notes"><textarea rows={2} value={r.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
-      <Field label="Attachments"><Attachments value={r.attachments ?? []} onChange={(v) => set({ attachments: v.length ? v : undefined })} /></Field>
+      <Field label="Attachments"><Attachments target={{ kind: 'renewal', id: r.id }} value={r.attachments ?? []} onChange={(v) => set({ attachments: v.length ? v : undefined })} /></Field>
     </Modal>
   )
 }

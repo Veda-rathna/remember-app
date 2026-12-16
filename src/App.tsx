@@ -5,6 +5,8 @@ import { processAutopay } from './lib/bills'
 import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
+import { offlineShort, offlineText } from './lib/offline'
+import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, removeQueued } from './lib/outbox'
 import { FocusProvider } from './focusTimer'
 import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
@@ -66,9 +68,9 @@ function takeUrl() {
   return out
 }
 
-export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>) => void }) {
+export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>, pending?: number) => void }) {
   const toastRef = useRef<(msg: string) => void>(() => {})
-  const { state, update, replace, status, ready, loadError, flush, retry, refresh } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
+  const { state, update, replace, status, ready, loadError, flush, retry, refresh, pending, lastSynced } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
   const [start] = useState(takeUrl)
   const [tab, setTab] = useState<Tab>(fromUrl(start.tab, start.focus) ?? 'home')
   const [focus, setFocus] = useState<string | undefined>(start.focus)
@@ -143,6 +145,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
       if (r.paused) setGoogle(await api.googleStatus().catch(() => null))
       else setGoogle((g) => (g ? { ...g, lastSync: new Date().toISOString(), lastError: null } : g))
     } catch (e) {
+      // offline failures are not shown; the sync runs again when the connection returns
+      if ((e as { status?: number }).status === 0) return
       // paused or waiting for review on the server: pick up the real state
       if ((e as { status?: number }).status === 423) setGoogle(await api.googleStatus().catch(() => null))
       else setGoogle((g) => (g ? { ...g, lastError: (e as Error).message } : g))
@@ -159,6 +163,58 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     const t = setInterval(() => document.visibilityState === 'visible' && googleSync(), 5 * 60_000)
     return () => clearInterval(t)
   }, [googleOn, googleSync])
+
+  useEffect(() => {
+    if (!googleOn) return
+    const on = () => void googleSync()
+    window.addEventListener('online', on)
+    return () => window.removeEventListener('online', on)
+  }, [googleOn, googleSync])
+
+  // Offline bar: shown while offline; after reconnecting it says "All changes saved" for 3 seconds.
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+  const offline = status === 'offline' || !online
+  const [bar, setBar] = useState<'' | 'offline' | 'saved'>('')
+  useEffect(() => {
+    if (offline) { setBar('offline'); return }
+    if (bar !== 'offline') return
+    if (status === 'saved') setBar('saved')
+  }, [offline, status, bar])
+  useEffect(() => {
+    if (bar !== 'saved') return
+    const t = setTimeout(() => setBar(''), 3000)
+    return () => clearTimeout(t)
+  }, [bar])
+
+  // Files attached while offline upload once the connection is back.
+  const draining = useRef(false)
+  const drainFiles = useCallback(async () => {
+    if (draining.current || !navigator.onLine) return
+    draining.current = true
+    try {
+      const entries = await listQueued(user.id)
+      if (!entries.length) return
+      await drain(entries, {
+        wanted: (id) => hasAttachment(stateRef.current, id),
+        upload: (e) => api.uploadFile(e.name, e.type, e.data),
+        uploaded: (id, a) => update((d) => { Object.assign(d, applyUploaded(d, id, a)) }),
+        dropped: (e, why) => { update((d) => { Object.assign(d, dropAttachment(d, e.id)) }); toastRef.current(`${e.name} could not be uploaded: ${why}`) },
+        remove: removeQueued,
+      })
+    } catch { /* try again on the next reconnect */ } finally { draining.current = false }
+  }, [user.id, update])
+  useEffect(() => {
+    if (!ready) return
+    void drainFiles()
+    window.addEventListener('online', drainFiles)
+    return () => window.removeEventListener('online', drainFiles)
+  }, [ready, drainFiles])
 
   // Reminder engine while the app is open, autopay, and the device time zone for server reminders.
   useEffect(() => {
@@ -201,7 +257,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => clearTimeout(t)
   }, [ready])
 
-  if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush)} />
+  if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush, pending)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = PAGES[tab]
@@ -217,7 +273,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const showPanel = wide && (tab === 'calendar' ? calPanel : panel)
 
   return (
-    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal, setPageAdd }}>
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush, pending), pending, lastSynced, refresh, google, setGoogle, open: setModal, setPageAdd }}>
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
           <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
@@ -225,7 +281,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             <header className="top">
               <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
               <span className="top-tools">
-                {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
+                {!bar && SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
                 <button className="bell top-search" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
                 {tab !== 'notifications' && <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('notifications')}>
                   <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
@@ -235,6 +291,13 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 {addLabel && <button className="btn primary sm add-btn" onClick={runAdd}><LineIcon name="plus" size={18} /> {addLabel}</button>}
               </span>
             </header>
+            {bar && (
+              <div className={`off-bar off-${bar}`} role="status">
+                {bar === 'offline'
+                  ? <><span className="off-long">{offlineText(pending)}</span><span className="off-short">{offlineShort(pending)}</span></>
+                  : 'All changes saved'}
+              </div>
+            )}
             <div className="page-wrap" key={tab + (focus ?? '')}>
               <Suspense fallback={<PageLoading />}><Page /></Suspense>
             </div>

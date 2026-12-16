@@ -58,3 +58,47 @@ self.addEventListener('notificationclick', (e) => {
     await self.clients.openWindow(url)
   })())
 })
+
+/* Background Sync (Android Chrome): if the app was closed while edits were waiting to be saved,
+   save them now. The app keeps a copy of unsaved data in IndexedDB ('remember-sync' > 'state').
+   Only when no app window is open (otherwise the app saves itself). A conflict or any error does
+   nothing: the app merges on its next start. */
+function syncDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('remember-sync', 1)
+    r.onupgradeneeded = () => { r.result.createObjectStore('state') }
+    r.onsuccess = () => res(r.result)
+    r.onerror = () => rej(r.error)
+  })
+}
+function idb(db, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction('state', mode)
+    const r = fn(t.objectStore('state'))
+    t.oncomplete = () => res(r.result)
+    t.onerror = t.onabort = () => rej(t.error)
+  })
+}
+async function pushFromWorker() {
+  const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  if (open.length) return
+  const db = await syncDb()
+  try {
+    const keys = await idb(db, 'readonly', (s) => s.getAllKeys())
+    for (const key of keys) {
+      const entry = await idb(db, 'readonly', (s) => s.get(key))
+      if (!entry || !entry.dirty || entry.syncedBySw) continue
+      const res = await fetch('/api/state', {
+        method: 'PUT', credentials: 'include', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ data: entry.data, baseRev: entry.rev }),
+      })
+      if (res.status !== 200) continue
+      const body = await res.json().catch(() => null)
+      if (!body || typeof body.rev !== 'number') continue
+      await idb(db, 'readwrite', (s) => s.put({ data: entry.data, rev: body.rev, dirty: false, syncedBySw: true }, key))
+    }
+  } finally { db.close() }
+}
+self.addEventListener('sync', (e) => {
+  if (e.tag === 'remember-push') e.waitUntil(pushFromWorker())
+})

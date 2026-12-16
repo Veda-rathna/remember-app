@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import App, { Splash } from './App'
 import { api, type User } from './lib/sync'
 import { clearCache } from './lib/store'
+import { lostChangesBody } from './lib/offline'
+import { clearQueued } from './lib/outbox'
 import { ask } from './ui'
 
 const Login = lazy(() => import('./pages/Login'))
@@ -25,11 +27,11 @@ export default function Root() {
 
   const signedIn = (u: User) => { localStorage.setItem(USER_KEY, JSON.stringify(u)); setUser(u) }
   const onSignedOut = useCallback(() => { localStorage.removeItem(USER_KEY); setUser(null) }, [])
-  const signOut = useCallback(async (flush: () => Promise<boolean>) => {
+  const signOut = useCallback(async (flush: () => Promise<boolean>, pending = 0) => {
     const saved = await flush().catch(() => false)
-    if (!saved && !(await ask({ title: 'Sign out and lose unsaved changes?', body: 'Some changes have not reached the server yet. Maybe there is no internet. If you sign out now, they are lost.', ok: 'Sign out anyway', cancel: 'Stay signed in', danger: true }))) return
+    if (!saved && !(await ask({ title: 'Sign out and lose unsaved changes?', body: lostChangesBody(pending), ok: 'Sign out anyway', cancel: 'Stay signed in', danger: true }))) return
     await api.logout().catch(() => {})
-    if (user) clearCache(user.id)
+    if (user) { clearCache(user.id); void clearQueued(user.id) }
     onSignedOut()
   }, [user, onSignedOut])
 
