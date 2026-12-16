@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Ring, money, stagger, useApp } from '../ui'
-import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
+import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
+import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
@@ -225,7 +225,8 @@ export default function Home() {
   const todayList = attention.filter((i) => i.status === 'overdue' || i.status === 'due' || i.date === ref)
   const rows = Math.min(4, Math.max(1, Math.ceil(todayList.length / 3)))
   const later = attention.filter((i) => !todayList.includes(i) && i.kind !== 'budget')
-  const budgetAlerts = items.filter((i) => i.kind === 'budget')
+  const watch = state.budgets.map((b) => ({ b, info: budgetInfo(state, b, ref) }))
+    .filter((x) => x.info.state !== 'ok' || paceOver(x.info, ref)).sort((x, y) => y.info.pct - x.info.pct).slice(0, 3)
   const plans = state.plans.map((p) => {
     const mine = state.tasks.filter((t) => t.planId === p.id && t.status !== 'archived')
     const done = mine.filter((t) => t.status === 'done' || t.history.some((h) => !h.skipped)).length
@@ -258,12 +259,17 @@ export default function Home() {
         )}
       </div>
 
-      {budgetAlerts.length > 0 && (
-        <div className="alerts">
-          {budgetAlerts.map((b, k) => (
-            <button key={b.key} className={`alert alert-${b.status} enter`} style={stagger(k)} onClick={() => go('money', b.id)}><LineIcon name="chart" size={18} /><span>{b.title} <span className="muted">· {b.detail}</span></span></button>
+      {watch.length > 0 && (
+        <section className="shelf enter watch-shelf" style={stagger(2)}>
+          <div className="shelf-head"><h2 className="shelf-title">Budgets to watch</h2></div>
+          {watch.map(({ b, info }) => (
+            <button key={b.id} className="watch-row linklike" onClick={() => go('money', 'budgets')}>
+              <span className="watch-name">{b.name}</span>
+              <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'warn'} />
+              <span className={info.left < 0 ? 'watch-left neg' : 'watch-left'}>{info.left >= 0 ? `${fmtM(info.left)} left` : `${fmtM(-info.left)} over`}</span>
+            </button>
           ))}
-        </div>
+        </section>
       )}
 
       {onboarding ? (

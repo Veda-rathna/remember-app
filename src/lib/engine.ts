@@ -1,6 +1,6 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
 import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './dates.js'
-import { budgetInfo } from './finance.js'
+import { budgetInfo, paceOver } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
 import type {
@@ -290,7 +290,12 @@ export function allItems(st: State, ref = today()): Item[] {
   }
   for (const b of st.budgets ?? []) {
     const info = budgetInfo(st, b, ref)
-    if (info.state === 'ok' || !inWindow(ref, info.range)) continue
+    if (!inWindow(ref, info.range)) continue
+    if (info.state === 'ok') {
+      if (paceOver(info, ref) && info.pct < (b.warnAt ?? 0.8))
+        out.push({ key: `budget:${b.id}`, kind: 'budget', id: b.id, title: `${b.name}: spending too fast`, detail: `Budget · ${info.daysLeft} days left`, date: null, status: 'soon' })
+      continue
+    }
     out.push({
       key: `budget:${b.id}`, kind: 'budget', id: b.id,
       title: info.state === 'over' ? `${b.name} budget exceeded` : `${b.name} budget ${Math.round(info.pct * 100)}% used`,
@@ -367,8 +372,10 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   for (const b of st.budgets ?? []) {
     const info = budgetInfo(st, b, ref)
     if (!inWindow(ref, info.range)) continue
-    if (info.pct >= 1) push(`bud:${b.id}:${info.range.from}:100`, 'budget', b.id, `${b.name} budget exceeded`, `Spent ${Math.round(info.spent)} of ${b.amount}`)
-    else if (info.pct >= 0.8) push(`bud:${b.id}:${info.range.from}:80`, 'budget', b.id, `${b.name} budget ${Math.round(info.pct * 100)}% used`, `${Math.round(info.left)} left for ${info.daysLeft} days`)
+    const warnAt = b.warnAt ?? 0.8
+    if (info.pct >= 1) push(`bud:${b.id}:${info.range.from}:100`, 'budget', b.id, `${b.name} budget exceeded`, `Spent ${Math.round(info.spent)} of ${Math.round(info.limit)}`)
+    else if (info.pct >= warnAt) push(`bud:${b.id}:${info.range.from}:${Math.round(warnAt * 100)}`, 'budget', b.id, `${b.name} budget ${Math.round(info.pct * 100)}% used`, `${Math.round(info.left)} left for ${info.daysLeft} days`)
+    else if (paceOver(info, ref)) push(`bud:${b.id}:${info.range.from}:pace`, 'budget', b.id, `${b.name}: spending too fast`, `At this pace you'll spend ${Math.round(info.projected)} of ${Math.round(info.limit)}`)
   }
   for (const i of st.incomes ?? []) {
     if (i.active && i.nextDate && i.nextDate <= ref) push(`inc:${i.id}:${i.nextDate}`, 'income', i.id, `${i.name} due today`, 'Mark it received when it arrives')
