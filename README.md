@@ -80,10 +80,11 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 | **Plain words and voice** | Type or say "Pay rent 15k on 5th every month" and get a bill, "Gym 6am daily" a habit, "Petrol 500" an expense |
 | **Home** | Day summary, money snapshot, goals, budgets to watch, today's list, quick box |
 | **Today** | Morning summary: today's plan, overdue items, bills this week, habits, money left, renewals |
-| **Tasks** | One-time and repeating tasks, deadlines, categories, tags, attachments, auto-plan |
+| **Tasks** | One-time and repeating tasks, steps, Inbox, waiting for, deadlines with a buffer, critical tasks, templates, auto-plan |
 | **Plans** | Import a study or work schedule from CSV or Excel, edit in bulk, repeat, loop, shift, pause |
 | **Calendar** | Day, 3 Day, Week, Month, Year and List views with drag to move, resize and create |
-| **Track** | Habits with streaks and heatmap, goals, focus timer, weekly review |
+| **Track** | Habits with streaks and heatmap, goals, focus timer, weekly review, insights and life balance |
+| **Life areas** | Nine areas (Career, Home, Health and more) for tasks, habits and goals, with a balance score |
 | **Money** | Overview, net worth, report, bills, budgets, savings, owed, groups, trading, income, expenses, subscriptions |
 | **Assets** | Maintenance by date and by km or hours, and renewals for insurance, licence, PUC, passport and more |
 | **Sync** | Email accounts, offline-first storage with an unsent-changes bar, cloud sync, safe Google Calendar sync |
@@ -147,6 +148,16 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 - Overdue, today and upcoming groups, with Done, Skip and Archive.
 - Attachments on tasks, stored per user on the server.
 - **Auto-plan** places unscheduled tasks into free time in your day.
+- **Steps:** type `Pack for trip: passport, charger, cash` in quick add to make a task with steps. Tick them off as you go. With "Mark the task done when all steps are ticked" on, the last tick finishes the task.
+- **Inbox:** a task added with no date (and not repeating) lands in the Inbox. Sort it by picking a date, moving it to Someday, or choosing "Done sorting" to leave it as it is.
+- **Tabs:** Inbox, Active, Waiting, Someday, Done and Archived. Active leaves out anything in the Inbox, Waiting or Someday.
+- **Waiting for:** note who you are waiting on. The follow-up date is 3 days ahead by default, and Remember reminds you once it is within 7 days.
+- **Buffer:** a task with a deadline aims to finish a few days before it (see [Settings](#settings)). Past the aim date but before the deadline, the task shows "Buffer used". After the deadline, it is late.
+- **Pushed N times:** a task that has moved two or more times shows how often. After the third push, Remember offers a few ways to get unstuck, at most once a day.
+- **Critical tasks:** each active task gets a score from its priority, how close its deadline and due date are, how often it was pushed, how many tasks wait on it, and a goal date that is near. The top three tasks scoring 30 or more are marked critical, with the main reason. Sort the Active list by Importance to use the score. Auto-plan also places the highest-scoring tasks first.
+- **Starts after:** a task can wait for other tasks. It shows "Starts after: X" until they are done, and finishing one says "Now you can start: X". Loops between tasks are not allowed.
+- **Templates:** five starters (Month-end bills, Trip packing, Car service, Site visit and New month money check). Choose **Save as template** on any task to keep its steps, notes, area and tags, and use **Template** from the Add menu to start a task from one. You can delete starters you do not want.
+- **Estimate vs actual:** when you mark a task with a length as done, Remember asks how long it really took, starting from the focus time logged on it. Insights compares the two. If Auto-plan stretching is on, Auto-plan lengthens tasks by your usual ratio (up to twice the estimate), once you have five tasks to learn from.
 
 </details>
 
@@ -182,6 +193,21 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 - **Goals** such as "Japan 2027" tie a savings goal, tasks and habits together and show one progress figure, with days left and how much to save each month.
 - **Focus timer** in Pomodoro style that keeps running across tabs and logs focus time.
 - **Weekly review**: what got done, what slipped, habits and focus at a glance.
+- **Stuck tasks** in the weekly review: up to ten tasks that were pushed three times or more, are more than 14 days overdue, have waited more than 14 days past their follow-up, or have not been touched for 30 days. **Keep** hides one for 30 days.
+- **Insights** (a week, month or year): tasks done, on time, postponed, missed and skipped; focus time; time by life area, goal and plan; habit and routine rates; goals reached; estimate accuracy; most postponed tasks; a trend line; and the change from the period before.
+- **Balance**: a score from 0 to 100 for each life area over the last 30 days. Half comes from tasks finished on time, a quarter from habits and a quarter from goal progress. Parts with no data are left out. An area with open items and no activity for 14 days is marked neglected.
+
+</details>
+
+<details>
+<summary><b>Life areas</b></summary>
+
+- Nine areas by default: Career, Education, Personal growth, Home, Health and fitness, Money admin, Hobbies, Travel and Personal projects. Manage them in Settings.
+- Areas are separate from money categories. A category says what money is for; an area says which part of life a task, habit, goal, plan or focus session belongs to.
+- Pick an area in the form, or type `@health` in the middle of a quick add, for example `Gym @health 6am daily`.
+- On Tasks, tap an area chip to filter the list, then **Open area** for that area's page.
+- Balance shows how each area is doing, and a line on Home names the most neglected area that still has open items.
+- Deleting an area removes it from everything that used it.
 
 </details>
 
@@ -264,6 +290,17 @@ Money has twelve tabs:
 - A morning summary with what is on today and how much money is left this month. Tapping it opens the Today screen.
 - Notifications can be snoozed for an hour or until tomorrow.
 - A server job runs every 15 minutes. Every notification has a key, so it is never sent twice.
+- Follow-up reminders for tasks you are waiting on, and a push on the 1st with last month's report.
+
+</details>
+
+<details id="settings">
+<summary><b>Settings</b></summary>
+
+- **Buffer days:** how many days before a deadline a task aims to be finished. Default 2, up to 30.
+- **Life area nudge:** a one-line reminder about a neglected life area on Home. On by default.
+- **Stretch Auto-plan lengths:** off by default. See [Tasks](#tasks).
+- **Monthly report push:** on by default. Sends last month's report on the 1st.
 
 </details>
 
