@@ -14,6 +14,7 @@ import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
+import { StuckSection } from './StuckSection'
 import './Track.css'
 
 const Goals = lazy(() => import('./Goals'))
@@ -275,6 +276,7 @@ function ReviewView() {
                 <span className="row-actions">
                   <button className="btn ghost sm" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
                   <DateButton min={ref} label={`Move ${m.title} to`} onPick={(v) => { move(m.taskId, v); toast(`Moved to ${nice(v)}`) }}>Pick date</DateButton>
+                  <button className="btn ghost sm" onClick={() => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') }}>Someday</button>
                   <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button>
                 </span>
               </li>
@@ -282,6 +284,7 @@ function ReviewView() {
           )}
         </div>
       </div>
+      <StuckSection />
       <div className="card enter" style={stagger(6)}>
         <h3 className="sub-title">Notes for this week</h3>
         <textarea rows={3} value={note} placeholder="What went well? What will you change next week?"

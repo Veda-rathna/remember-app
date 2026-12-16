@@ -119,6 +119,8 @@ export interface Task {
   areaId?: string
   /** T10: parked idea, no date, no nagging */
   someday?: boolean
+  /** T10: hidden from the Stuck list until this date (YYYY-MM-DD) */
+  stuckOkUntil?: string
 }
 
 export interface Attachment {
