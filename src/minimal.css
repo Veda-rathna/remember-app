@@ -495,3 +495,9 @@ select option { background: #151518; }
 .gsync-preview h4 { margin: 0; font-size: 14px; font-weight: 600; }
 .gsync-preview p { margin: 0; }
 .gsync-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); max-height: 160px; overflow: auto; }
+
+/* renewals */
+.ren-actions { position: relative; }
+.ren-menu { position: absolute; right: 0; top: 100%; z-index: 20; display: flex; flex-direction: column; min-width: 160px; padding: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.ren-menu .btn { justify-content: flex-start; min-height: 44px; }
+.row.hl { box-shadow: inset 2px 0 0 var(--accent); background: var(--panel-2); }

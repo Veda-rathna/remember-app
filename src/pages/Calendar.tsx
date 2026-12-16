@@ -350,7 +350,7 @@ export default function CalendarPage() {
       )}
       {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
         onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onHabit={(step) => tapHabit(detail, step)}
-        onGo={() => { const k = detail.kind; setDetail(null); if (k === 'habit') go('track', detail.refId); else go(k === 'subscription' || k === 'income' ? 'money' : 'assets') }} />, document.body)}
+        onGo={() => { const k = detail.kind; setDetail(null); if (k === 'habit') go('track', detail.refId); else go(k === 'subscription' || k === 'income' ? 'money' : 'assets', k === 'renewal' ? detail.refId : undefined) }} />, document.body)}
       {form && createPortal(<TaskForm task={form.task} preset={form.preset} onClose={() => setForm(null)} />, document.body)}
     </div>
   )
