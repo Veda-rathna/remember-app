@@ -102,10 +102,10 @@ export function ReportView() {
       </div>
       <div className="card enter" style={stagger(4)}>
         <h3 className="sub-title">Spending by day</h3>
-        <div className="daybars" role="img" aria-label="Spending by day">
+        {r.daily.every((v) => !v) ? <p className="muted small">No spending recorded this month.</p> : <><div className="daybars" role="img" aria-label="Spending by day">
           {r.daily.map((v, d) => <span key={d} title={`${d + 1}: ${fm(v)}`} style={{ height: `${Math.max(v ? 4 : 1, (v / maxDay) * 100)}%` }} className={v ? '' : 'zero'} />)}
         </div>
-        <div className="daybar-axis"><span>1</span><span>{Math.ceil(r.daily.length / 2)}</span><span>{r.daily.length}</span></div>
+        <div className="daybar-axis"><span>1</span><span>{Math.ceil(r.daily.length / 2)}</span><span>{r.daily.length}</span></div></>}
       </div>
       <div className="two-col">
         <div className="card enter" style={stagger(5)}>
@@ -120,9 +120,9 @@ export function ReportView() {
         </div>
         <div className="card enter" style={stagger(6)}>
           <h3 className="sub-title">By type</h3>
-          <ul className="mini-list">{Object.entries(r.bySource).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k}><b>{SOURCE[k]}</b><span>{fm(v)}</span><span className="muted">{r.spent ? Math.round((v / r.spent) * 100) : 0}%</span></li>)}</ul>
+          {r.spent === 0 ? <p className="muted small">Nothing spent this month.</p> : <><ul className="mini-list">{Object.entries(r.bySource).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k}><b>{SOURCE[k]}</b><span>{fm(v)}</span><span className="muted">{r.spent ? Math.round((v / r.spent) * 100) : 0}%</span></li>)}</ul>
           <h3 className="sub-title">Biggest expenses</h3>
-          <ul className="mini-list">{r.top.map((e, k) => <li key={k}><span>{nice(e.date)}</span><b>{e.label}</b><span>{fm(e.amount)}</span></li>)}</ul>
+          <ul className="mini-list">{r.top.map((e, k) => <li key={k}><span>{nice(e.date)}</span><b>{e.label}</b><span>{fm(e.amount)}</span></li>)}</ul></>}
         </div>
       </div>
     </>
