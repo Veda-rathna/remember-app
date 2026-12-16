@@ -5,7 +5,7 @@ import { completeTask, renewSub, uid } from '../lib/engine'
 import { bills, goalInfo, monthReport, reportMonths } from '../lib/bills'
 import type { SavingsGoal } from '../lib/types'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
-import { AmountInput, DateInput } from '../inputs'
+import { AmountInput, DateInput, Select } from '../inputs'
 import './MoneyMore.css'
 
 /* ---------- Bills and autopay ---------- */
@@ -149,6 +149,7 @@ function GoalForm({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }
       <div className="grid2">
         <Field label="Target"><AmountInput currency={state.settings.currency} value={g.target || undefined} onChange={(v) => set({ target: v ?? 0 })} /></Field>
         <Field label="By (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
+        {(state.accounts ?? []).some((x) => !x.archived && !x.liability) && <Field label="Kept in account" hint="So it is not counted twice in net worth"><Select value={g.accountId ?? ''} onChange={(e) => set({ accountId: e.target.value || undefined })}><option value="">Not in an account</option>{state.accounts.filter((x) => !x.archived && !x.liability).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>}
         {!goal && <Field label="Already saved (optional)"><AmountInput currency={state.settings.currency} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
       </div>
       {goal && g.deposits.length > 0 && <>

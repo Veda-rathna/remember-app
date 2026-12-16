@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -6,10 +6,12 @@ import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import { MicButton } from '../MicButton'
 import { GroupsView, OwedView } from './MoneyPeople'
 import { TradingView } from './Trading'
+import { netWorth } from '../lib/networth'
 import { goalInfo } from '../lib/bills'
 import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
+const NetWorthView = lazy(() => import('./NetWorth'))
 import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
@@ -275,8 +277,8 @@ function SuggestBudgets({ onClose }: { onClose: () => void }) {
 
 /* ---------- Page ---------- */
 
-type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'expenses' | 'subs'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['networth', 'Net worth'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -327,7 +329,8 @@ export default function Money() {
     const gx = state.groups?.find((g) => g.expenses.some((x) => x.id === focus))
     if (gx) { setView('groups'); setGroupId(gx.id) }
     if (state.trades?.some((x) => x.id === focus)) setView('trading')
-    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals') setView(focus)
+    if (state.accounts?.some((x) => x.id === focus)) setView('networth')
+    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals' || focus === 'networth') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -357,14 +360,16 @@ export default function Money() {
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
   const [addingGoal, setAddingGoal] = useState(false)
   const [adding, setAdding] = useState<null | 'owed' | 'groups' | 'trading'>(null)
+  const [addingAccount, setAddingAccount] = useState(false)
+  const worth = useMemo(() => netWorth(state, ref).total, [state, ref])
   const [groupId, setGroupId] = useState<string | null>(null)
   const totals = peopleTotals(state.people ?? [])
   const inSavings = (state.savingsGoals ?? []).reduce((n, g) => n + goalInfo(g).saved, 0)
   const trading = useMemo(() => tradeStats(state.trades ?? []), [state.trades])
   // the header add button follows the open view
-  const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade'
+  const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade' : view === 'networth' ? 'New account'
     : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
-  const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
+  const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
 
@@ -424,6 +429,7 @@ export default function Money() {
           <div className="card enter" style={stagger(7)}>
             <h2 className="sub-title">Beyond spending</h2>
             <ul className="mini-list two">
+              <li><button className="linklike" onClick={() => setView('networth')}>Net worth</button><b>{fmtM(worth)}</b></li>
               <li><button className="linklike" onClick={() => setView('owed')}>People owe you</button><b className={totals.owedToMe ? 'up' : ''}>{fmtM(totals.owedToMe)}</b></li>
               <li><button className="linklike" onClick={() => setView('owed')}>You owe</button><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b></li>
               <li><button className="linklike" onClick={() => setView('goals')}>In savings goals</button><b>{fmtM(inSavings)}</b></li>
@@ -506,6 +512,7 @@ export default function Money() {
       {view === 'goals' && <GoalsView adding={addingGoal} setAdding={setAddingGoal} />}
       {view === 'owed' && <OwedView adding={adding === 'owed'} setAdding={(v) => setAdding(v ? 'owed' : null)} />}
       {view === 'groups' && <GroupsView adding={adding === 'groups'} setAdding={(v) => setAdding(v ? 'groups' : null)} openId={groupId} setOpenId={setGroupId} />}
+      {view === 'networth' && <Suspense fallback={null}><NetWorthView adding={addingAccount} setAdding={setAddingAccount} /></Suspense>}
       {view === 'trading' && <TradingView adding={adding === 'trading'} setAdding={(v) => setAdding(v ? 'trading' : null)} />}
 
       {view === 'subs' && <>

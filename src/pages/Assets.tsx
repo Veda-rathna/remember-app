@@ -85,8 +85,10 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
         <Field label="Registration / serial no."><input value={a.identifier ?? ''} onChange={(e) => set({ identifier: e.target.value || undefined })} /></Field>
         <Field label="Purchase date"><DateInput past optional value={a.purchaseDate} onChange={(v) => set({ purchaseDate: v })} /></Field>
         <Field label="Purchase price"><AmountInput currency={state.settings.currency} value={a.purchasePrice} onChange={(v) => set({ purchasePrice: v })} /></Field>
+        <Field label="Current value" hint="Leave empty to estimate from the price you paid"><AmountInput currency={state.settings.currency} value={a.currentValue} onChange={(v) => set({ currentValue: v, valueAsOf: v === undefined ? undefined : today() })} /></Field>
         <Field label="Warranty ends"><DateInput optional value={a.warrantyUntil} onChange={(v) => set({ warrantyUntil: v })} /></Field>
       </div>
+      <label className="check"><input type="checkbox" checked={!!a.noDepreciation} onChange={(e) => set({ noDepreciation: e.target.checked || undefined })} /> Don't reduce value over time</label>
       <Field label="Notes"><textarea rows={2} value={a.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
     </Modal>
   )

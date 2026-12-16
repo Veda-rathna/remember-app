@@ -113,6 +113,11 @@ export interface Asset {
   identifier?: string
   purchaseDate?: string
   purchasePrice?: number
+  /** what it is worth now, if you know */
+  currentValue?: number
+  valueAsOf?: string
+  /** keep the value fixed instead of estimating a drop with age */
+  noDepreciation?: boolean
   warrantyUntil?: string
   meterUnit?: MeterUnit
   readings: Reading[]

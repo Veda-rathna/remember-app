@@ -241,6 +241,10 @@ export function AppSettings() {
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
       </div>
+      <h3 className="sub-title">Net worth</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
+      </div>
       <h3 className="sub-title">Voice</h3>
       <div className="card">
         <Field label="Voice language" hint="Used by the mic when you add things by speaking. Tamil is typed in as a plain task.">
