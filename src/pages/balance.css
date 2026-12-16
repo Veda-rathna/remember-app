@@ -18,3 +18,4 @@
 .bal-nudge { flex-wrap: nowrap; align-items: center; }
 .bal-nudge span { min-width: 0; }
 @media (max-width: 600px) { .bal-nudge { flex-wrap: wrap; } .bal-nudge span { flex: 1 1 calc(100% - 56px); } .bal-nudge .icon-btn { order: -0; margin-left: auto; } }
+@media (max-width: 600px) { .bal-nudge .btn.sm { min-height: 44px; } .bal-nudge .icon-btn { min-width: 44px; min-height: 44px; } }

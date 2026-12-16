@@ -24,7 +24,7 @@ function Delta({ n, unit = '', goodUp = true }: { n: number | undefined; unit?: 
 function Trend({ points }: { points: TrendPoint[] }) {
   const W = 320, H = 120, L = 22, B = 18, T = 8
   const maxDone = Math.max(1, ...points.map((p) => p.done))
-  const x = (i: number) => L + (points.length === 1 ? (W - L) / 2 : (i * (W - L - 6)) / (points.length - 1))
+  const x = (i: number) => L + (points.length === 1 ? (W - L) / 2 : (i * (W - L - 20)) / (points.length - 1))
   const yD = (v: number) => T + (1 - v / maxDone) * (H - T - B)
   const yH = (v: number) => T + (1 - v) * (H - T - B)
   const line = (f: (p: TrendPoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${f(p).toFixed(1)}`).join(' ')

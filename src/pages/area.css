@@ -17,3 +17,4 @@ button.arp-row { cursor: pointer; }
 .chips.arp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .chips.arp-chips::-webkit-scrollbar { display: none; }
 .chips.arp-chips > * { flex: none; }
+@media (max-width: 600px) { .btn.arp-open { min-height: 44px; } }

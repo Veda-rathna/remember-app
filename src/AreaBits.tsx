@@ -34,7 +34,7 @@ export function AreaSettings() {
         {state.lifeAreas.map((a) => (
           <div key={a.id} className={`ara-row${a.hidden ? ' ara-off' : ''}`}>
             <ColorInput value={a.color} label={`${a.name} colour`} onChange={(v) => update((d) => { const x = d.lifeAreas.find((y) => y.id === a.id); if (x) x.color = v })} />
-            <input value={a.name} aria-label="Area name" onChange={(e) => update((d) => { const x = d.lifeAreas.find((y) => y.id === a.id); if (x) x.name = e.target.value })} />
+            <input value={a.name} aria-label="Area name" onBlur={() => { if (!a.name.trim()) update((d) => { const x = d.lifeAreas.find((y) => y.id === a.id); if (x) x.name = 'New area' }) }} onChange={(e) => update((d) => { const x = d.lifeAreas.find((y) => y.id === a.id); if (x) x.name = e.target.value })} />
             <button className="btn ghost sm" onClick={() => update((d) => { const x = d.lifeAreas.find((y) => y.id === a.id); if (x) x.hidden = !x.hidden || undefined })}>{a.hidden ? 'Show' : 'Hide'}</button>
             <button className="icon-btn" aria-label={`Delete ${a.name}`} onClick={async () => {
               if (await ask({ title: `Delete ${a.name || 'this area'}?`, body: 'Tasks, habits, goals and plans in it stay, but lose this area.', ok: 'Delete', danger: true })) {
