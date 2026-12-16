@@ -41,6 +41,7 @@ const SubscriptionForm = named(loaders.money, 'SubscriptionForm') as unknown as 
 const ExpenseForm = named(loaders.money, 'ExpenseForm') as unknown as ComponentType<{ onClose: () => void }>
 const IncomeForm = named(loaders.money, 'IncomeForm') as unknown as ComponentType<{ onClose: () => void }>
 const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown as ComponentType<{ onClose: () => void }>
+const TemplatePicker = named(() => import('./pages/Templates'), 'TemplatePicker') as unknown as ComponentType<{ onClose: () => void }>
 const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
 const Today = lazy(() => import('./pages/Today'))
@@ -49,7 +50,7 @@ const Guide = lazy(() => import('./Guide'))
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
 /** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
 const fromUrl = (t: string | null, focus?: string): Tab | null => (t === 'more' ? (focus === 'settings' ? 'settings' : 'notifications') : isTab(t) ? t : null)
-type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import'
+type AddKind = null | 'menu' | 'task' | 'asset' | 'sub' | 'expense' | 'income' | 'import' | 'template'
 /** The add button each page starts with, before the page itself loads and sets its own. */
 const DEFAULT_ADD: Partial<Record<Tab, { label: string; kind: Exclude<AddKind, null> }>> = {
   home: { label: 'Add', kind: 'menu' },
@@ -340,6 +341,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {add === 'sub' && <SubscriptionForm onClose={() => setAdd(null)} />}
             {add === 'expense' && <ExpenseForm onClose={() => setAdd(null)} />}
             {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
+            {add === 'template' && <TemplatePicker onClose={() => setAdd(null)} />}
             {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
             {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
             {modal?.kind === 'quick' && <QuickModal text={modal.text} onClose={() => setModal(null)} />}
@@ -384,6 +386,7 @@ function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; fo
           <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><LineIcon name="assets" size={18} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
           <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><LineIcon name="money" size={18} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
           <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><LineIcon name="scroll" size={18} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
+          <button className="sheet-btn enter" style={{ ['--i' as string]: 6 }} onClick={() => setAdd('template')}><b><LineIcon name="copy" size={18} /> Task from template</b><span>Month-end bills, trip packing, or one you saved</span></button>
           <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
         </div>
       </div>
