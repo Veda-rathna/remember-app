@@ -175,7 +175,7 @@ export default function Renewals({ hlId }: { hlId?: string }) {
   return (
     <>
       {state.renewals.length === 0 ? (
-        <Empty title="No renewals yet"><p>Never miss insurance, PUC or a licence renewal. Add one and Remember reminds you 30, 7 and 1 day before.</p><p><button className="btn primary" onClick={() => setForm('new')}>Add a renewal</button></p></Empty>
+        <Empty place="renewals" action={{ onClick: () => setForm('new') }} />
       ) : <RenewalList list={state.renewals} hlId={hlId} onRenew={setRenewing} onEdit={setForm} />}
       {form && <RenewalForm renewal={form === 'new' ? undefined : form} onClose={() => setForm(null)} />}
       {renewing && <RenewDialog renewal={state.renewals.find((x) => x.id === renewing.id) ?? renewing} onClose={() => setRenewing(null)} />}

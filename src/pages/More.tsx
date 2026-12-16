@@ -3,7 +3,7 @@ import { agoText } from '../lib/offline'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
-import { Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
+import { Empty, Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
 import { ColorInput, Select } from '../inputs'
 import { ExcelModal, PdfModal } from './ExportModals'
 import { AppSettings, GoogleSettings, NotifySettings } from './SettingsMore'
@@ -19,7 +19,7 @@ function Notifications() {
   })
   return (
     <section>
-      {list.length === 0 ? <p className="muted">No notifications. Reminders appear here as items come due.</p> : (
+      {list.length === 0 ? <Empty place="notifications" /> : (
         <ul className="list">
           {list.slice(0, 60).map((n, k) => (
             <li key={n.id} className={`row ${n.read ? 'read' : 'unread'} enter`} style={stagger(k)}>

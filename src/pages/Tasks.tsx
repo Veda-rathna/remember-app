@@ -207,7 +207,7 @@ export default function Tasks() {
         </div>
       )}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use New task to create one.</p></Empty> : (
+      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)

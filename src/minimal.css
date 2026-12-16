@@ -563,3 +563,18 @@ select option { background: #151518; }
 .exp-spin { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: exp-spin .8s linear infinite; }
 @keyframes exp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .exp-spin { animation-duration: 2.4s; } }
+/* Empty places with a tip: icon, title, one sentence, an example, one button */
+.empty-tip { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 24px 18px; }
+.empty-tip h3 { margin: 0; }
+.empty-tip p { margin: 0; max-width: 46ch; line-height: 1.5; }
+.empty-tip .btn { margin-top: 8px; min-height: 44px; }
+.empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); color: var(--muted); }
+.empty-example { color: var(--muted); }
+.empty-compact { padding: 12px 14px; gap: 4px; grid-column: 1 / -1; }
+.empty-compact .empty-icon { width: 32px; height: 32px; }
+.empty-compact .btn { margin-top: 4px; }
+.calx-note { display: flex; align-items: center; gap: 10px; flex: none; margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--panel); font-size: 13px; line-height: 1.35; color: var(--muted); }
+.calx-note > span { flex: 1; min-width: 0; }
+.calx-note b { color: var(--text, inherit); font-weight: 600; }
+.calx-note .btn { flex: none; min-height: 44px; }
+@media (max-width: 520px) { .calx-note .muted { display: none; } }

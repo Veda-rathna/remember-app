@@ -39,7 +39,7 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
         <div className="card stat enter" style={stagger(3)}><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><small className="muted">need you to pay</small></div>
       </div>
       <p className="hint">Turn on Autopay for bills your bank or card pays automatically: they are recorded as paid on their date and you only get a heads-up. Add a bill as a task with an amount (e.g. "EB bill", ₹1,200, every 2 months), or as a subscription.</p>
-      {list.length === 0 ? <Empty title="No bills yet"><p>Add a subscription, or a task with an amount, to track it here.</p></Empty> : (
+      {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'sub' })) }} /> : (
         <ul className="list">
           {list.map((b, k) => {
             const late = !!b.next && b.next < ref
@@ -205,7 +205,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
         <div className="card stat enter"><span className="stat-label">Saved so far</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span></div>
         <div className="card stat enter"><span className="stat-label">Still to save</span><span className="stat-n">{money(goals.reduce((n, g) => n + goalInfo(g).left, 0), cur)}</span></div>
       </div>}
-      {goals.length === 0 ? <Empty title="No savings goals"><p>Save towards something, like "Japan trip 2027" or an emergency fund. Add money each time you put some aside, and you will see how much to save each month.</p><p><button className="btn primary" onClick={() => setAdding(true)}>New savings goal</button></p></Empty> : (
+      {goals.length === 0 ? <Empty place="money-savings" action={{ onClick: () => setAdding(true) }} /> : (
         <div className="goal-grid">
           {goals.map((g, k) => {
             const i = goalInfo(g)

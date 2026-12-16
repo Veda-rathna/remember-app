@@ -4,7 +4,6 @@ import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
 import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
 import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
-import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
 import { LazyQuickAdd } from '../QuickLazy'
@@ -205,7 +204,7 @@ const dayNum = (d: string) => Number(d.slice(8, 10))
 const dayName = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })
 
 export default function Home() {
-  const { state, replace, update, go, user } = useApp()
+  const { state, go, user } = useApp()
   const ref = today()
   const items = useMemo(() => allItems(state, ref), [state, ref])
   const attention = needsAttention(items, ref)
@@ -216,7 +215,6 @@ export default function Home() {
   const cur = state.settings.currency
   const activeGoals = useMemo(() => (state.goals ?? []).filter((g) => !g.done).map((g) => ({ g, p: goalProgress(state, g, ref) })), [state, ref])
   const fmtM = (n: number) => money(n, cur)
-  const empty = !state.tasks.length && !state.assets.length && !state.subscriptions.length && !state.incomes.length
   const month = periodRange('month', ref)
   const inc = incomeIn(state, month).reduce((t, e) => t + e.amount, 0)
   const out = spentIn(state, month).reduce((t, e) => t + e.amount, 0)
@@ -236,7 +234,6 @@ export default function Home() {
     return { p, done, total: mine.length }
   })
   const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
-  const onboarding = empty && !state.settings.onboarded
 
   return (
     <div className="page home">
@@ -290,19 +287,9 @@ export default function Home() {
         </section>
       )}
 
-      {onboarding ? (
-        <Empty title="Welcome to Remember">
-          <p>Track your salary and spending, budgets, a bike's oil change by kilometres, insurance renewals, subscriptions, bills and everyday tasks. Use the <b>Add</b> button to start.</p>
-          <p>
-            <button className="btn primary" onClick={() => replace(sampleState())}>Show me with sample data</button>{' '}
-            <button className="btn ghost" onClick={() => update((d) => { d.settings.onboarded = true })}>Start empty</button>
-          </p>
-          <p className="hint">Your data is saved to your account. Use Settings, then Backup to save a copy.</p>
-        </Empty>
-      ) : (
-        <>
+      <>
           <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}>
-            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <p className="muted shelf-empty">Nothing due today. Enjoy the calm.</p>}
+            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <Empty place="home-today" compact action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
           </Shelf>
 
           {later.length > 0 && (
@@ -336,8 +323,7 @@ export default function Home() {
           )}
 
           {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
-        </>
-      )}
+      </>
     </div>
   )
 }

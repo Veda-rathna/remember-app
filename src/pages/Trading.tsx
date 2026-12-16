@@ -154,10 +154,7 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
     .sort((a, b) => ((isOpen(a) ? a.entryDate : a.exitDate ?? a.entryDate) < (isOpen(b) ? b.entryDate : b.exitDate ?? b.entryDate) ? 1 : -1))
   if (trades.length === 0) return (
     <>
-      <Empty title="No trades yet">
-        <p>Keep a journal of your trades in stocks, F&O, crypto or anything else. Add the buy, then close it when you sell. You will see your booked profit, profit on paper, win rate and each month's result.</p>
-        <p><button className="btn primary" onClick={() => setAdding(true)}>Add a trade</button></p>
-      </Empty>
+      <Empty place="money-trading" text="Keep a journal of your trades in stocks, F&O or crypto. Add the buy, then close it when you sell, to see your profit and win rate." action={{ onClick: () => setAdding(true) }} />
       {adding && <TradeForm onClose={() => setAdding(false)} />}
     </>
   )

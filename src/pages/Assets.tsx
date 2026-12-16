@@ -244,7 +244,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
       </div>
 
       <h2 className="section-title">Maintenance</h2>
-      {schedules.length === 0 ? <Empty title="No schedules"><p>Add one, like "Engine oil every 3,000 km or 6 months".</p></Empty> : (
+      {schedules.length === 0 ? <Empty place="asset-schedules" action={{ onClick: () => setModal('schedule') }} /> : (
         <ul className="list">
           {schedules.map((s, k) => {
             const m = maintInfo(s, asset, ref)
@@ -337,7 +337,7 @@ export default function Assets() {
     <div className="page">
       {tabs}
       {state.assets.length === 0 ? (
-        <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p><p><button className="btn primary" onClick={() => setAdding(true)}>Add your first asset</button></p></Empty>
+        <Empty place="assets" action={{ onClick: () => setAdding(true) }} />
       ) : (
         <div className="asset-grid">
           {state.assets.map((a, k) => {

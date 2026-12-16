@@ -8,6 +8,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
+import { TIPS } from '../tips'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
@@ -320,6 +321,9 @@ export default function CalendarPage() {
             {!searchOpen && <button className="btn ghost sm icon-only" aria-label="Search events" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>}
             {panelBtn}
           </div>
+        )}
+        {events.length === 0 && !query.trim() && (
+          <p className="calx-note"><span><b>{TIPS.calendar.title}.</b> {TIPS.calendar.text} <span className="muted">For example: {TIPS.calendar.example}.</span></span><button className="btn ghost sm" onClick={() => setQuickOpen(true)}>{TIPS.calendar.actionLabel}</button></p>
         )}
         <div className="calx-body">{body}</div>
       </section>
