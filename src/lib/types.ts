@@ -29,6 +29,39 @@ export interface Completion {
   notes?: string
   skipped?: boolean
   missed?: number
+  /** T5: minutes it really took */
+  actualMin?: number
+  /** T5: the estimate (task length) at the time it was done */
+  estimateMin?: number
+}
+
+export interface TaskStep { id: string; title: string; done: boolean }
+export interface Waiting { who: string; since: string; followUp?: string }
+export interface Push { from?: string; to: string; at: string; how?: 'snooze' | 'edit' | 'drag' | 'tomorrow' | 'review' }
+
+/** L1: a part of life (Career, Health...). Separate from money categories. */
+export interface LifeArea {
+  id: string
+  name: string
+  color: string
+  hidden?: boolean
+  createdAt?: string
+}
+
+/** T6: a reusable task, or just a checklist */
+export interface TaskTemplate {
+  id: string
+  name: string
+  title: string
+  steps: string[]
+  notes?: string
+  areaId?: string
+  categoryId?: string
+  tags?: string[]
+  durationMin?: number
+  priority: Priority
+  createdAt: string
+  starter?: boolean
 }
 
 export interface Task {
@@ -70,6 +103,22 @@ export interface Task {
   source?: 'google'
   /** made by "Show me with sample data"; never sent to Google Calendar */
   sample?: boolean
+  /** T1: small steps inside the task */
+  steps?: TaskStep[]
+  /** T1: mark the task done when the last step is ticked */
+  doneWithSteps?: boolean
+  /** T2: captured without sorting; lives in the Inbox until sorted */
+  inbox?: boolean
+  /** T3: blocked on someone or something outside */
+  waiting?: Waiting
+  /** T4: every time the date was pushed later (snooze, edit, drag) */
+  pushes?: Push[]
+  /** T7: ids of tasks that must be done before this one can start */
+  blockedBy?: string[]
+  /** L1: life area id */
+  areaId?: string
+  /** T10: parked idea, no date, no nagging */
+  someday?: boolean
 }
 
 export interface Attachment {
@@ -96,6 +145,7 @@ export interface Plan {
   repeatsOn: boolean
   paused: boolean
   createdAt: string
+  areaId?: string
 }
 
 export interface Reading {
@@ -275,6 +325,16 @@ export interface Settings {
   lastExport?: string
   backupEvery?: number
   netWorthDepreciation?: boolean
+  /** T9: days between the real deadline and the date you aim to finish (default 2) */
+  bufferDays?: number
+  /** T5: let Auto-plan stretch lengths by how long tasks really take */
+  estimatePad?: boolean
+  /** L3: one-line nudge for an area with no activity (default on) */
+  areaNudge?: boolean
+  /** A3: push on the 1st with last month's report (default on) */
+  monthReport?: boolean
+  /** L1: old categories were mapped to areas once */
+  areasMapped?: boolean
 }
 
 export interface Habit {
@@ -292,6 +352,7 @@ export interface Habit {
   /** date -> count done that day */
   log: Record<string, number>
   goalId?: string
+  areaId?: string
   archived?: boolean
   createdAt: string
 }
@@ -306,6 +367,7 @@ export interface FocusSession {
   minutes: number
   /** ran to the end (false = stopped early) */
   completed: boolean
+  areaId?: string
 }
 
 export interface SavingsGoal {
@@ -431,6 +493,8 @@ export interface State {
   accounts: Account[]
   netWorthSnaps: NetWorthSnap[]
   goals: Goal[]
+  lifeAreas: LifeArea[]
+  templates: TaskTemplate[]
   settings: Settings
 }
 
@@ -440,4 +504,4 @@ export interface Renewal { id: string; title: string; kind: RenewalKind; assetId
 export type AccountKind = 'bank' | 'cash' | 'fd' | 'ppf' | 'gold' | 'loan' | 'card' | 'other'
 export interface Account { id: string; name: string; kind: AccountKind; balance: number; asOf: string; liability: boolean; archived?: boolean; createdAt: string }
 export interface NetWorthSnap { id: string /* 'YYYY-MM' */; date: string; total: number; assets: number; liabilities: number; parts: Record<string, number>; manual?: boolean }
-export interface Goal { id: string; name: string; color: string; targetDate?: string; savingsGoalId?: string; note?: string; done?: boolean; createdAt: string }
+export interface Goal { id: string; name: string; color: string; targetDate?: string; savingsGoalId?: string; note?: string; done?: boolean; doneAt?: string; areaId?: string; createdAt: string }

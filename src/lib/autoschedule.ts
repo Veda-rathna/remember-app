@@ -1,6 +1,7 @@
 // Auto-schedule: places tasks that have no time into free slots, most important first.
 import { addDays, today } from './dates.js'
 import { DEFAULT_DURATION, effectiveDue, fromMin, pausedPlanIds, stateBlocks, toMin, weekday, type Block } from './schedule.js'
+import { isParked } from './taskflow.js'
 import type { Priority, State, Task } from './types.js'
 
 export interface AutoOptions {
@@ -32,7 +33,7 @@ export function autoCandidates(st: State, o: AutoOptions): Task[] {
   const paused = pausedPlanIds(st)
   const last = addDays(o.from, o.days - 1)
   return st.tasks.filter((t) => t.status === 'active' && !t.dueTime && !t.recurrence && !t.amount && t.source !== 'google' &&
-    !(t.planId && paused.has(t.planId)) && (!t.dueDate || t.dueDate <= last))
+    !(t.planId && paused.has(t.planId)) && !isParked(t, st.tasks) && (!t.dueDate || t.dueDate <= last))
 }
 
 export function autoSchedule(st: State, o: AutoOptions, taskIds?: string[]): AutoResult {

@@ -3,6 +3,7 @@ import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './d
 import { budgetInfo, paceOver } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
+import { isParked } from './taskflow.js'
 import type {
   Asset, AppNotification, Completion, ItemKind, Renewal, Schedule, State, Subscription, Task,
 } from './types.js'
@@ -229,7 +230,7 @@ export function allItems(st: State, ref = today()): Item[] {
   const paused = pausedPlanIds(st)
   const planName = new Map((st.plans ?? []).map((p) => [p.id, p.name]))
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
+    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId)) || isParked(t, st.tasks)) continue
     out.push({
       key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title,
       detail: [t.planId ? `Plan: ${planName.get(t.planId) ?? 'Plan'}` : t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',

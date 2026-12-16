@@ -7,6 +7,7 @@ import { budgetInfo, expectedIncome, incomeIn, paceOver, periodRange, spentIn } 
 import { goalProgress } from './goals.js'
 import { doneOn, plannedOn } from './habits.js'
 import { fromMin, niceTime, occurrences, pausedPlanIds } from './schedule.js'
+import { isParked } from './taskflow.js'
 import type { State } from './types.js'
 
 export interface BriefItem { id: string; title: string; time?: string; end?: number; done?: boolean; date?: string }
@@ -90,7 +91,7 @@ export function dailyBrief(st: State, ref = today()): Brief {
     .map((e) => ({ id: e.refId, title: e.title, time: fromMin(e.start!), end: e.end, done: !!e.done }))
   const dueToday = evs.filter((e) => e.start === undefined).map((e) => ({ id: e.refId, title: e.title, done: !!e.done }))
   const paused = pausedPlanIds(st)
-  const overdue = st.tasks.filter((t) => !(t.planId && paused.has(t.planId)) && taskStatus(t, ref) === 'overdue')
+  const overdue = st.tasks.filter((t) => !(t.planId && paused.has(t.planId)) && !isParked(t, st.tasks) && taskStatus(t, ref) === 'overdue')
     .map((t) => ({ id: t.id, title: t.title, date: t.dueDate })).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   const bills = billsBetween(st, ref, addDays(ref, 7))
   const live = (st.habits ?? []).filter((h) => !h.archived && plannedOn(h, ref))

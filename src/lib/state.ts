@@ -1,4 +1,5 @@
 // The empty data document and a normaliser that fills in fields added in later versions.
+import { DEFAULT_AREAS, mapCategoriesToAreas } from './areas.js'
 import type { Category, Renewal, State } from './types.js'
 
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -39,11 +40,13 @@ export function emptyState(): State {
     accounts: [],
     netWorthSnaps: [],
     goals: [],
+    lifeAreas: DEFAULT_AREAS.map((a) => ({ ...a })),
+    templates: [],
     settings: { currency: 'INR', taskReminders: [0], subReminders: [7, 1], dismissedWarranty: [], onboarded: false },
   }
 }
 
-const LISTS = ['categories', 'tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'notifications', 'renewals', 'accounts', 'netWorthSnaps', 'goals'] as const
+const LISTS = ['categories', 'tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'notifications', 'renewals', 'accounts', 'netWorthSnaps', 'goals', 'lifeAreas', 'templates'] as const
 
 export function normalize(s: Partial<State> | null | undefined): State {
   if (!s) return emptyState()
@@ -65,5 +68,7 @@ export function normalize(s: Partial<State> | null | undefined): State {
     })
   }
   if (added.length) out.renewals = [...out.renewals, ...added]
+  if (!out.lifeAreas.length && !out.settings.areasMapped) out.lifeAreas = DEFAULT_AREAS.map((a) => ({ ...a }))
+  mapCategoriesToAreas(out)
   return out
 }
