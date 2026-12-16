@@ -263,7 +263,7 @@ export default function Home() {
 
       {activeGoals.length > 0 && (
         <section className="shelf enter" style={stagger(2)}>
-          <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
+          <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="linklike shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
           {activeGoals.slice(0, 3).map(({ g, p }) => (
             <button key={g.id} className="goal-shelf-row linklike" onClick={() => go('track', g.id)}>
               <span className="watch-name"><span className="goal-chip"><i style={{ background: g.color }} />{g.name}</span></span>

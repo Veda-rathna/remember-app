@@ -352,8 +352,13 @@ export function sampleState(): State {
   ]
   s.accounts = [
     { id: uid(), name: 'Savings account', kind: 'bank', balance: 185000, asOf: t, liability: false, createdAt: t },
-    { id: uid(), name: 'Home loan', kind: 'loan', balance: 1240000, asOf: t, liability: true, createdAt: t },
+    { id: uid(), name: 'Personal loan', kind: 'loan', balance: 60000, asOf: t, liability: true, createdAt: t },
   ]
+  // a few past months so the net worth chart has a history
+  s.netWorthSnaps = [5, 4, 3, 2, 1].map((k, i) => {
+    const total = 168000 + i * 21500
+    return { id: addMonths(t, -k).slice(0, 7), date: addMonths(t, -k), total, assets: total + 60000, liabilities: 60000, parts: {} }
+  })
   s.renewals = [
     { id: uid(), title: 'Splendor bike insurance', kind: 'insurance', assetId: bike, expires: addDays(t, 18), cost: 1850, reminders: [30, 7, 1], every: 1, unit: 'year', history: [], createdAt: t },
     { id: uid(), title: 'Splendor bike PUC', kind: 'puc', assetId: bike, expires: addDays(t, 75), reminders: [30, 7, 1], every: 6, unit: 'month', history: [], createdAt: t },

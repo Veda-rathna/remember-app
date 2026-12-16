@@ -18,7 +18,7 @@ export function assetValue(a: Asset, ref: string, depreciationOn: boolean): numb
   if (a.currentValue !== undefined && a.currentValue !== null) return Math.max(0, a.currentValue)
   if (a.purchasePrice && a.purchaseDate && depreciationOn && !a.noDepreciation) {
     const years = Math.max(0, diffDays(a.purchaseDate, ref) / 365.25)
-    return Math.max(0, round2(a.purchasePrice * Math.pow(1 - DEPRECIATION[a.type], years)))
+    return Math.max(0, Math.round(a.purchasePrice * Math.pow(1 - DEPRECIATION[a.type], years)))
   }
   return a.purchasePrice ?? 0
 }
@@ -81,6 +81,8 @@ export const prevMonth = (ref: string) => monthOf(addMonths(ref.slice(0, 7) + '-
 export function snapshotIfDue(st: State, ref: string): NetWorthSnap | null {
   const id = prevMonth(ref)
   if ((st.netWorthSnaps ?? []).some((s) => s.id === id)) return null
+  // a new user's first month has no "last month" yet: only save it if something existed before this month
+  if (!hadDataBefore(st, monthOf(ref) + '-01')) return null
   const nw = netWorth(st, ref)
   if (!nw.rows.length) return null
   return { id, date: ref, total: nw.total, assets: nw.assets, liabilities: nw.liabilities, parts: { ...nw.parts } }
@@ -95,4 +97,14 @@ export function monthlySeries(st: State, ref: string, months = 24): SeriesPoint[
   const nw = netWorth(st, ref)
   if (nw.rows.length) pts.push({ month: cur, total: nw.total, live: true })
   return pts.slice(-months)
+}
+
+/** True when any net-worth item is dated before `start` ('YYYY-MM-DD'). */
+export function hadDataBefore(st: State, start: string): boolean {
+  const before = (d?: string) => !!d && d.slice(0, 10) < start
+  return (st.accounts ?? []).some((a) => before(a.createdAt) || before(a.asOf))
+    || (st.savingsGoals ?? []).some((g) => g.deposits.some((p) => before(p.date)))
+    || (st.trades ?? []).some((t) => !t.exitPrice && before(t.entryDate))
+    || (st.people ?? []).some((p) => p.entries.some((e) => before(e.date)))
+    || (st.assets ?? []).some((a) => before(a.purchaseDate) && (a.purchasePrice || a.currentValue))
 }

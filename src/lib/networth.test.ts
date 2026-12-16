@@ -59,7 +59,7 @@ describe('asset value', () => {
 describe('snapshots', () => {
   it('stores last month once', () => {
     const st = base()
-    st.accounts = [acct('b', 1000)]
+    st.accounts = [acct('b', 1000, false, '2026-11-15')]
     const s = snapshotIfDue(st, '2026-12-16')
     expect(s?.id).toBe('2026-11'); expect(s?.total).toBe(1000)
     st.netWorthSnaps.push(s!)
@@ -77,5 +77,18 @@ describe('snapshots', () => {
     expect(s.map((p) => p.month)).toEqual(['2026-09', '2026-11', '2026-12'])
     expect(s[2]).toEqual({ month: '2026-12', total: 900, live: true })
     expect(monthlySeries(st, '2026-12-16', 2)).toHaveLength(2)
+  })
+})
+
+describe('first month', () => {
+  it('does not save last month for a brand-new account', async () => {
+    const { snapshotIfDue, hadDataBefore } = await import('./networth')
+    const { emptyState } = await import('./state')
+    const st = emptyState()
+    st.accounts = [{ id: 'a', name: 'Bank', kind: 'bank', balance: 1000, asOf: '2026-12-10', liability: false, createdAt: '2026-12-10' }]
+    expect(hadDataBefore(st, '2026-12-01')).toBe(false)
+    expect(snapshotIfDue(st, '2026-12-16')).toBeNull()
+    st.accounts[0].createdAt = '2026-11-20'
+    expect(snapshotIfDue(st, '2026-12-16')?.id).toBe('2026-11')
   })
 })
