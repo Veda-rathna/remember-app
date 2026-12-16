@@ -1,0 +1,17 @@
+.stp-box { display: flex; flex-direction: column; gap: 8px; }
+.stp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.stp-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.stp-item input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0 8px; }
+.stp-item .stp-name { flex: 1 1 auto; min-width: 0; }
+.stp-item.stp-done .stp-name { text-decoration: line-through; color: var(--muted); }
+.stp-item .icon-btn, .stp-add .icon-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; flex: none; }
+.stp-item .icon-btn:hover, .stp-add .icon-btn:hover { transform: none; }
+.stp-item .icon-btn:disabled { opacity: .3; }
+.stp-add { display: flex; align-items: center; gap: 4px; }
+.stp-add input { flex: 1 1 auto; min-width: 0; }
+.stp-check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.stp-card { flex: 1 1 100%; min-width: 0; }
+.stp-count { display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%; color: var(--muted); font-size: 13px; text-align: left; }
+.stp-bar { flex: 1 1 auto; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.stp-bar > span { display: block; height: 100%; background: var(--brand); }
+.stp-card .stp-item { padding-left: 4px; }

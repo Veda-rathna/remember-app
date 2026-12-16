@@ -55,7 +55,8 @@ export function completeTask(t: Task, doneDate = today(), extra: Partial<Complet
   if (missed) c.missed = missed
   // a deadline moves with its occurrence
   const deadline = t.deadline ? shiftStamp(t.deadline, diffDays(due, next)) : undefined
-  return { ...t, dueDate: next, deadline, snoozedUntil: undefined, history: [c, ...t.history] }
+  const steps = t.steps?.map((x) => ({ ...x, done: false })) // steps start over for the next time
+  return { ...t, ...(steps ? { steps } : {}), dueDate: next, deadline, snoozedUntil: undefined, history: [c, ...t.history] }
 }
 
 /** Undo the latest completion: restore the previous due date and status. */

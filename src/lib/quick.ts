@@ -13,7 +13,7 @@ export type Parsed = Base & (
   | { kind: 'habit'; name: string; time?: string; days?: number[]; durationMin?: number; target: 1; goalId?: string }
   | { kind: 'expense'; amount: number; date: string; categoryId?: string; note: string }
   | { kind: 'income'; amount: number; date: string; name: string }
-  | { kind: 'task'; title: string; dueDate?: string; dueTime?: string; recurrence?: Recurrence; priority: Priority; categoryId?: string; amount?: number; goalId?: string }
+  | { kind: 'task'; title: string; dueDate?: string; dueTime?: string; recurrence?: Recurrence; priority: Priority; categoryId?: string; amount?: number; goalId?: string; steps?: string[] }
 )
 
 export const KIND_LABEL: Record<Kind, string> = { bill: 'Bill', habit: 'Habit', expense: 'Expense', income: 'Income', task: 'Task' }
@@ -116,6 +116,15 @@ function guessCategory(text: string, title: string, st: State): string | undefin
 
 /** Reads one sentence. `as` forces a kind (used by the "Bill or task?" choice). `ref` is today, YYYY-MM-DD. */
 export function parseEntry(text: string, ref: string, st: State, as?: Kind): Parsed {
+  // "Title: a, b, c" is a task with steps
+  const sm = text.trim().match(/^([^:]+?)\s*:\s+(.+)$/)
+  if (sm) {
+    const items = sm[2].replace(/[.!]+$/, '').split(',').map((x) => x.trim()).filter(Boolean)
+    if (items.length >= 2) {
+      const r = parseEntry(sm[1], ref, st, as)
+      if (r.kind === 'task') return { ...r, steps: items }
+    }
+  }
   let s = ` ${text.replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '')} `
   const cut = (re: RegExp): RegExpMatchArray | null => {
     const m = s.match(re)

@@ -11,6 +11,7 @@ import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 import { GoalChip, GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
+import { TaskSteps, CardSteps } from '../TaskSteps'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -111,6 +112,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       </Field>
       <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+      <TaskSteps t={t} set={set} />
       <TaskExtras t={t} set={set} />
       {task && task.history.length > 0 && (
         <div>
@@ -243,6 +245,7 @@ export default function Tasks() {
                   )}
                   {t.status === 'done' && <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Reopen</button>}
                 </span>
+                <CardSteps t={t} />
               </li>
             )
           })}
