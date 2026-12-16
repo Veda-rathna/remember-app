@@ -8,6 +8,8 @@ import { weekReview } from '../lib/review'
 import { labelTime, weekStart } from '../lib/calendar'
 import { HABIT_DURATION, toMin } from '../lib/schedule'
 import type { Habit } from '../lib/types'
+import { moveTask } from '../lib/taskflow'
+import { offerAfterPush } from '../PushOffer'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
@@ -219,7 +221,7 @@ function FocusView() {
 /* ---------- Weekly review ---------- */
 
 function ReviewView() {
-  const { state, update, toast, open } = useApp()
+  const { state, update, toast, open, go } = useApp()
   const ref = today()
   const [from, setFrom] = useState(weekStart(ref))
   const r = useMemo(() => weekReview(state, from, ref), [state, from, ref])
@@ -227,7 +229,7 @@ function ReviewView() {
   const note = state.reviews?.find((x) => x.id === from)?.notes ?? ''
   const delta = Math.round((r.rate - r.prevRate) * 100)
   const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
-  const move = (id: string, date: string) => update((d) => { const t = d.tasks.find((x) => x.id === id); if (t) t.dueDate = date })
+  const move = (id: string, date: string) => { const cur = state.tasks.find((x) => x.id === id); if (!cur) return; const n = moveTask(cur, date, 'review'); update((d) => { const i = d.tasks.findIndex((x) => x.id === id); if (i >= 0) d.tasks[i] = n }); offerAfterPush(n, { update, go, toast }) }
   const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
     <>

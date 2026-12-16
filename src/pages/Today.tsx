@@ -6,6 +6,8 @@ import { addDays, nice, today } from '../lib/dates'
 import { completeTask } from '../lib/engine'
 import { checkIn } from '../lib/habits'
 import { niceTime } from '../lib/schedule'
+import { moveTask } from '../lib/taskflow'
+import { offerAfterPush } from '../PushOffer'
 import { Layer, LineIcon, money, useApp, useDialog, useExitAnimation } from '../ui'
 
 export const SEEN_KEY = 'remember.todaySeen'
@@ -25,7 +27,7 @@ export default function Today({ onClose }: { onClose: () => void }) {
   const m = b.money
   const tasksById = new Map(state.tasks.map((t) => [t.id, t]))
   const finish = (id: string) => { update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }
-  const tomorrow = (id: string) => { update((d) => { const t = d.tasks.find((x) => x.id === id); if (t) t.dueDate = addDays(ref, 1) }); toast('Moved to tomorrow') }
+  const tomorrow = (id: string) => { const cur = tasksById.get(id); if (!cur) return; const n = moveTask(cur, addDays(ref, 1), 'tomorrow'); update((d) => { const i = d.tasks.findIndex((x) => x.id === id); if (i >= 0) d.tasks[i] = n }); toast('Moved to tomorrow'); offerAfterPush(n, { update, go, toast }) }
   const canMove = (id: string) => { const t = tasksById.get(id); return !!t && !t.recurrence }
   const timed = b.timed.filter((t) => !t.done)
   const due = b.dueToday.filter((t) => !t.done)

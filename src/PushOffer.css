@@ -1,0 +1,4 @@
+.psh-list { display: grid; gap: 8px; margin-top: 12px; }
+.psh-list .btn { width: 100%; justify-content: flex-start; min-height: 44px; text-align: left; }
+.psh-lead { margin: 0; color: var(--muted); }
+.psh-label { color: var(--muted); font-size: 12px; }

@@ -9,6 +9,8 @@ import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
 import { TIPS } from '../tips'
+import { withDragPush } from '../lib/pushes'
+import { offerAfterPush } from '../PushOffer'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
@@ -124,6 +126,7 @@ export default function CalendarPage() {
     if (!before) return
     update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = fn(d.tasks[i]) })
     toast(msg, () => update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = before }))
+    const after = fn(before); if (after.pushes !== before.pushes) offerAfterPush(after, { update, go, toast })
   }
   const setHabit = (id: string, p: { time?: string; durationMin?: number }, msg: string) => {
     const before = state.habits.find((h) => h.id === id)
@@ -144,7 +147,7 @@ export default function CalendarPage() {
     if (dr.mode === 'resize') { setTask(t.id, (x) => ({ ...x, durationMin: dr.dur }), `Now ${dr.dur} min long`); return }
     const from = dr.fromDate ?? t.dueDate ?? tgt.date
     if (from === tgt.date && (tgt.min === undefined || (t.dueTime && tgt.min === parseInt(t.dueTime) * 60 + Number(t.dueTime.slice(3))))) return
-    setTask(t.id, (x) => moveTask(x, from, tgt.date, tgt.min), `Moved to ${nice(tgt.date)}${tgt.min !== undefined ? ', ' + labelTime(tgt.min) : ''}${t.recurrence ? ' (whole series)' : ''}`)
+    setTask(t.id, (x) => withDragPush(x, moveTask(x, from, tgt.date, tgt.min)), `Moved to ${nice(tgt.date)}${tgt.min !== undefined ? ', ' + labelTime(tgt.min) : ''}${t.recurrence ? ' (whole series)' : ''}`)
   }
   const openNew = (preset: Partial<Task>) => setForm({ preset })
   const complete = (e: CalEvent) => setTask(e.refId, (t) => completeTask(t, ref), 'Marked done')
