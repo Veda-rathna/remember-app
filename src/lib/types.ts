@@ -235,7 +235,7 @@ export interface AppNotification {
   snoozedUntil?: string
 }
 
-export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty' | 'income' | 'budget' | 'renewal' | 'goal' | 'account'
+export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty' | 'income' | 'budget' | 'renewal' | 'goal' | 'account' | 'backup'
 export interface ItemRef {
   kind: ItemKind
   id: string
