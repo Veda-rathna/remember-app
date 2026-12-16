@@ -8,6 +8,7 @@ import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
 import { LazyQuickAdd } from '../QuickLazy'
+import { goalProgress } from '../lib/goals'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -213,6 +214,7 @@ export default function Home() {
   const renewals = upcomingObligations(state, 30, ref).reduce((s, r) => s + r.amount, 0)
   const monthly = state.subscriptions.filter((s) => s.status === 'active' || s.status === 'trial').reduce((s, x) => s + monthlyEquivalent(x), 0)
   const cur = state.settings.currency
+  const activeGoals = useMemo(() => (state.goals ?? []).filter((g) => !g.done).map((g) => ({ g, p: goalProgress(state, g, ref) })), [state, ref])
   const fmtM = (n: number) => money(n, cur)
   const empty = !state.tasks.length && !state.assets.length && !state.subscriptions.length && !state.incomes.length
   const month = periodRange('month', ref)
@@ -261,6 +263,19 @@ export default function Home() {
           </button>
         )}
       </div>
+
+      {activeGoals.length > 0 && (
+        <section className="shelf enter" style={stagger(2)}>
+          <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
+          {activeGoals.slice(0, 3).map(({ g, p }) => (
+            <button key={g.id} className="goal-shelf-row linklike" onClick={() => go('track', g.id)}>
+              <span className="watch-name"><span className="goal-chip"><i style={{ background: g.color }} />{g.name}</span></span>
+              <span className="watch-left">{Math.round(p.overall * 100)}%</span>
+              <Progress pct={p.overall} />
+            </button>
+          ))}
+        </section>
+      )}
 
       {watch.length > 0 && (
         <section className="shelf enter watch-shelf" style={stagger(2)}>
