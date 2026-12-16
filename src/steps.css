@@ -15,3 +15,6 @@
 .stp-bar { flex: 1 1 auto; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .stp-bar > span { display: block; height: 100%; background: var(--brand); }
 .stp-card .stp-item { padding-left: 4px; }
+.stp-card .stp-check { min-height: 44px; width: 100%; cursor: pointer; }
+.stp-card .stp-check input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; }
+.stp-card .stp-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

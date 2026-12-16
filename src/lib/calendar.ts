@@ -104,7 +104,7 @@ export function buildEvents(st: State, from: string, to: string, ref = today(), 
         out.push(taskEvent(t, h.dueDate, color, dflt, 'ok', `done:${h.id}`, true))
       }
     }
-    if (t.status !== 'active') continue
+    if (t.status !== 'active' || t.someday) continue // Someday ideas have no date to show
     const dates = occurrences(t, from, to)
     const first = taskStatus(t, ref)
     for (const d of dates) {

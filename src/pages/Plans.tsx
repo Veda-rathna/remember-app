@@ -12,6 +12,7 @@ import {
 import type { Plan, State, Task } from '../lib/types'
 import { Empty, Field, IconText, LineIcon, Modal, Progress, stagger, useApp, ask } from '../ui'
 import { DateInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
+import { dropBlocker } from '../lib/blocking'
 
 function download(name: string, text: string, type = 'text/csv') {
   const url = URL.createObjectURL(new Blob([text], { type }))
@@ -397,7 +398,7 @@ function PlanCard({ plan, i }: { plan: Plan; i: number }) {
         <button className="btn ghost sm danger" onClick={async () => {
           if (!(await ask({ title: `Delete the plan “${plan.name}”?`, body: `Its ${tasks.length} items are deleted too. You can undo this right after.`, ok: 'Delete plan', danger: true }))) return
           const snapshot: State = structuredClone(state)
-          update((d) => { d.plans = d.plans.filter((x) => x.id !== plan.id); d.tasks = d.tasks.filter((t) => t.planId !== plan.id) })
+          update((d) => { d.plans = d.plans.filter((x) => x.id !== plan.id); const gone = d.tasks.filter((t) => t.planId === plan.id).map((t) => t.id); d.tasks = d.tasks.filter((t) => t.planId !== plan.id); gone.forEach((id) => dropBlocker(d.tasks, id)) })
           toast('Plan deleted', () => update((d) => { d.plans = snapshot.plans; d.tasks = snapshot.tasks }))
         }}>Delete plan</button>
       </div>
