@@ -313,3 +313,10 @@
 .more-link:hover { color: var(--brand); }
 .mv-phone .mv-head span { border-left: none; }
 .mv-bars i { border-radius: 999px; width: 5px; height: 5px; }
+
+/* workload meter sits under the mini month and task list as one compact strip */
+.calx-side { flex-direction: column; gap: 8px; }
+.calx-side > :not(.wl) { flex: 1 1 auto; min-height: 0; }
+.calx-side > .wl { flex: none; margin: 0; padding: 8px 10px; font-size: 13px; }
+.calx-side > .wl .wl-text { flex: 1 1 100%; }
+.calx-side > .wl .btn { min-height: 36px; padding-inline: 10px; }

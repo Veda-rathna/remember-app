@@ -306,7 +306,7 @@ export default function CalendarPage() {
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
       {phone && <h1 className="sr-only">Calendar</h1>}
-      {wide && <aside className="calx-side"><WorkloadMeter />{side}</aside>}
+      {wide && <aside className="calx-side">{side}<WorkloadMeter /></aside>}
       <section className="calx-main">
         <div className="calx-bar">
           {!(phone && searchOpen) && <>
