@@ -19,6 +19,8 @@ import { aimDate, bufferOf, bufferState } from '../lib/buffer'
 import { moveTask, pushCount } from '../lib/taskflow'
 import { describePush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
+import { ActualTime } from './ActualTime'
+import { focusMinutesFor } from '../lib/estimates'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast, go } = useApp()
@@ -150,11 +152,12 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
   const [date, setDate] = useState(today())
   const [cost, setCost] = useState('')
   const [notes, setNotes] = useState('')
+  const [actual, setActual] = useState<number | undefined>(() => focusMinutesFor(state, task.id) || undefined)
   return (
     <Modal title={`Complete: ${task.title}`} onClose={onClose}
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => {
-          update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], date, { cost: num(cost), notes: notes || undefined }) })
+          update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], date, { cost: num(cost), notes: notes || undefined, ...(task.durationMin ? { estimateMin: task.durationMin, actualMin: actual } : {}) }) })
           toast('Marked done', () => update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = undoComplete(d.tasks[i]) }))
           onClose()
         }}>Mark done</button></>}>
@@ -163,6 +166,7 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
         <Field label="Cost (optional)"><AmountInput currency={state.settings.currency} value={num(cost)} onChange={(v) => setCost(v === undefined ? '' : String(v))} /></Field>
       </div>
       <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      {task.durationMin && <ActualTime value={actual} onChange={setActual} />}
     </Modal>
   )
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
 import { Field, LineIcon, Modal, useApp, ask } from '../ui'
+import { ratioLine } from '../lib/estimates'
 import { NumberInput, Select, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -254,6 +255,11 @@ export function AppSettings() {
       <h3 className="sub-title">Net worth</h3>
       <div className="card">
         <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
+      </div>
+      <h3 className="sub-title">Auto-plan</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={!!s.estimatePad} onChange={(e) => update((d) => { d.settings.estimatePad = e.target.checked })} /> Stretch Auto-plan lengths by how long tasks really take</label>
+        {ratioLine(state) && <small className="muted">{ratioLine(state)}</small>}
       </div>
       <h3 className="sub-title">Voice</h3>
       <div className="card">
