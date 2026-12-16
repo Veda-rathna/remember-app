@@ -9,6 +9,7 @@ import { FocusProvider } from './focusTimer'
 import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
+import { LazyQuickAdd, QuickModal } from './QuickLazy'
 
 // Pages and forms load on demand; Home is in the first download because it opens first.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,7 +61,7 @@ const GOOGLE_MSG: Record<string, string> = {
 /** Reads ?tab=, ?focus=, ?action= and ?google= (from notifications, home-screen shortcuts and the Google sign-in), then clears them. */
 function takeUrl() {
   const p = new URLSearchParams(location.search)
-  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), google: p.get('google') }
+  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), voice: p.get('voice'), google: p.get('google') }
   if (location.search) history.replaceState(null, '', '/')
   return out
 }
@@ -72,7 +73,10 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [tab, setTab] = useState<Tab>(fromUrl(start.tab, start.focus) ?? 'home')
   const [focus, setFocus] = useState<string | undefined>(start.focus)
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<AddKind>((['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
+  const [add, setAdd] = useState<AddKind>(start.action === 'quick' ? 'menu' : (['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
+  // ?action=quick opens the Add menu with the box focused (and ?voice=1 starts the mic)
+  const [quickStart, setQuickStart] = useState(start.action === 'quick' ? { voice: start.voice === '1' } : null)
+  useEffect(() => { if (add !== 'menu') setQuickStart(null) }, [add])
   const [modal, setModal] = useState<ShellModal | null>(null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
@@ -238,7 +242,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
           {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
-          {add === 'menu' && <AddMenu setAdd={setAdd} />}
+          {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
             {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
@@ -247,6 +251,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
             {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
             {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
+            {modal?.kind === 'quick' && <QuickModal text={modal.text} onClose={() => setModal(null)} />}
             {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
           </Suspense>
           {toastMsg && <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo && (() => { toastMsg.undo!(); setToast(null) })} />}
@@ -267,7 +272,7 @@ function Toast({ msg, undo }: { msg: string; undo?: () => void }) {
   )
 }
 
-function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
+function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; focusBox?: boolean; voice?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => setAdd(null))
@@ -277,6 +282,7 @@ function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
         <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
           <h2>Add new</h2>
+          <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
           <div className="sheet-grid">
             <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
             <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>

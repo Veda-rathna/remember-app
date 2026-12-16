@@ -495,3 +495,31 @@ select option { background: #151518; }
 .gsync-preview h4 { margin: 0; font-size: 14px; font-weight: 600; }
 .gsync-preview p { margin: 0; }
 .gsync-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); max-height: 160px; overflow: auto; }
+
+/* ---- Plain-words entry and the mic ---- */
+.quick { display: grid; gap: 10px; min-width: 0; }
+.quick-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.quick-input { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+.quick-card { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; min-width: 0; }
+.quick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.quick-kind { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.quick-kind .line-icon { color: var(--accent); }
+.quick-alts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quick-alts .chip { min-height: 44px; padding: 0 14px; color: var(--ink); cursor: pointer; font: inherit; }
+.quick-alts .chip.on { background: var(--brand-soft); color: var(--accent); }
+.quick-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.quick-fields .field:first-child { grid-column: 1 / -1; }
+.quick-repeat { margin: 0; }
+.quick-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quick-compact .quick-input { background: var(--panel); }
+.home-quick { margin-top: 4px; }
+.mic-wrap { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mic-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mic-btn { position: relative; flex: none; width: 44px; height: 44px; border: none; border-radius: 999px; background: var(--panel-2); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.mic-btn:hover { color: var(--ink); }
+.mic-btn.on { color: var(--accent); }
+.mic-btn.on::after { content: ''; position: absolute; inset: 0; border-radius: 999px; border: 2px solid var(--accent); animation: mic-ring 1.2s ease-out infinite; pointer-events: none; }
+.mic-state, .mic-hint { font-size: 13px; color: var(--muted); }
+@keyframes mic-ring { from { transform: scale(1); opacity: .8; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.on::after { animation: none; transform: scale(1.15); opacity: .6; } }
+@media (max-width: 420px) { .quick-fields { grid-template-columns: minmax(0, 1fr); } }

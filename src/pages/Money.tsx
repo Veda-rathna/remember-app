@@ -3,6 +3,7 @@ import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from 
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
+import { MicButton } from '../MicButton'
 import { GroupsView, OwedView } from './MoneyPeople'
 import { TradingView } from './Trading'
 import { goalInfo } from '../lib/bills'
@@ -65,12 +66,12 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
 
 /* ---------- Income ---------- */
 
-export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose: () => void }) {
+export function IncomeForm({ income, onClose, initial }: { income?: IncomeSource; onClose: () => void; initial?: Partial<IncomeSource> }) {
   const { state, update, toast } = useApp()
   const [i, setI] = useState<IncomeSource>(income ?? {
-    id: uid(), name: 'Salary', type: 'salary', amount: 0, every: 1, unit: 'month', nextDate: addMonths(today().slice(0, 8) + '01', 1), active: true, receipts: [], createdAt: today(),
+    id: uid(), name: 'Salary', type: 'salary', amount: 0, every: 1, unit: 'month', nextDate: addMonths(today().slice(0, 8) + '01', 1), active: true, receipts: [], createdAt: today(), ...initial,
   })
-  const [repeat, setRepeat] = useState(!!(income ? income.every : true))
+  const [repeat, setRepeat] = useState(!!(income ? income.every : !initial))
   const [receivedNow, setReceivedNow] = useState(!income)
   const [recvDate, setRecvDate] = useState(today())
   const set = (p: Partial<IncomeSource>) => setI((x) => ({ ...x, ...p }))
@@ -128,9 +129,9 @@ const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 
 
 /* ---------- Expenses ---------- */
 
-export function ExpenseForm({ expense, onClose }: { expense?: ManualExpense; onClose: () => void }) {
+export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExpense; onClose: () => void; initial?: Partial<ManualExpense> }) {
   const { state, update, toast } = useApp()
-  const [e, setE] = useState<ManualExpense>(expense ?? { id: uid(), date: today(), amount: 0, categoryId: 'food' })
+  const [e, setE] = useState<ManualExpense>(expense ?? { id: uid(), date: today(), amount: 0, categoryId: 'food', ...initial })
   const set = (p: Partial<ManualExpense>) => setE((x) => ({ ...x, ...p }))
   return (
     <Modal title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}
@@ -142,6 +143,15 @@ export function ExpenseForm({ expense, onClose }: { expense?: ManualExpense; onC
           toast(expense ? 'Expense saved' : 'Expense added'); onClose()
         }}>Save</button></>}>
       <Field label="Amount"><AmountInput big currency={state.settings.currency} value={e.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
+      {!expense && (
+        <div className="mic-row">
+          <MicButton label="Say it, e.g. Petrol 500" onText={(t) => void import('../lib/quick').then(({ parseEntry }) => {
+            const r = parseEntry(t, today(), state)
+            if (r.kind === 'expense') set({ amount: r.amount, date: r.date, ...(r.categoryId ? { categoryId: r.categoryId } : {}), note: r.note || undefined })
+          })} />
+          <span className="muted small">Or say it, e.g. "Petrol 500"</span>
+        </div>
+      )}
       <div className="cat-pick">
         {state.categories.map((c) => (
           <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>

@@ -7,6 +7,7 @@ import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../li
 import { sampleState } from '../lib/store'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
+import { LazyQuickAdd } from '../QuickLazy'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -243,6 +244,8 @@ export default function Home() {
           <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
         </div>
       </section>
+
+      <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>

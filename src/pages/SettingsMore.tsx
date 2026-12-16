@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
 import { Field, LineIcon, Modal, useApp, ask } from '../ui'
-import { NumberInput, TimeInput } from '../inputs'
+import { NumberInput, Select, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -240,6 +240,15 @@ export function AppSettings() {
             if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
+      </div>
+      <h3 className="sub-title">Voice</h3>
+      <div className="card">
+        <Field label="Voice language" hint="Used by the mic when you add things by speaking. Tamil is typed in as a plain task.">
+          <Select value={s.voiceLang ?? 'en-IN'} onChange={(e) => update((d) => { d.settings.voiceLang = e.target.value })}>
+            <option value="en-IN">English (India)</option>
+            <option value="ta-IN">Tamil</option>
+          </Select>
+        </Field>
       </div>
       <h3 className="sub-title">Planning</h3>
       <div className="card">

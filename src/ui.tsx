@@ -44,7 +44,7 @@ export function usePageAdd(label: string | null, run: () => void) {
   // only clear our own entry: the next page may already have set its own
   useEffect(() => () => setPageAdd?.((cur) => (cur?.owner === owner ? null : cur)), [owner, setPageAdd])
 }
-export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number }
+export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number } | { kind: 'quick'; text: string }
 export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'settings' | 'notifications'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
@@ -475,6 +475,7 @@ const LINE_ICONS = {
   sync: <><path d="M4.5 11a7.5 7.5 0 0 1 13.2-4.8L20 8.5" /><path d="M20 4v4.5h-4.5" /><path d="M19.5 13a7.5 7.5 0 0 1-13.2 4.8L4 15.5" /><path d="M4 20v-4.5h4.5" /></>,
   piggy: <><path d="M5 11a7 6 0 0 1 12.5-3.5L20 7v4l1.5 1v3l-2 .5-1.5 2.5v2.5h-3V18h-4v2.5H8V18a6 6 0 0 1-3-7z" /><path d="M10 7.5h4" /><circle cx="16" cy="11" r=".6" /></>,
   card: <><rect x="3" y="6" width="18" height="12.5" /><path d="M3 10h18M6.5 15h4" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
   stop: <rect x="6.5" y="6.5" width="11" height="11" />,
   phone: <><rect x="7" y="3" width="10" height="18" /><path d="M11 18h2" /></>,
   review: <><path d="M4 4.5h16v11H8.5L4 19.5z" /><path d="m8.5 10 2.3 2.3L15.5 8" /></>,

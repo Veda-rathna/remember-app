@@ -19,9 +19,9 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /* ---------- Habits ---------- */
 
-function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
+export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose: () => void; initial?: Partial<Habit> }) {
   const { state, update, toast } = useApp()
-  const [h, setH] = useState<Habit>(habit ?? { id: uid(), name: '', color: COLORS[(state.habits?.length ?? 0) % COLORS.length], target: 1, log: {}, createdAt: today() })
+  const [h, setH] = useState<Habit>(habit ?? { id: uid(), name: '', color: COLORS[(state.habits?.length ?? 0) % COLORS.length], target: 1, log: {}, createdAt: today(), ...initial })
   const set = (p: Partial<Habit>) => setH((x) => ({ ...x, ...p }))
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6]
   const save = () => {
