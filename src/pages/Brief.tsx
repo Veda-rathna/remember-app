@@ -1,4 +1,5 @@
 // Daily brief on Home: the morning plan, or after 5 PM, what is left today.
+import { notifyDone } from '../lib/blocking'
 import { useMemo, useState } from 'react'
 import { dailyBrief } from '../lib/brief'
 import { nice, today } from '../lib/dates'
@@ -21,7 +22,7 @@ export default function BriefCard() {
   const total = b.timed.length + b.dueToday.length
   const done = b.timed.filter((t) => t.done).length + b.dueToday.filter((t) => t.done).length
   const cur = state.settings.currency
-  const finish = (id: string) => { update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }
+  const finish = (id: string) => { update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done'); notifyDone(state.tasks, id, toast) }
   const shown = more ? timed : timed.slice(0, 4)
   const seen = (() => { try { return localStorage.getItem('remember.todaySeen') === ref } catch { return false } })()
   const left = timed.filter((t) => !t.done).length + due.length + b.overdue.length

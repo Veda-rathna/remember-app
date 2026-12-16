@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { notifyDone } from '../lib/blocking'
 import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
@@ -113,10 +114,12 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       })
       const t = state.tasks.find((x) => x.id === item.id)
       const nextMsg = t?.recurrence ? 'Done. Next occurrence scheduled.' : 'Marked done'
-      toast(nextMsg, () => update((d) => {
+      const undo = () => update((d) => {
         const i = d.tasks.findIndex((x) => x.id === item.id)
         d.tasks[i] = undoComplete(d.tasks[i])
-      }))
+      })
+      toast(nextMsg, undo)
+      notifyDone(state.tasks, item.id, toast, undo)
     } else if (item.kind === 'maintenance') setService(true)
     else if (item.kind === 'subscription') {
       update((d) => {

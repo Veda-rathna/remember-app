@@ -1,0 +1,12 @@
+.blk-box { display: flex; flex-direction: column; gap: 8px; }
+.blk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.blk-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0 0 0 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+.blk-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk-chip .icon-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; flex: none; }
+.blk-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.blk-pick { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; cursor: pointer; }
+.blk-results li:last-child .blk-pick { border-bottom: 0; }
+.blk-pick:disabled { color: var(--muted); cursor: default; }
+.blk-note { color: var(--muted); font-size: 13px; }
+.row.blk-blocked { opacity: .6; }
+.blk-line { display: block; color: var(--muted); font-size: 13px; }
