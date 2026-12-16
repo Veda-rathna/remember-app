@@ -75,7 +75,7 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 
 ## Features
 
-| Area | What you can do |
+| Area | What is that you can do |
 | :--- | :--- |
 | **Plain words and voice** | Type or say "Pay rent 15k on 5th every month" and get a bill, "Gym 6am daily" a habit, "Petrol 500" an expense |
 | **Home** | Day summary, money snapshot, goals, budgets to watch, today's list, quick box |
