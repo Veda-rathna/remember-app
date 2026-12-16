@@ -99,8 +99,7 @@ function Habits() {
         {(state.habits ?? []).some((h) => h.archived) && <button className="btn ghost sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Active' : 'Archived'}</button>}
       </div>
       {habits.length === 0 ? (
-        <Empty title={showArchived ? 'No archived habits' : 'Build a habit'}><p>Add something you want to do regularly, like a walk, reading or drinking water. Tap it each day to keep your streak going.</p>
-          {!showArchived && <p><button className="btn primary" onClick={() => setEdit(null)}>Add your first habit</button></p>}</Empty>
+        showArchived ? <Empty title="No archived habits" text="Habits you archive are kept here." icon="repeat" /> : <Empty place="track-habits" action={{ onClick: () => setEdit(null) }} />
       ) : (
         <ul className="habit-list">
           {habits.map((h, k) => {
@@ -197,7 +196,9 @@ function FocusView() {
         </div>
         <div className="card">
           <h3 className="sub-title">Today's sessions</h3>
-          {todayList.length === 0 ? <p className="muted small">Sessions you finish (or stop early) are logged here with the real time spent.</p> : (
+          {todayList.length === 0 ? (sessions.length === 0
+            ? <Empty place="track-focus" compact action={{ onClick: () => f.start() }} />
+            : <p className="muted small">Sessions you finish (or stop early) are logged here with the real time spent.</p>) : (
             <ul className="mini-list">{todayList.map((x) => <li key={x.id}><span>{new Date(x.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><b>{x.title}</b><span>{fmtDuration(x.minutes)}{x.completed ? '' : ' (stopped)'}</span></li>)}</ul>
           )}
         </div>
@@ -227,6 +228,7 @@ function ReviewView() {
   const delta = Math.round((r.rate - r.prevRate) * 100)
   const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
   const move = (id: string, date: string) => update((d) => { const t = d.tasks.find((x) => x.id === id); if (t) t.dueDate = date })
+  const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
     <>
       <div className="period">
@@ -236,6 +238,7 @@ function ReviewView() {
           <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
         </span>
       </div>
+      {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
       <div className="cards">
         <div className="card stat ring-stat enter" style={stagger(0)}>
           <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>

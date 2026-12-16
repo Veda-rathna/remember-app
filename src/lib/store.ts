@@ -284,7 +284,7 @@ export function sampleState(): State {
   s.assets = [
     {
       id: bike, name: 'Splendor bike', type: 'vehicle', categoryId: 'vehicle', make: 'Hero', model: 'Splendor Plus',
-      identifier: 'TN 38 AB 1234', purchaseDate: addMonths(t, -30), meterUnit: 'km', createdAt: t,
+      identifier: 'TN 38 AB 1234', purchaseDate: addMonths(t, -30), purchasePrice: 82000, meterUnit: 'km', createdAt: t,
       readings: [
         { id: uid(), date: addDays(t, -70), value: 12000 },
         { id: uid(), date: addDays(t, -30), value: 13800 },
@@ -321,6 +321,9 @@ export function sampleState(): State {
     { id: uid(), title: 'Buy tiles for bathroom', categoryId: 'shopping', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: t },
     { id: uid(), title: 'Renew trade licence', categoryId: 'bills', priority: 'high', status: 'active', reminders: [0], history: [], createdAt: t },
   ]
+  const savingsId = uid()
+  const goalId = uid()
+  s.tasks.push({ id: uid(), title: 'Apply for passport renewal', categoryId: 'other', priority: 'medium', status: 'active', dueDate: addDays(t, 20), reminders: [3, 0], history: [], createdAt: t, goalId })
   // sample tasks are never sent to Google Calendar
   s.tasks = s.tasks.map((x) => ({ ...x, sample: true }))
   s.subscriptions = [
@@ -347,5 +350,18 @@ export function sampleState(): State {
     { id: uid(), name: 'Fuel', categoryId: 'transport', amount: 1500, period: 'week', createdAt: t },
     { id: uid(), name: 'Shopping this quarter', categoryId: 'shopping', amount: 8000, period: 'quarter', createdAt: t },
   ]
+  s.accounts = [
+    { id: uid(), name: 'Savings account', kind: 'bank', balance: 185000, asOf: t, liability: false, createdAt: t },
+    { id: uid(), name: 'Home loan', kind: 'loan', balance: 1240000, asOf: t, liability: true, createdAt: t },
+  ]
+  s.renewals = [
+    { id: uid(), title: 'Splendor bike insurance', kind: 'insurance', assetId: bike, expires: addDays(t, 18), cost: 1850, reminders: [30, 7, 1], every: 1, unit: 'year', history: [], createdAt: t },
+    { id: uid(), title: 'Splendor bike PUC', kind: 'puc', assetId: bike, expires: addDays(t, 75), reminders: [30, 7, 1], every: 6, unit: 'month', history: [], createdAt: t },
+  ]
+  s.savingsGoals = [
+    { id: savingsId, name: 'Japan trip 2027', target: 300000, targetDate: addMonths(t, 10), color: '#8c9bff', createdAt: t,
+      deposits: [addMonths(t, -2), addMonths(t, -1), addDays(t, -3)].map((date) => ({ id: uid(), date, amount: 25000 })) },
+  ]
+  s.goals = [{ id: goalId, name: 'Japan 2027', color: '#8c9bff', targetDate: addMonths(t, 10), savingsGoalId: savingsId, createdAt: t }]
   return s
 }

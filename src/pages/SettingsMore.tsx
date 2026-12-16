@@ -232,6 +232,10 @@ export function AppSettings() {
       <h3 className="sub-title">App</h3>
       <div className="card">
         <div className="setting-row">
+          <span className="setting-text"><b>Quick guide</b><small className="muted">A short tour of what Remember can do.</small></span>
+          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('remember:guide')) }}>Show the guide again</button>
+        </div>
+        <div className="setting-row">
           <span className="setting-text"><b>{isInstalled() ? 'Installed on this device' : 'Install Remember'}</b>
             <small className="muted">{isInstalled() ? 'Opens like a normal app, works offline. Long-press the icon for shortcuts: Add task, Expense, Focus, Calendar.'
               : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Add it to your home screen: opens full screen, works offline, with quick shortcuts.' : 'Use the browser menu: Install app or Add to Home screen.'}

@@ -50,7 +50,7 @@ export default function Search({ onClose }: { onClose: () => void }) {
               {tags.length > 0 && <><span className="field-label">Tags</span><div className="chips">{tags.map((t) => <button key={t.tag} className="chip tag-chip" onClick={() => setQ(`#${t.tag}`)}>#{t.tag} <small>{t.count}</small></button>)}</div></>}
               <p className="muted small">Type to search across everything.<span className="kbd-tip"> Tip: Ctrl+K opens this from anywhere.</span></p>
             </div>
-          ) : hits.length === 0 ? <p className="muted search-empty">Nothing found for “{q}”.</p> : (
+          ) : hits.length === 0 ? <div className="search-empty"><p className="muted">Nothing found for “{q}”. Try a shorter word, or type a sentence like 'Petrol 500' to add it.</p></div> : (
             <ul className="search-hits" role="listbox">
               {hits.map((h, i) => (
                 <li key={h.kind + h.id} role="option" aria-selected={i === sel}>

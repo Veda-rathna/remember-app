@@ -9,6 +9,7 @@ import { api, type GoogleStatus, type User } from './lib/sync'
 import { offlineShort, offlineText } from './lib/offline'
 import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, removeQueued } from './lib/outbox'
 import { FocusProvider } from './focusTimer'
+import { shouldShowGuide } from './lib/guide'
 import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
@@ -42,6 +43,7 @@ const IncomeForm = named(loaders.money, 'IncomeForm') as unknown as ComponentTyp
 const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown as ComponentType<{ onClose: () => void }>
 const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
+const Guide = lazy(() => import('./Guide'))
 
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
 /** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
@@ -83,6 +85,14 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [modal, setModal] = useState<ShellModal | null>(null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
+  // the first-run guide: shown by itself after sign-up, or on request from Settings
+  const [guideAsked, setGuideAsked] = useState(false)
+  const [guideHidden, setGuideHidden] = useState(false)
+  useEffect(() => {
+    const h = () => { setGuideHidden(false); setGuideAsked(true) }
+    window.addEventListener('remember:guide', h)
+    return () => window.removeEventListener('remember:guide', h)
+  }, [])
   const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
@@ -327,6 +337,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {modal?.kind === 'quick' && <QuickModal text={modal.text} onClose={() => setModal(null)} />}
             {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
           </Suspense>
+          {ready && !guideHidden && (guideAsked || shouldShowGuide(state)) && state.settings.guideDone !== true && <Suspense fallback={null}><Guide onClose={() => { setGuideHidden(true); setGuideAsked(false) }} /></Suspense>}
           {toastMsg && <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo && (() => { toastMsg.undo!(); setToast(null) })} />}
         </div>
       </FocusProvider>

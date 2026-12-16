@@ -384,6 +384,7 @@ export default function Money() {
       <div key={view} className="fade-in">
       {view === 'overview' && <>
         <PeriodPicker period={period} setPeriod={setPeriod} range={range} setRange={setRange} />
+        {totalIn === 0 && totalSpent === 0 && <Empty place="money-overview" action={{ onClick: () => setEdit({ expense: undefined }) }} />}
         <div className="cards">
           <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n"><AnimatedNumber value={totalIn} format={fmtM} /></span></div>
           <div className="card stat enter tint-bad" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
@@ -446,7 +447,7 @@ export default function Money() {
       </>}
 
       {view === 'budgets' && (state.budgets.length === 0
-        ? <Empty title="No budgets yet"><p>Set a spending limit for a week, month, quarter, year or your own dates, for all spending or one category.</p><button className="btn primary" onClick={add}>Create a budget</button> <button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></Empty>
+        ? <Empty place="money-budgets" action={{ onClick: add }}><p><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></p></Empty>
         : <>
           <div className="budget-tools"><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
           <div className="budget-grid">{sortedBudgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>
@@ -458,7 +459,7 @@ export default function Money() {
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(2)}><span className="stat-label">Next payday</span><span className="stat-n sm">{expected[0] ? `${nice(expected[0].date)}` : '—'}</span></div>
         </div>
-        {state.incomes.length === 0 ? <Empty title="No income added"><p>Add your salary so Remember can show what you save each month.</p><button className="btn primary" onClick={add}>Add salary</button></Empty> : (
+        {state.incomes.length === 0 ? <Empty place="money-income" action={{ onClick: add }} /> : (
           <ul className="list">
             {state.incomes.map((i, k) => (
               <li key={i.id} className="row row-ok enter" style={stagger(k)}>
@@ -486,7 +487,7 @@ export default function Money() {
           <div className="card stat enter tint-bad" style={stagger(0)}><span className="stat-label">Spent in period</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Entries</span><span className="stat-n">{spent.length}</span></div>
         </div>
-        {spent.length === 0 ? <Empty title="No expenses in this period"><button className="btn primary" onClick={add}>Add expense</button></Empty> : (
+        {spent.length === 0 ? <Empty place="money-expenses" action={{ onClick: add }} /> : (
           <ul className="list">
             {spent.map((e, k) => (
               <li key={(e.id ?? '') + k} className="row enter" style={stagger(k)}>
@@ -521,7 +522,7 @@ export default function Money() {
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(2)}><span className="stat-label">Free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
         </div>
-        {subs.length === 0 ? <Empty title="No subscriptions yet"><p>Add streaming, mobile, broadband, gym, insurance premiums or any recurring payment.</p></Empty> : (
+        {subs.length === 0 ? <Empty place="money-subscriptions" action={{ onClick: add }} /> : (
           <ul className="list">
             {subs.map((s, k) => {
               const st = subStatus(s, ref)

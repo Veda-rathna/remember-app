@@ -1,0 +1,28 @@
+/* First-run guide sheet. Everything is prefixed guide- */
+.guide-back { z-index: 80; }
+.guide-sheet { display: flex; flex-direction: column; gap: 10px; max-height: min(92dvh, 560px); padding: 14px 16px 16px; overflow: hidden; }
+.guide-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; flex: none; }
+.guide-dots { display: inline-flex; gap: 8px; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2, #2a2a30); }
+.guide-dots i.done { background: #5d6699; }
+.guide-dots i.on { background: #8c9bff; width: 22px; border-radius: 999px; }
+.guide-skip { min-height: 44px; padding: 0 8px; color: var(--muted); }
+.guide-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; animation: guide-in .22s ease backwards; }
+.guide-body h2 { margin: 0; }
+.guide-body p { margin: 0; line-height: 1.5; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.guide-actions .btn { min-height: 44px; }
+.guide-nav { display: flex; justify-content: space-between; gap: 10px; flex: none; }
+.guide-nav .btn { min-height: 44px; min-width: 96px; }
+.guide-areas { display: grid; gap: 8px; }
+.guide-area { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; background: #151518; cursor: pointer; }
+.guide-area.on { background: #1d1d21; box-shadow: inset 0 0 0 1px #8c9bff; }
+.guide-area input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.guide-area input:focus-visible + .guide-box { outline: 2px solid #8c9bff; outline-offset: 2px; }
+.guide-box { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid #4a4a52; display: grid; place-items: center; color: #0e0e10; }
+.guide-area.on .guide-box { background: #8c9bff; border-color: #8c9bff; }
+.guide-area small { display: block; color: var(--muted); }
+.guide-install { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding-top: 6px; }
+@keyframes guide-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .guide-body { animation: none; } }
+@media (max-height: 600px) { .guide-sheet { padding-top: 8px; gap: 6px; } .guide-area { min-height: 46px; padding: 4px 12px; } }

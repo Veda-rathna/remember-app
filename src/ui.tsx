@@ -6,6 +6,7 @@ import type { State } from './lib/types'
 import type { GoogleStatus, User } from './lib/sync'
 import type { SyncStatus } from './lib/store'
 import { Select } from './select'
+import { TIPS } from './tips'
 
 export interface Ctx {
   state: State
@@ -192,11 +193,24 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   )
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+/** An empty place: title, one sentence, an example and one button. Pass `place` to take them from TIPS (src/tips.ts). */
+export function Empty({ title, children, icon, example, action, place, text, compact }: {
+  title?: string; children?: ReactNode; icon?: LineName; example?: string; action?: { label?: string; onClick: () => void }; place?: string; text?: string; compact?: boolean
+}) {
+  const tip = place ? TIPS[place] : undefined
+  const t = title ?? tip?.title
+  const ic = icon ?? tip?.icon
+  const ex = example ?? tip?.example
+  const body = text ?? (children === undefined ? tip?.text : undefined)
+  const label = action?.label ?? tip?.actionLabel
   return (
-    <div className="empty">
-      <h3>{title}</h3>
+    <div className={compact ? 'empty empty-tip empty-compact' : 'empty empty-tip'}>
+      {ic && <span className="empty-icon" aria-hidden><LineIcon name={ic} size={compact ? 20 : 26} /></span>}
+      {t && <h3>{t}</h3>}
+      {body && <p>{body}</p>}
       {children}
+      {ex && <p className="hint empty-example">For example: {ex}</p>}
+      {action && label && <p><button className="btn primary" onClick={action.onClick}>{label}</button></p>}
     </div>
   )
 }

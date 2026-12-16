@@ -414,7 +414,7 @@ export function PlansSection({ onImport }: { onImport: () => void }) {
         <p className="muted small" style={{ margin: 0 }}>Plans are schedules you import from CSV or Excel. Their items show up in Tasks and Home, and missed ones stay overdue until you do them.</p>
       </div>
       {plans.length === 0 ? (
-        <Empty title="No plans yet"><p>Ask ChatGPT or Claude for a schedule as CSV, then import it here. Tap Import schedule to get the exact prompt.</p></Empty>
+        <Empty place="tasks-plans" action={{ onClick: onImport }} />
       ) : <ul className="list plan-list">{plans.map((p, i) => <PlanCard key={p.id} plan={p} i={i} />)}</ul>}
     </section>
   )

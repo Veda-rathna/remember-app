@@ -189,8 +189,7 @@ export default function Goals() {
   return (
     <>
       {goals.length === 0 ? (
-        <Empty title="Set a goal"><p>A goal brings together the money you save, the steps to take and the habits that help. For example: Japan 2027.</p>
-          <p><button className="btn primary" onClick={() => setEdit(null)}>New goal</button></p></Empty>
+        <Empty place="track-goals" action={{ onClick: () => setEdit(null) }} />
       ) : (
         <>
           <div className="goal-list">

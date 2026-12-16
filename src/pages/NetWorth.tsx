@@ -188,7 +188,7 @@ export default function NetWorthView({ adding, setAdding }: { adding: boolean; s
   if (empty && !older) {
     return (
       <>
-        <Empty title="See what you own and owe"><p>Add your bank balance, cash and any loans. Remember adds your savings, trades, money owed and assets, and tracks the total each month.</p><button className="btn primary" onClick={() => setAdding(true)}>New account</button></Empty>
+        <Empty place="money-networth" action={{ onClick: () => setAdding(true) }} />
         {adding && <AccountForm onClose={() => setAdding(false)} />}
       </>
     )
