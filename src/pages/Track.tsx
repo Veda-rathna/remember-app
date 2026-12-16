@@ -19,6 +19,7 @@ import { StuckSection } from './StuckSection'
 import './Track.css'
 
 const Goals = lazy(() => import('./Goals'))
+const Balance = lazy(() => import('./Balance'))
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -298,17 +299,17 @@ function ReviewView() {
 
 export default function Track() {
   const { focus, state } = useApp()
-  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
+  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals' | 'balance'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
     <div className="page">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
+          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance']] as const).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
           ))}
         </div>
       </div>
-      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
+      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : view === 'balance' ? <Suspense fallback={null}><Balance /></Suspense> : <ReviewView />}</div>
     </div>
   )
 }

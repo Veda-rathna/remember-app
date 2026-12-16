@@ -1,0 +1,17 @@
+.bal-intro { margin: 0 0 8px; }
+.bal-how { margin: 0 0 12px; font-size: 0.9rem; }
+.bal-how summary { cursor: pointer; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+.bal-how p { margin: 4px 0 0; color: var(--muted); }
+.bal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bal-row { display: block; width: 100%; text-align: left; min-height: 56px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.bal-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bal-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.bal-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bal-pill { flex: none; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; color: var(--warn, #c77700); }
+.bal-score { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.bal-score.none { font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+.bal-bar { height: 8px; border-radius: 4px; background: var(--line); margin: 8px 0 6px; overflow: hidden; }
+.bal-bar span { display: block; height: 100%; border-radius: 4px; }
+.bal-last { display: block; color: var(--muted); font-size: 0.82rem; }
+.bal-nudge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+.bal-nudge span { flex: 1; min-width: 180px; }

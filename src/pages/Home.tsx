@@ -17,7 +17,11 @@ import { WaitingAction } from './TaskWaiting'
 import { bufferState } from '../lib/buffer'
 import { criticalTasks } from '../lib/critical'
 import { CritMark } from '../CritMark'
+import { nudgeArea } from '../lib/balance'
+import { nudgeText } from '../lib/brief'
+import '../pages/balance.css'
 
+const TaskFormLazy = lazy(() => import('./Tasks').then((m) => ({ default: m.TaskForm })))
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
 function Meter({ label, h, onOpen }: { label: string; h: Health; onOpen: () => void }) {
@@ -255,6 +259,9 @@ export default function Home() {
     return { p, done, total: mine.length }
   })
   const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
+  const nudge = useMemo(() => nudgeArea(state, ref), [state, ref])
+  const [nudgeGone, setNudgeGone] = useState(() => { try { return !!localStorage.getItem('bal-nudge-' + ref) } catch { return false } })
+  const [nudgeAdd, setNudgeAdd] = useState(false)
 
   return (
     <div className="page home">
@@ -273,6 +280,15 @@ export default function Home() {
           <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
         </section>
       )}
+
+      {nudge && !nudgeGone && (
+        <section className="bal-nudge enter" aria-label="Life area nudge">
+          <span>{nudgeText(nudge)}</span>
+          <button className="btn ghost sm" onClick={() => setNudgeAdd(true)}>Add a step</button>
+          <button className="icon-btn" aria-label="Dismiss for today" onClick={() => { try { localStorage.setItem('bal-nudge-' + ref, '1') } catch { /* private mode */ } setNudgeGone(true) }}><LineIcon name="close" size={16} /></button>
+        </section>
+      )}
+      {nudgeAdd && nudge && <Suspense fallback={null}><TaskFormLazy onClose={() => setNudgeAdd(false)} preset={{ areaId: nudge.areaId }} /></Suspense>}
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
