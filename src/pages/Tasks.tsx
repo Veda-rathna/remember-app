@@ -6,6 +6,9 @@ import type { Priority, Task } from '../lib/types'
 import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
+import TaskBlockers from './TaskBlockers'
+import { blockerLine, dropBlocker, notifyDone } from '../lib/blocking'
+import { openBlockers } from '../lib/taskflow'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
@@ -66,7 +69,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
   return (
     <Modal title={task ? 'Edit task' : 'New task'} onClose={onClose}
       footer={<>
-        {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
+        {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); dropBlocker(d.tasks, t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
         <SaveAsTemplate task={t} />
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>Cancel</button>
@@ -130,6 +133,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
       </Field>
+      <TaskBlockers t={t} set={set} />
       <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
       <TaskSteps t={t} set={set} />
@@ -160,7 +164,9 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => {
           update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], date, { cost: num(cost), notes: notes || undefined, ...(task.durationMin ? { estimateMin: task.durationMin, actualMin: actual } : {}) }) })
-          toast('Marked done', () => update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = undoComplete(d.tasks[i]) }))
+          const undo = () => update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = undoComplete(d.tasks[i]) })
+          toast('Marked done', undo)
+          notifyDone(state.tasks, task.id, toast, undo)
           onClose()
         }}>Mark done</button></>}>
       <div className="grid2">
@@ -244,7 +250,7 @@ export default function Tasks() {
             const st = taskStatus(t, ref)
             const isPaused = !!t.planId && paused.has(t.planId)
             return (
-              <li key={t.id} className={`row row-${st} enter`} style={stagger(k)}>
+              <li key={t.id} className={`row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
@@ -262,12 +268,13 @@ export default function Tasks() {
                     {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
                     {t.goalId ? <> · <GoalChip id={t.goalId} /></> : null}
                     {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
+                    {openBlockers(t, state.tasks).length > 0 && <span className="blk-line">{blockerLine(t, state.tasks)}</span>}
                   </span>
                 </button>
                 {isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}
                 <span className="row-actions">
                   {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
-                  {t.status === 'active' && <button className="btn primary sm" onClick={() => setComplete(t)}>Done</button>}
+                  {t.status === 'active' && <button className="btn primary sm" onClick={async () => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }}>Done</button>}
                   <WaitingAction task={t} />
                   {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}
                   {t.status !== 'archived' ? (
