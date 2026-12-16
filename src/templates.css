@@ -9,3 +9,5 @@
 .tpl-save input { flex: 1 1 140px; min-width: 0; }
 .tpl-edit { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
 .tpl-edit input { flex: 1 1 auto; min-width: 0; }
+/* phone: icon only, so Delete, Cancel and Save still fit in the footer */
+@media (max-width: 600px) { .tpl-save-btn .btn-text { display: none; } .tpl-save-btn { padding-inline: 12px; } }

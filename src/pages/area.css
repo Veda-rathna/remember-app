@@ -13,3 +13,7 @@ button.arp-row { cursor: pointer; }
 .arp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .arp-chips .chip { min-height: 36px; padding: 0 12px; gap: 6px; cursor: pointer; font: inherit; color: var(--ink); }
 .arp-chips .chip.on { background: var(--brand-soft); color: var(--accent); }
+/* one sideways-scrolling row so the filter never pushes the list down */
+.chips.arp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips.arp-chips::-webkit-scrollbar { display: none; }
+.chips.arp-chips > * { flex: none; }

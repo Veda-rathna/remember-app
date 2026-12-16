@@ -6,3 +6,4 @@
 .wl-over .wl-text { color: var(--warn); }
 .wl-over .wl-fill { background: var(--warn); }
 .wl .btn { min-height: 44px; }
+.wl { margin-block: 12px; }

@@ -278,7 +278,7 @@ export default function Tasks() {
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id)} /></>}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} sep /><AreaDot id={t.areaId} sep />
+                    <CatDot id={t.categoryId} sep />{t.areaId && t.areaId !== t.categoryId && <AreaDot id={t.areaId} sep />}
                     {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
@@ -295,7 +295,7 @@ export default function Tasks() {
                   </span>
                 </button>
                 {isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}
-                <span className="row-actions">
+                {tab !== 'inbox' && <span className="row-actions">
                   {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
                   {t.status === 'active' && <button className="btn primary sm" onClick={async () => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }}>Done</button>}
                   <WaitingAction task={t} />
@@ -306,7 +306,7 @@ export default function Tasks() {
                     <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Restore</button>
                   )}
                   {t.status === 'done' && <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Reopen</button>}
-                </span>
+                </span>}
                 <CardSteps t={t} />
                 {tab === 'inbox' && <InboxTools task={t} />}
               </li>

@@ -29,7 +29,8 @@ export function WaitingAction({ task }: { task: Task }) {
   const [open, setOpen] = useState(false)
   const [who, setWho] = useState('')
   const [on, setOn] = useState<string | undefined>(defaultFollowUp())
-  if (task.status !== 'active') return null
+  // repeating tasks and bills are not "waiting on someone"; keep their rows short
+  if (task.status !== 'active' || ((task.recurrence || task.amount) && !task.waiting)) return null
   const mutate = (fn: (x: Task) => void) => update((d) => { const x = d.tasks.find((y) => y.id === task.id); if (x) fn(x) })
   if (task.waiting) return (
     <button className="btn ghost sm" onClick={() => {

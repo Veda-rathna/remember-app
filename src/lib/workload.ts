@@ -55,4 +55,4 @@ export function workload(st: State, ref: string, days = 7, nowMin?: number): Wor
 }
 
 /** "18 h" style hours, one decimal only when needed. */
-export const hoursText = (min: number) => { const h = Math.round(min / 6) / 10; return `${h} h` }
+export const hoursText = (min: number) => { const h = min < 600 ? Math.round(min / 6) / 10 : Math.round(min / 60); return `${h} h` }

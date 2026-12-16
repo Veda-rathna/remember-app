@@ -42,7 +42,7 @@ export function SaveAsTemplate({ task }: { task: Task }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   if (!task.title.trim()) return null
-  if (!open) return <button className="btn ghost" onClick={() => { setName(task.title.trim()); setOpen(true) }}><LineIcon name="copy" size={18} /> Save as template</button>
+  if (!open) return <button className="btn ghost tpl-save-btn" aria-label="Save as template" onClick={() => { setName(task.title.trim()); setOpen(true) }}><LineIcon name="copy" size={18} /><span className="btn-text"> Save as template</span></button>
   const save = () => {
     const tpl = fromTask(task, name)
     update((d) => { d.templates.push(tpl) })

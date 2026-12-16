@@ -15,3 +15,6 @@
 .bal-last { display: block; color: var(--muted); font-size: 0.82rem; }
 .bal-nudge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
 .bal-nudge span { flex: 1; min-width: 180px; }
+.bal-nudge { flex-wrap: nowrap; align-items: center; }
+.bal-nudge span { min-width: 0; }
+@media (max-width: 600px) { .bal-nudge { flex-wrap: wrap; } .bal-nudge span { flex: 1 1 calc(100% - 56px); } .bal-nudge .icon-btn { order: -0; margin-left: auto; } }

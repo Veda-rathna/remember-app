@@ -70,10 +70,11 @@ function lastActivityOf(st: State, areaId: string): string | undefined {
   return last || undefined
 }
 
-function hasOpenItems(st: State, areaId: string): boolean {
-  return st.tasks.some((t) => t.areaId === areaId && t.status === 'active')
-    || (st.habits ?? []).some((h) => h.areaId === areaId && !h.archived)
-    || (st.goals ?? []).some((g) => g.areaId === areaId && !g.done)
+function hasOpenItems(st: State, areaId: string, before?: string): boolean {
+  const old = (c?: string) => !before || (!!c && c.slice(0, 10) <= before)
+  return st.tasks.some((t) => t.areaId === areaId && t.status === 'active' && old(t.createdAt))
+    || (st.habits ?? []).some((h) => h.areaId === areaId && !h.archived && old(h.createdAt))
+    || (st.goals ?? []).some((g) => g.areaId === areaId && !g.done && old(g.createdAt))
 }
 
 export function areaBalance(st: State, ref = today(), days = 30): AreaBalance[] {
@@ -82,7 +83,7 @@ export function areaBalance(st: State, ref = today(), days = 30): AreaBalance[] 
     const parts = partsFor(st, a.id, from, ref, ref)
     const lastActivity = lastActivityOf(st, a.id)
     const daysSince = lastActivity ? Math.max(0, diffDays(lastActivity, ref)) : undefined
-    const neglected = daysSince !== undefined ? daysSince >= NEGLECT_DAYS : hasOpenItems(st, a.id)
+    const neglected = daysSince !== undefined ? daysSince >= NEGLECT_DAYS : hasOpenItems(st, a.id, addDays(ref, -NEGLECT_DAYS))
     return { id: a.id, name: a.name, color: a.color, score: scoreOf(parts), parts, ...(lastActivity ? { lastActivity, daysSince } : {}), neglected }
   })
 }
