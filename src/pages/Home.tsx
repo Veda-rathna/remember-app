@@ -173,7 +173,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
 
 /* ---------- Shelves ---------- */
 
-function Shelf({ title, count, action, children, grid, rows }: { title: string; count?: number; action?: React.ReactNode; children: React.ReactNode; grid?: boolean; rows?: number }) {
+function Shelf({ title, count, action, children, grid, rows, empty }: { title: string; count?: number; action?: React.ReactNode; children?: React.ReactNode; grid?: boolean; rows?: number; empty?: React.ReactNode }) {
   const track = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState({ start: true, end: false })
   const measure = () => {
@@ -188,14 +188,14 @@ function Shelf({ title, count, action, children, grid, rows }: { title: string; 
         <h2 className="shelf-title">{title}{count !== undefined && <span className="shelf-count">{count}</span>}</h2>
         <span className="shelf-tools">
           {action}
-          {!(edge.start && edge.end) && <>
+          {!empty && !(edge.start && edge.end) && <>
             <button className="arrow" onClick={() => move(-1)} disabled={edge.start} aria-label={`Scroll ${title} back`}><LineIcon name="chevLeft" size={16} /></button>
             <button className="arrow" onClick={() => move(1)} disabled={edge.end} aria-label={`Scroll ${title} forward`}><LineIcon name="chevRight" size={16} /></button>
           </>}
         </span>
       </div>
-      <div className={grid ? 'shelf-track picks' : 'shelf-track'} ref={track} onScroll={measure}
-        style={grid ? { ['--rows' as string]: rows, ['--rows-sm' as string]: Math.min(4, Math.max(1, Array.isArray(children) ? children.length : 1)) } : undefined}>{children}</div>
+      {empty ? <div className="shelf-empty">{empty}</div> : <div className={grid ? 'shelf-track picks' : 'shelf-track'} ref={track} onScroll={measure}
+        style={grid ? { ['--rows' as string]: rows, ['--rows-sm' as string]: Math.min(4, Math.max(1, Array.isArray(children) ? children.length : 1)) } : undefined}>{children}</div>}
     </section>
   )
 }
@@ -288,8 +288,9 @@ export default function Home() {
       )}
 
       <>
-          <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}>
-            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <Empty place="home-today" compact action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
+          <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}
+            empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}>
+            {todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
           </Shelf>
 
           {later.length > 0 && (
