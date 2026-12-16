@@ -138,7 +138,7 @@ export function Settings() {
           <span className="spacer" />
           <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Erase all data?', body: 'Everything in your account is erased, on every device. This cannot be undone. Download a backup first if you may need it.', ok: 'Erase everything', danger: true })) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
         </div>
-        <p className="muted">Excel and PDF files are made on this phone. To restore later, use Download backup (JSON).</p>
+        <p className="muted">Excel and PDF files are made on this device. To restore later, use Download backup (JSON).</p>
         <Field label="Remind me to back up">
           <Select value={String(state.settings.backupEvery ?? 30)} onChange={(e) => update((d) => { d.settings.backupEvery = Number(e.target.value) })}>
             <option value="14">Every 2 weeks</option>

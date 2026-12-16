@@ -40,9 +40,10 @@ export function doneSorting(t: Task): Task {
   return rest
 }
 /** Bring a Someday task back to the active list. */
+/** Undated tasks go back to the Inbox so they get a date; dated ones go back to Active. */
 export function bringBack(t: Task): Task {
   const { someday: _s, ...rest } = t
-  return rest
+  return !rest.dueDate && !rest.recurrence ? { ...rest, inbox: true } : rest
 }
 /** A task captured with no date at all (and not repeating) lands in the inbox. */
 export const isUndatedCapture = (t: { dueDate?: string; recurrence?: unknown }) => !t.dueDate && !t.recurrence
