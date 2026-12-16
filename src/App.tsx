@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { today } from './lib/dates'
 import { generateNotifications, visibleNotifications } from './lib/engine'
-import { snapshotIfDue } from './lib/networth'
 import { processAutopay } from './lib/bills'
 import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
@@ -267,8 +266,11 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   useEffect(() => {
     if (!ready || snapDone.current) return
     snapDone.current = true
-    const snap = snapshotIfDue(stateRef.current, today())
-    if (snap) update((d) => { if (!d.netWorthSnaps.some((x) => x.id === snap.id)) d.netWorthSnaps.push(snap) })
+    // loaded on its own so the net worth maths stays out of the first download
+    void import('./lib/networth').then(({ snapshotIfDue }) => {
+      const snap = snapshotIfDue(stateRef.current, today())
+      if (snap) update((d) => { if (!d.netWorthSnaps.some((x) => x.id === snap.id)) d.netWorthSnaps.push(snap) })
+    })
   }, [ready, update])
 
   // Warm the other pages once the first one is on screen, so switching tabs is instant.
