@@ -62,6 +62,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
         id, title: p.title.trim(), priority: p.kind === 'task' ? p.priority : 'medium', status: 'active', dueDate: p.dueDate,
         dueTime: p.kind === 'task' ? p.dueTime : undefined, recurrence: p.recurrence, categoryId: p.categoryId, reminders: state.settings.taskReminders,
         history: [], createdAt: day, goalId: p.goalId,
+        inbox: p.kind === 'task' && !p.dueDate && !p.recurrence ? true : undefined, // T2: no date at all goes to the inbox
         amount: p.amount,
         steps: p.kind === 'task' && p.steps ? p.steps.map((x) => ({ id: uid(), title: x, done: false })) : undefined,
         notes: p.kind === 'bill' && p.times ? `${p.times} payments in all` : undefined,
