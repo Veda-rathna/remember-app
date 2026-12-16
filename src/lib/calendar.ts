@@ -140,6 +140,11 @@ export function buildEvents(st: State, from: string, to: string, ref = today(), 
     out.push({ key: `warranty:${a.id}`, kind: 'warranty', refId: a.id, title: `${a.name} warranty ends`, date: a.warrantyUntil, color: KIND_COLOR.warranty,
       status: a.warrantyUntil < ref ? 'overdue' : 'ok', recurring: false, detail: 'Warranty' })
   }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing || r.id.startsWith('warranty-') || r.expires < from || r.expires > to) continue
+    out.push({ key: `renewal:${r.id}`, kind: 'renewal', refId: r.id, title: `${r.title} expires`, date: r.expires, color: KIND_COLOR.renewal,
+      status: r.expires < ref ? 'overdue' : r.expires === ref ? 'due' : 'ok', recurring: false, detail: 'Renewal' })
+  }
   // habits with a set time: today and ahead, plus past days that were done (with "show completed")
   if (opts.habits !== false) {
     for (const h of st.habits ?? []) {

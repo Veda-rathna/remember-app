@@ -533,3 +533,8 @@ select option { background: #151518; }
 .suggest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .suggest-row { display: grid; gap: 6px; }
 .budget-hint { margin: 4px 0 8px; }
+/* renewals */
+.ren-actions { position: relative; }
+.ren-menu { position: absolute; right: 0; top: 100%; z-index: 20; display: flex; flex-direction: column; min-width: 160px; padding: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.ren-menu .btn { justify-content: flex-start; min-height: 44px; }
+.row.hl { box-shadow: inset 2px 0 0 var(--accent); background: var(--panel-2); }

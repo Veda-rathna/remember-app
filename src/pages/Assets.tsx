@@ -6,6 +6,7 @@ import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
 import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
+import Renewals, { AssetRenewals } from './Renewals'
 
 const TYPE_ICON: Record<AssetType, LineName> = { vehicle: 'bike', appliance: 'plug', electronics: 'laptop', property: 'home', machine: 'assets', other: 'box' }
 
@@ -26,6 +27,12 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
       const i = d.assets.findIndex((x) => x.id === a.id)
       if (i >= 0) d.assets[i] = out
       else d.assets.unshift(out)
+      const wid = `warranty-${a.id}`
+      const wi = d.renewals.findIndex((x) => x.id === wid)
+      if (out.warrantyUntil) {
+        if (wi >= 0) d.renewals[wi].expires = out.warrantyUntil
+        else d.renewals.push({ id: wid, title: `${out.name} warranty`, kind: 'warranty', assetId: a.id, expires: out.warrantyUntil, reminders: [30, 7, 1], history: [], createdAt: today() })
+      }
       const t = TEMPLATES.find((x) => x.id === tpl)
       if (!asset && t) {
         for (const it of t.items) {
@@ -265,6 +272,8 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
         <ul className="list">{tasks.map((t) => <li key={t.id} className="row"><span className="row-icon"><LineIcon name="check" size={20} /></span><span className="row-main"><span className="row-title">{t.title}</span><span className="row-sub">Due {nice(t.dueDate)}</span></span></li>)}</ul>
       </>}
 
+      <AssetRenewals assetId={asset.id} />
+
       <h2 className="section-title">Service history</h2>
       {records.length === 0 ? <p className="muted">No services recorded yet.</p> : (
         <table className="table">
@@ -299,18 +308,32 @@ export default function Assets() {
   const [sel, setSel] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [reading, setReading] = useState<Asset | null>(null)
+  const [tab, setTab] = useState<'assets' | 'renewals'>(focus && state.renewals.some((r) => r.id === focus) ? 'renewals' : 'assets')
   const ref = today()
 
   useEffect(() => {
-    if (focus && state.assets.some((a) => a.id === focus)) setSel(focus)
+    if (focus && state.renewals.some((r) => r.id === focus)) { setSel(null); setTab('renewals') }
+    else if (focus && state.assets.some((a) => a.id === focus)) setSel(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
   const selected = state.assets.find((a) => a.id === sel)
   if (selected) return <AssetDetail asset={selected} onBack={() => setSel(null)} />
 
+  const tabs = (
+    <div className="toolbar">
+      <div className="tabs" role="tablist">
+        {([['assets', 'Assets'], ['renewals', 'Renewals']] as const).map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={tab === v} className={tab === v ? 'tab on' : 'tab'} onClick={() => setTab(v)}>{l}</button>
+        ))}
+      </div>
+    </div>
+  )
+  if (tab === 'renewals') return <div className="page">{tabs}<div className="fade-in"><Renewals hlId={focus} /></div></div>
+
   return (
     <div className="page">
+      {tabs}
       {state.assets.length === 0 ? (
         <Empty title="No assets yet"><p>Add your bike, car, AC, water purifier, inverter or generator. Templates set up the usual service schedules for you.</p><p><button className="btn primary" onClick={() => setAdding(true)}>Add your first asset</button></p></Empty>
       ) : (
