@@ -1,0 +1,11 @@
+.tpl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tpl-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.tpl-pick { flex: 1 1 160px; min-width: 0; min-height: 44px; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.tpl-pick b, .tpl-name b { overflow-wrap: anywhere; }
+.tpl-pick small, .tpl-name small { color: var(--muted); }
+.tpl-name { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; }
+.tpl-row .btn { min-height: 44px; }
+.tpl-save { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
+.tpl-save input { flex: 1 1 140px; min-width: 0; }
+.tpl-edit { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.tpl-edit input { flex: 1 1 auto; min-width: 0; }

@@ -21,6 +21,7 @@ import { describePush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
 import { ActualTime } from './ActualTime'
 import { focusMinutesFor } from '../lib/estimates'
+import { SaveAsTemplate, TemplatePicker } from './Templates'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast, go } = useApp()
@@ -66,6 +67,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
     <Modal title={task ? 'Edit task' : 'New task'} onClose={onClose}
       footer={<>
         {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
+        <SaveAsTemplate task={t} />
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => save()} disabled={!t.title.trim()}>Save</button>
@@ -179,6 +181,7 @@ export default function Tasks() {
   const tabsRef = useRef<HTMLDivElement>(null)
   useScrollEdges(tabsRef, tab)
   const [importing, setImporting] = useState(false)
+  const [fromTpl, setFromTpl] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
@@ -223,6 +226,7 @@ export default function Tasks() {
               {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           )}
+          {tab === 'active' && <button className="btn ghost" onClick={() => setFromTpl(true)}><LineIcon name="copy" size={18} /> From template</button>}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
           <button className="btn ghost export-btn" onClick={() => setExporting(true)} aria-label="Export tasks" title="Export tasks"><LineIcon name="download" size={18} /><span className="btn-text"> Export</span></button>
         </>}
@@ -232,6 +236,7 @@ export default function Tasks() {
           {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
         </div>
       )}
+      {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
       {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">

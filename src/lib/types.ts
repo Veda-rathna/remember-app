@@ -337,6 +337,8 @@ export interface Settings {
   monthReport?: boolean
   /** L1: old categories were mapped to areas once */
   areasMapped?: boolean
+  /** T6: ids of starter templates the user deleted */
+  hiddenStarters?: string[]
 }
 
 export interface Habit {
