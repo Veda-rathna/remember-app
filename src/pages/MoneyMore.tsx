@@ -211,6 +211,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                   <span className="goal-text"><b className="goal-name">{g.name}</b>
                     <span className="goal-nums">{money(i.saved, cur)} <span className="muted">of {money(g.target, cur)}</span></span>
                     <small className="muted">{i.done ? 'Reached. Well done.' : g.targetDate ? `${money(Math.ceil(i.perMonth ?? 0), cur)}/month to reach it by ${nice(g.targetDate, true)}` : i.eta ? `At this pace: ${nice(i.eta, true)}` : 'Add money to see when you will get there'}</small>
+                    {(state.goals ?? []).some((x) => x.savingsGoalId === g.id) && <small className="muted">Part of {(state.goals ?? []).find((x) => x.savingsGoalId === g.id)!.name}</small>}
                     {i.late && <small className="warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</small>}
                   </span>
                 </button>

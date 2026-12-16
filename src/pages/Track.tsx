@@ -1,5 +1,5 @@
 // Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { addDays, nice, today } from '../lib/dates'
 import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
@@ -11,7 +11,10 @@ import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
+import { GoalChip, GoalField } from '../goalBits'
 import './Track.css'
+
+const Goals = lazy(() => import('./Goals'))
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -51,6 +54,7 @@ export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose:
           <DurationInput disabled={!h.time} max={720} value={h.durationMin} placeholder={HABIT_DURATION} start={h.time} onChange={(v) => set({ durationMin: v })} />
         </Field>
       </div>
+      <GoalField value={h.goalId} onChange={(v) => set({ goalId: v })} />
       <div className="grid2">
         <Field label="Times per day" hint="e.g. 8 for glasses of water"><NumberInput min={1} max={50} value={h.target} onChange={(v) => set({ target: v ?? 1 })} /></Field>
         <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
@@ -79,7 +83,7 @@ function Habits() {
   const ref = today()
   const [edit, setEdit] = useState<Habit | null | undefined>()
   const [showArchived, setShowArchived] = useState(false)
-  const [pick, setPick] = useState<string | undefined>(focus && focus !== 'timer' && focus !== 'review' ? focus : undefined)
+  const [pick, setPick] = useState<string | undefined>(focus && focus !== 'timer' && focus !== 'review' && focus !== 'goals' && (state.habits ?? []).some((h) => h.id === focus) ? focus : undefined)
   const habits = (state.habits ?? []).filter((h) => !!h.archived === showArchived)
   const todays = habits.filter((h) => plannedOn(h, ref))
   const doneCount = todays.filter((h) => doneOn(h, ref)).length
@@ -111,7 +115,7 @@ function Habits() {
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
-                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}</small>
+                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
                 </button>
                 <span className="habit-week" aria-label="Last 7 days">
                   {week.map((d) => (
@@ -283,19 +287,18 @@ function ReviewView() {
 }
 
 export default function Track() {
-  const { focus } = useApp()
-  const [view, setView] = useState<'habits' | 'focus' | 'review'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : 'habits')
+  const { focus, state } = useApp()
+  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
     <div className="page">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {([['habits', 'Habits'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
+          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
           ))}
         </div>
       </div>
-      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
+      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
     </div>
   )
 }
-
