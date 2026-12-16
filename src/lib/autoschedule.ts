@@ -86,6 +86,6 @@ export function applyProposals(tasks: Task[], ps: Proposal[]): Task[] {
     const p = by.get(t.id)
     if (!p) return t
     const deadline = t.deadline ?? (t.dueDate && t.dueDate > p.date ? t.dueDate : undefined)
-    return { ...t, dueDate: p.date, dueTime: p.time, durationMin: p.durationMin, deadline }
+    return { ...t, dueDate: p.date, dueTime: p.time, durationMin: t.durationMin ?? p.durationMin, deadline }
   })
 }
