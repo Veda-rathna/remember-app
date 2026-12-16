@@ -13,6 +13,7 @@ import { withDragPush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
+import { WorkloadMeter } from '../WorkloadMeter'
 import { visibleAreas } from '../lib/areas'
 import './Calendar.css'
 
@@ -305,7 +306,7 @@ export default function CalendarPage() {
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
       {phone && <h1 className="sr-only">Calendar</h1>}
-      {wide && <aside className="calx-side">{side}</aside>}
+      {wide && <aside className="calx-side"><WorkloadMeter />{side}</aside>}
       <section className="calx-main">
         <div className="calx-bar">
           {!(phone && searchOpen) && <>

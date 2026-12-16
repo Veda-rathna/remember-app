@@ -10,6 +10,7 @@ import { Modal } from '../ui'
 import { snoozeTask } from '../lib/taskflow'
 import { offerAfterPush } from '../PushOffer'
 import { LazyQuickAdd } from '../QuickLazy'
+import { WorkloadMeter } from '../WorkloadMeter'
 import { goalProgress } from '../lib/goals'
 import { inboxCount } from '../lib/inbox'
 import '../inbox.css'
@@ -274,6 +275,7 @@ export default function Home() {
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
+      <WorkloadMeter />
       {inboxCount(state.tasks) > 0 && (
         <section className="inb-home enter" aria-label="Inbox">
           <span><b>Inbox:</b> {inboxCount(state.tasks)} to sort</span>
