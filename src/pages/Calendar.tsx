@@ -15,6 +15,7 @@ import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnima
 import { TaskForm } from './Tasks'
 import { WorkloadMeter } from '../WorkloadMeter'
 import { visibleAreas } from '../lib/areas'
+import { dropBlocker } from '../lib/blocking'
 import './Calendar.css'
 
 /* ---------- small helpers ---------- */
@@ -306,7 +307,7 @@ export default function CalendarPage() {
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
       {phone && <h1 className="sr-only">Calendar</h1>}
-      {wide && <aside className="calx-side"><WorkloadMeter />{side}</aside>}
+      {wide && <aside className="calx-side">{side}<WorkloadMeter /></aside>}
       <section className="calx-main">
         <div className="calx-bar">
           {!(phone && searchOpen) && <>
@@ -684,7 +685,7 @@ function Popover({ label, icon, badge, children }: { label: string; icon: LineNa
 function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void }) {
   const { state, update, toast, open } = useApp()
   const [text, setText] = useState('')
-  const active = state.tasks.filter((t) => t.status === 'active')
+  const active = state.tasks.filter((t) => t.status === 'active' && !t.someday)
   const wk = addDays(refDate, 7)
   const groups: [string, Task[]][] = [
     ['Overdue', active.filter((t) => t.dueDate && taskStatus(t, refDate) === 'overdue')],
@@ -740,6 +741,7 @@ function taskFromQuick(q: QuickAdd, reminders: number[]): Task {
   return {
     id: uid(), title: q.title, priority: q.priority ?? 'medium', status: 'active', dueDate: q.date, dueTime: q.time, durationMin: q.durationMin,
     recurrence: q.recurrence, categoryId: q.category, reminders, history: [], createdAt: today(),
+    ...(!q.date && !q.recurrence ? { inbox: true } : {}), // T2: no date at all goes to the inbox
   }
 }
 
@@ -794,7 +796,7 @@ function EventDetail({ ev, refDate, onClose, onDone, onEdit, onGo, onHabit }: {
   return (
     <Modal title={ev.title} onClose={onClose}
       footer={<>
-        {t && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: t.recurrence ? 'Delete this repeating task?' : 'Delete this task?', body: t.recurrence ? 'All its future dates are deleted too.' : undefined, ok: 'Delete', danger: true })) { const before = t; update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Deleted', () => update((d) => { d.tasks.unshift(before) })); onClose() } }}>Delete</button>}
+        {t && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: t.recurrence ? 'Delete this repeating task?' : 'Delete this task?', body: t.recurrence ? 'All its future dates are deleted too.' : undefined, ok: 'Delete', danger: true })) { const before = t; update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); dropBlocker(d.tasks, t.id) }); toast('Deleted', () => update((d) => { d.tasks.unshift(before) })); onClose() } }}>Delete</button>}
         <span className="spacer" />
         {t && <button className="btn ghost" onClick={() => onEdit(t)}>Edit</button>}
         {!t && <button className="btn ghost" onClick={onGo}>Open</button>}

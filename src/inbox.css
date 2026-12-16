@@ -1,8 +1,9 @@
 .inb-row { flex-wrap: wrap; }
 .inb-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 0 2px 0; }
-.inb-tools .btn { min-height: 44px; }
+.inb-tools .btn, .inb-tools .btn.sm { min-height: 44px; }
 .inb-pick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 100%; }
 .inb-area { min-width: 140px; max-width: 100%; }
 .inb-count { margin-left: 4px; font-size: 12px; color: var(--muted); }
 .inb-home { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
 .inb-home b { font-weight: 600; }
+.inb-tools .sel.inb-area { width: auto; flex: 0 1 200px; }

@@ -4,3 +4,4 @@
 .stk-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
 .stk-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .stk-date { flex-basis: 100%; }
+.stk-actions .btn.sm { min-height: 44px; }

@@ -4,3 +4,4 @@
 .ara-row input { flex: 1 1 140px; min-width: 0; }
 .ara-row.ara-off input { opacity: .6; }
 .ara-add { margin-top: 8px; }
+@media (max-width: 600px) { .ara-row .btn, .ara-row .icon-btn, .ara-add { min-height: 44px; } .ara-row .icon-btn, .ara-row .color-btn { min-width: 44px; min-height: 44px; } .ara-row input:not([type]), .ara-row input[aria-label="Area name"] { min-height: 44px; } }

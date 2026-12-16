@@ -100,7 +100,14 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const cur = state.settings.currency
 
   const pushed = item.kind === 'task' ? (state.tasks.find((y) => y.id === item.id)?.pushes?.length ?? 0) : 0
+  const isFollow = item.key.startsWith('waiting:')
   const snooze = (until: string) => {
+    if (isFollow) {
+      // a follow-up reminder: move the follow-up date, not the task itself
+      update((d) => { const x = d.tasks.find((y) => y.id === item.id); if (x?.waiting) x.waiting.followUp = until })
+      toast(`Follow up on ${nice(until)}`)
+      return
+    }
     if (item.kind === 'task') {
       const cur0 = state.tasks.find((y) => y.id === item.id)
       if (cur0) { const n = snoozeTask(cur0, until); update((d) => { const i = d.tasks.findIndex((y) => y.id === item.id); if (i >= 0) d.tasks[i] = n }); toast(`Snoozed until ${nice(until)}`); offerAfterPush(n, { update, go, toast }); return }
@@ -114,7 +121,11 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   }
 
   const done = () => {
-    if (item.kind === 'task') {
+    if (isFollow) {
+      const prev = state.tasks.find((x) => x.id === item.id)?.waiting
+      update((d) => { const x = d.tasks.find((y) => y.id === item.id); if (x) x.waiting = undefined })
+      toast('Got it, back on your lists', () => update((d) => { const x = d.tasks.find((y) => y.id === item.id); if (x) x.waiting = prev }))
+    } else if (item.kind === 'task') {
       update((d) => {
         const i = d.tasks.findIndex((t) => t.id === item.id)
         d.tasks[i] = completeTask(d.tasks[i], ref)
@@ -151,7 +162,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   }
 
   const sub = item.kind === 'subscription' ? state.subscriptions.find((s) => s.id === item.id) : undefined
-  const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
+  const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : isFollow ? 'Got it' : 'Done'
 
   const task = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
   const crit = task ? criticalTasks(state, ref).find((c) => c.task.id === task.id) : undefined
@@ -162,7 +173,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
         <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}{crit && <> <CritMark /></>}</span>
-        <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
+        <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' && !isFollow ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
         {crit && <span className="crit-why">{crit.reasons[0]}</span>}
       </button>
       <span className="pick-acts">
@@ -186,7 +197,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       {inBuffer ? <span className="pill wt-pill">Buffer used</span> : <Pill status={item.status} />}
       <span className="row-actions">
         <button className="btn primary sm" onClick={done}>{doneLabel}</button>
-        {task && <Suspense fallback={null}><WaitingAction task={task} /></Suspense>}
+        {task && !isFollow && <Suspense fallback={null}><WaitingAction task={task} /></Suspense>}
         {sub?.status === 'trial' && (
           <button className="btn ghost sm" onClick={() => { update((d) => { const s = d.subscriptions.find((x) => x.id === item.id)!; s.status = 'cancelled'; s.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel it</button>
         )}
@@ -379,11 +390,13 @@ function ItemCard({ item }: { item: Item }) {
   const ref = today()
   const target = item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets'
   const focusId = item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id
+  const t = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
+  const inBuffer = !!t && bufferState(t, ref) === 'buffer'
   return (
     <button className={`tile item-tile st-${item.status}`} onClick={() => go(target, focusId)}>
       <span className="tile-art date-art">{item.date ? <><b>{dayNum(item.date)}</b><small>{dayName(item.date)}</small></> : <LineIcon name={KIND_ICON[item.kind]} size={22} />}</span>
       <b className="tile-title">{item.title}</b>
-      <span className="tile-sub">{item.detail}{item.amount !== undefined ? ` · ${money(item.amount, state.settings.currency)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+      <span className="tile-sub">{inBuffer ? <span className="warn-text">Buffer used · </span> : null}{item.detail}{item.amount !== undefined ? ` · ${money(item.amount, state.settings.currency)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
     </button>
   )
 }

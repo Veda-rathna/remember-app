@@ -1,5 +1,6 @@
 // T4: when a task has been pushed 3+ times, offer a few ways out. Mount <PushOfferHost /> once near the root.
 import { useEffect, useState } from 'react'
+import { dropBlocker } from './lib/blocking'
 import { shouldOffer } from './lib/pushes'
 import type { State, Task } from './lib/types'
 import { Modal, ask } from './ui'
@@ -27,7 +28,7 @@ export function PushOfferHost() {
   const someday = () => { ctx.update((d) => { const t = d.tasks.find((x) => x.id === task.id); if (t) t.someday = true }); ctx.toast?.('Moved to Someday'); close() }
   const del = async () => {
     if (!(await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true }))) return
-    ctx.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== task.id) }); ctx.toast?.('Task deleted'); close()
+    ctx.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== task.id); dropBlocker(d.tasks, task.id) }); ctx.toast?.('Task deleted'); close()
   }
   return (
     <Modal title="This keeps slipping" onClose={close}>

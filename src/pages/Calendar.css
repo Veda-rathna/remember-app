@@ -80,7 +80,7 @@
 .ev.ev-overdue { box-shadow: inset 0 0 0 1px rgba(255, 107, 107, .7); }
 .ev.ghosted { opacity: .3; }
 .ev.preview { z-index: 4; left: 2px; right: 2px; border: 1px dashed var(--c); border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); pointer-events: none; }
-.ev-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: ns-resize; }
+.ev-resize { position: absolute; left: 0; right: 0; bottom: 0; height: min(8px, 35%); cursor: ns-resize; }
 .ev-resize::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 16px; height: 2px; transform: translateX(-50%); background: var(--c); opacity: 0; }
 .ev:hover .ev-resize::after { opacity: .9; }
 .now-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--warn); z-index: 5; pointer-events: none; box-shadow: none; }
@@ -313,3 +313,10 @@
 .more-link:hover { color: var(--brand); }
 .mv-phone .mv-head span { border-left: none; }
 .mv-bars i { border-radius: 999px; width: 5px; height: 5px; }
+
+/* workload meter sits under the mini month and task list as one compact strip */
+.calx-side { flex-direction: column; gap: 8px; }
+.calx-side > :not(.wl) { flex: 1 1 auto; min-height: 0; }
+.calx-side > .wl { flex: none; margin: 0; padding: 8px 10px; font-size: 13px; }
+.calx-side > .wl .wl-text { flex: 1 1 100%; }
+.calx-side > .wl .btn { min-height: 36px; padding-inline: 10px; }

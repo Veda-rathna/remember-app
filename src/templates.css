@@ -12,3 +12,4 @@
 /* phone: icon only, so Delete, Cancel and Save still fit in the footer */
 @media (max-width: 600px) { .tpl-save-btn .btn-text { display: none; } .tpl-save-btn { padding-inline: 12px; } }
 .tpl-row .tpl-pick.btn { align-items: flex-start; border-radius: 12px; padding: 8px 14px; }
+.tpl-row .btn.sm { min-height: 44px; }

@@ -24,6 +24,11 @@ describe('ranges', () => {
 })
 
 describe('events', () => {
+  it('leaves Someday tasks off the calendar', () => {
+    const st = emptyState()
+    st.tasks = [task({ title: 'Idea', dueDate: REF, someday: true }), task({ title: 'Real', dueDate: REF })]
+    expect(buildEvents(st, REF, REF, REF).map((e) => e.title)).toEqual(['Real'])
+  })
   it('expands recurring timed tasks into blocks', () => {
     const st = emptyState()
     st.tasks = [task({ title: 'Gym', dueDate: REF, dueTime: '07:00', durationMin: 90, recurrence: { every: 1, unit: 'day', anchor: 'schedule' } })]

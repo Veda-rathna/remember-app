@@ -4,6 +4,7 @@ import { Select, DateInput } from '../inputs'
 import { visibleAreas } from '../lib/areas'
 import { doneSorting, setArea, sortToDate, sortToSomeday } from '../lib/inbox'
 import { today } from '../lib/dates'
+import { dropBlocker } from '../lib/blocking'
 import type { Task } from '../lib/types'
 import { ask, useApp } from '../ui'
 
@@ -29,7 +30,7 @@ export function InboxTools({ task }: { task: Task }) {
       {task.areaId && <button className="btn ghost sm" onClick={() => { patch(doneSorting); toast('Sorted', restore) }}>Done sorting</button>}
       <button className="btn ghost sm" onClick={async () => {
         if (await ask({ title: 'Delete this task?', ok: 'Delete', danger: true })) {
-          update((d) => { d.tasks = d.tasks.filter((x) => x.id !== task.id) })
+          update((d) => { d.tasks = d.tasks.filter((x) => x.id !== task.id); dropBlocker(d.tasks, task.id) })
           toast('Deleted', () => update((d) => { d.tasks.unshift(task) }))
         }
       }}>Delete</button>
