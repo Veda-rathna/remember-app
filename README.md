@@ -4,7 +4,7 @@
 
 # Remember
 
-**Your tasks, plans, calendar, habits, money and belongings in one calm, fast app.**
+**Your tasks, plans, calendar, habits, goals, money and belongings in one calm, fast app.**
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Preact](https://img.shields.io/badge/Preact-10-673AB8?logo=preact&logoColor=white)](https://preactjs.com/)
@@ -12,7 +12,7 @@
 [![Vercel](https://img.shields.io/badge/Hosted%20on-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
 [![Neon](https://img.shields.io/badge/Database-Neon%20Postgres-00E599?logo=postgresql&logoColor=white)](https://neon.tech/)
 [![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)](#installable-and-fast)
-[![Tests](https://img.shields.io/badge/tests-81%20passing-2EA44F?logo=vitest&logoColor=white)](#testing)
+[![Tests](https://img.shields.io/badge/tests-367%20passing-2EA44F?logo=vitest&logoColor=white)](#testing)
 
 [Features](#features) &nbsp;·&nbsp; [Screenshots](#screenshots) &nbsp;·&nbsp; [Getting started](#getting-started) &nbsp;·&nbsp; [Architecture](#architecture) &nbsp;·&nbsp; [Deploying](#deploying) &nbsp;·&nbsp; [Version history](#version-history)
 
@@ -26,29 +26,26 @@
 
 ## Overview
 
-Remember is an installable web app (PWA) that keeps track of what you need to do, what you spend, and when the things you own need attention. It opens instantly, works offline, syncs to your account when you are back online, and sends push reminders before things are due.
-
-> [!NOTE]
-> All screenshots in this README use the app's built-in sample data. No real personal data is shown.
+Remember is an installable web app (PWA) that keeps track of what you need to do, what you spend, who owes you, and when the things you own need attention. Type or say things in plain words ("Petrol 500", "Gym 6am daily") and Remember files them in the right place. It opens instantly, works offline, syncs to your account when you are back online, and sends push reminders before things are due.
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
 **Plan your days**<br>
-Tasks, repeating chores, imported study plans and a full calendar with drag and drop.
+Tasks, repeating chores, imported study plans, a full calendar with drag and drop, and a morning summary.
 
 </td>
 <td width="33%" valign="top">
 
 **Build good habits**<br>
-Daily habits with streaks, a focus timer and a weekly review.
+Daily habits with streaks, goals that tie money, tasks and habits together, a focus timer and a weekly review.
 
 </td>
 <td width="33%" valign="top">
 
 **Stay on top of money and things**<br>
-Income, budgets, bills, goals, vehicles, appliances, warranties and subscriptions.
+Income, budgets, bills, net worth, money owed, trip groups, savings, trades, renewals and everything you own.
 
 </td>
 </tr>
@@ -80,34 +77,65 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 
 | Area | What you can do |
 | :--- | :--- |
-| **Home** | Day summary, money snapshot, budget ring, today's list, quick add, schedule health |
+| **Plain words and voice** | Type or say "Pay rent 15k on 5th every month" and get a bill, "Gym 6am daily" a habit, "Petrol 500" an expense |
+| **Home** | Day summary, money snapshot, goals, budgets to watch, today's list, quick box |
+| **Today** | Morning summary: today's plan, overdue items, bills this week, habits, money left, renewals |
 | **Tasks** | One-time and repeating tasks, deadlines, categories, tags, attachments, auto-plan |
 | **Plans** | Import a study or work schedule from CSV or Excel, edit in bulk, repeat, loop, shift, pause |
 | **Calendar** | Day, 3 Day, Week, Month, Year and List views with drag to move, resize and create |
-| **Track** | Habits with streaks and heatmap, focus timer, weekly review |
-| **Money** | Income, expenses, budgets, report, bills, savings goals, subscriptions |
-| **Assets** | Maintenance by date and by km or hours, warranties, insurance, documents |
-| **Sync** | Email accounts, offline-first storage, cloud sync, Google Calendar two-way sync |
-| **Alerts** | Web push reminders and a morning daily brief |
+| **Track** | Habits with streaks and heatmap, goals, focus timer, weekly review |
+| **Money** | Overview, net worth, report, bills, budgets, savings, owed, groups, trading, income, expenses, subscriptions |
+| **Assets** | Maintenance by date and by km or hours, and renewals for insurance, licence, PUC, passport and more |
+| **Sync** | Email accounts, offline-first storage with an unsent-changes bar, cloud sync, safe Google Calendar sync |
+| **Alerts** | Web push reminders and a morning summary push |
+| **Export** | Excel workbook of all your data and PDF reports (month, task list, net worth) |
 | **Search** | Search everything with <kbd>Ctrl</kbd> + <kbd>K</kbd>, <kbd>Cmd</kbd> + <kbd>K</kbd> or <kbd>/</kbd> |
 
 <details>
 <summary><b>Layout</b></summary>
 
 - **Desktop:** a left sidebar with search, the main tabs and pinned items; the page in the middle; a right "Today / Focus" panel; and a bottom "now and next" bar with focus timer controls.
-- **Phone:** a bottom tab bar, a floating add button and the same "now and next" bar.
+- **Phone (under 600 px):** a bottom tab bar with Home, Calendar, Tasks, Money and **More**. More opens a sheet with Track, Assets and Settings, and the button shows the page's name while you are on one of them. Each page has its own floating add button with a clear label, such as "New trade" or "Add expense".
+- **Tablet:** all seven tabs in the bottom bar.
+- Rows of sub-tabs (for example the twelve Money tabs) fade at the edge that has more and scroll the picked tab into view. On wide screens they wrap onto two rows.
 - Minimal dark theme: near-black layered surfaces, Inter font, grey for secondary text, one accent colour, and colour used only for content such as categories. Line icons only, 8 px spacing grid, 44 px tap targets.
+- No browser pop-ups: confirmations, choices, colour pickers, tooltips and the time, length, date, amount and number inputs are the app's own, so they look the same on every device.
+- Checked at seven screen sizes (360, 390, 430, 768, 1024, 1366 and 1920 px wide) with no sideways scrolling.
 
 </details>
 
 <details>
-<summary><b>Home</b></summary>
+<summary><b>Plain words and voice</b></summary>
 
-- Greeting with a one-line summary: what is overdue and what is due this week.
-- Money snapshot for the month: income, spent, left, renewals, subscriptions and budget used, with a daily allowance.
-- Budget alerts, for example when a category is close to its limit.
+- One box on Home, in the Add menu and in Search. Type a sentence and Remember works out what it is:
+
+  | You type | Remember makes |
+  | :--- | :--- |
+  | `Pay rent 15k on 5th every month` | A monthly bill of 15,000 due on the 5th |
+  | `Gym 6am daily` | A daily habit at 6:00 AM |
+  | `Petrol 500` | An expense of 500 for today |
+  | `Call plumber tomorrow 10am` | A task for tomorrow at 10:00 AM |
+
+- A preview card shows what will be saved, and you can change it before saving.
+- Amounts like `2.5k` and `1.2 lakh` are understood.
+- Rule-based, with no AI service, so it works offline and nothing you type leaves the device.
+- **Voice:** a mic button in the quick box and in Add expense. The app explains why it needs the microphone before the browser asks.
+
+> [!NOTE]
+> Speech recognition does not work well in iPhone home screen apps. There the app offers the keyboard's own mic instead.
+
+</details>
+
+<details>
+<summary><b>Home and morning summary</b></summary>
+
+- Greeting with a one-line summary: what is overdue and what is due this week, and a link to **Today's summary**.
+- Money snapshot for the month: income, spent, left, renewals and subscriptions, with budget used and a daily allowance. Stats shrink to fit their card on small screens.
+- Goals and "Budgets to watch" shelves.
 - Today's list and the week ahead, with quick links to auto-plan, calendar and focus.
-- Quick add for expense, income, task, meter reading and plan.
+- **Morning summary** screen: what is scheduled, what is due or overdue, bills in the next 7 days, habits, money left this month, budgets, renewals and goal progress. The morning push opens it. A setting hides money from the push.
+- **Home screen shortcuts** (long-press the app icon): Add expense, New task, Speak or type, Today, Focus timer and Calendar. The action is kept even if you have to sign in first.
+- **First-run guide** in four steps, with "Try with sample data" or "Skip". Every empty page shows a tip with an example and a button.
 
 </details>
 
@@ -148,9 +176,10 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 </details>
 
 <details>
-<summary><b>Track</b></summary>
+<summary><b>Track and goals</b></summary>
 
 - **Habits** with daily check-ins, counts (for example glasses of water), streaks and an 18-week heatmap.
+- **Goals** such as "Japan 2027" tie a savings goal, tasks and habits together and show one progress figure, with days left and how much to save each month.
 - **Focus timer** in Pomodoro style that keeps running across tabs and logs focus time.
 - **Weekly review**: what got done, what slipped, habits and focus at a glance.
 
@@ -159,23 +188,44 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 <details>
 <summary><b>Money</b></summary>
 
-- Salary and other income, manual expenses and categories.
-- Overview by week, month, quarter, year or a custom range, with cash flow and "where the money went".
-- Monthly report with spending by day, by category compared with last month, and the biggest expenses.
-- Budgets per category with progress.
-- **Bills** with due dates and an autopay flag, and reminders before they are due.
-- **Savings goals** with progress.
-- Subscriptions with renewal dates and monthly cost.
+Money has twelve tabs:
+
+| Tab | What it does |
+| :--- | :--- |
+| **Overview** | Week, month, quarter, year or custom range; cash flow; where the money went; next 30 days; a "Beyond spending" card |
+| **Net worth** | Bank, cash, FD and loans, plus savings, trades, money owed and asset values, with a monthly history chart |
+| **Report** | Spending by day, by category compared with last month, and the biggest expenses |
+| **Bills** | Due dates, autopay flag and reminders before they are due |
+| **Budgets** | Per-category limits with your own warning level, a "spending too fast" alert, a hint while adding an expense, carry-over, and set-up from your last 3 months |
+| **Savings** | Savings goals with money in and out |
+| **Owed** | Who owes you and who you owe, with pay-back-by dates, part payments and history |
+| **Groups** | Shared spending, for example "Ooty trip". See below |
+| **Trading** | A trading journal (not a broker link). See below |
+| **Income** | Salary and other income |
+| **Expenses** | Manual expenses and categories, including your share of group spending |
+| **Subscriptions** | Renewal dates and monthly cost |
+
+**Groups**
+- Add friends, then type each expense as it happens in one box: `Dinner 1800`, `Petrol 2.4k`, `Hotel 1.2 lakh`. "Paid by" and "Split" stay set between entries.
+- Exact amounts per person and payments between people under "More options".
+- **Settle up** shows the fewest payments that clear everyone. "Move your part to Owed" puts what friends owe you on the Owed list.
+- Your share counts as your own spending in reports and budgets (a switch per group).
+- A "Just me" group keeps your own spending for one thing together, such as a house move.
+
+**Trading**
+- Long or short, in stocks, F&O, crypto, forex, commodities or mutual funds, with charges.
+- Close all or part of a trade. Type the current price for on-paper profit.
+- Booked and on-paper profit, win rate, average win and loss, best and worst trade, profit factor, profit by month and by symbol.
 
 </details>
 
 <details>
-<summary><b>Assets</b></summary>
+<summary><b>Assets and renewals</b></summary>
 
-- Vehicles, appliances, gadgets and documents.
+- Vehicles, appliances, gadgets and documents, with an optional current value for net worth.
 - Maintenance by date and by usage (km, miles, hours, litres or cycles), for example "service every 5,000 km or 6 months".
 - Log meter readings; items show Overdue or Due soon.
-- Warranty, insurance and document expiry reminders.
+- **Renewals** tab: insurance, warranty, driving licence, RC, PUC, passport, AMC and more, grouped into "Next 30 days" and "Later", with reminders and a **Renew** button that rolls the date forward.
 
 </details>
 
@@ -184,8 +234,13 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 
 - Email and password accounts. Each account has its own private data.
 - Offline-first: the app works from local storage and syncs to the server when online.
+- When offline, a bar shows how many changes are waiting, when it last synced, and a **Sync now** button. Files attached offline are queued. On Android, changes are sent in the background once the network is back.
+- Two-level merge, so items added on two phones at the same time both survive.
 - Data from the older browser-only version is moved into the account on first sign-in. A backup copy stays in the browser.
-- Connect a Google account in Settings to sync timed tasks with Google Calendar in both directions.
+- **Google Calendar**, made safe:
+  - Remember writes only to its own "Remember" calendar, never to your main one.
+  - Starts in review mode: you see a preview of what would change before anything is sent.
+  - Pause at any time, undo the last sync, or remove everything Remember added.
 
 > [!IMPORTANT]
 > Google Calendar sync needs a Google OAuth client set up by the app owner. See [Environment variables](#environment-variables).
@@ -193,10 +248,20 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 </details>
 
 <details>
-<summary><b>Notifications and daily brief</b></summary>
+<summary><b>Export and backup</b></summary>
 
-- Web push notifications for tasks, deadlines, bills, maintenance and habits.
-- A morning daily brief with what is on today.
+- **Excel workbook** with up to 16 sheets: tasks, bills, expenses, income, subscriptions, budgets, savings, owed, groups, trading, assets, renewals, habits, goals and net worth. Empty lists are left out.
+- **PDF reports**: month summary, task list and net worth, with the rupee sign.
+- A gentle reminder to back up now and then.
+- The Excel and PDF libraries load only when you export, so the app stays small.
+
+</details>
+
+<details>
+<summary><b>Notifications and morning summary</b></summary>
+
+- Web push notifications for tasks, deadlines, bills, budgets, renewals, maintenance and habits.
+- A morning summary with what is on today and how much money is left this month. Tapping it opens the Today screen.
 - Notifications can be snoozed for an hour or until tomorrow.
 - A server job runs every 15 minutes. Every notification has a key, so it is never sent twice.
 
@@ -206,8 +271,8 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 <summary><b>Installable and fast</b></summary>
 
 - Installable PWA with a service worker; repeat visits load from cache.
-- Preact instead of React at runtime: about 40 KB gzipped first-load JavaScript instead of 127 KB.
-- Lazy-loaded pages and an inline prefetch of account data in `index.html`.
+- Preact instead of React at runtime: about 52 KB gzipped first-load JavaScript (it was 127 KB with React, before all the newer features).
+- Lazy-loaded pages and an inline prefetch of account data in `index.html`. Export libraries (about 170 KB) load only on demand.
 
 | Measurement (phone, Slow 4G, 4x CPU slowdown) | Before | After |
 | :--- | ---: | ---: |
@@ -221,20 +286,26 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 
 ## Screenshots
 
+> [!NOTE]
+> All screenshots use the app's built-in sample data. No real personal data is shown.
+
 ### Desktop
+
+<img src="docs/screenshots/desktop/home.png" alt="Home on desktop" width="100%">
+<p align="center"><sub>Home: plain-words box, month snapshot, goals, budgets to watch, and the Today panel</sub></p>
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/desktop/today.png" alt="Morning summary"><p align="center"><sub>Morning summary from Home</sub></p></td>
 <td width="50%"><img src="docs/screenshots/desktop/calendar.png" alt="Calendar week view"><p align="center"><sub>Calendar, week view with task panel</sub></p></td>
-<td width="50%"><img src="docs/screenshots/desktop/calendar-month.png" alt="Calendar month view"><p align="center"><sub>Calendar, month view</sub></p></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/desktop/tasks.png" alt="Tasks"><p align="center"><sub>Tasks with repeats, deadlines and status</sub></p></td>
-<td><img src="docs/screenshots/desktop/track.png" alt="Habits"><p align="center"><sub>Habits with streaks and heatmap</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/tasks.png" alt="Tasks"><p align="center"><sub>Tasks with repeats, deadlines and status</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/track.png" alt="Habits"><p align="center"><sub>Habits with streaks and heatmap</sub></p></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/desktop/money.png" alt="Money overview"><p align="center"><sub>Money overview with cash flow and budgets</sub></p></td>
-<td><img src="docs/screenshots/desktop/money-report.png" alt="Money report"><p align="center"><sub>Monthly money report</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/money.png" alt="Money overview"><p align="center"><sub>Money overview with cash flow and Beyond spending</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/money-networth.png" alt="Net worth"><p align="center"><sub>Net worth with monthly history</sub></p></td>
 </tr>
 </table>
 
@@ -242,25 +313,51 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 <summary><b>More desktop screenshots</b></summary>
 <br>
 
-| Assets |
-| :---: |
-| <img src="docs/screenshots/desktop/assets.png" alt="Assets with maintenance status" width="100%"> |
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop/money-groups.png" alt="Trip group"><p align="center"><sub>Groups: a trip with quick add and settle up</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/money-trading.png" alt="Trading journal"><p align="center"><sub>Trading journal and stats</sub></p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop/money-owed.png" alt="Money owed"><p align="center"><sub>Owed: who owes you and who you owe</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/money-budgets.png" alt="Budgets"><p align="center"><sub>Budgets with warnings</sub></p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop/goals.png" alt="Goals"><p align="center"><sub>Goals linking savings, tasks and habits</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/renewals.png" alt="Renewals"><p align="center"><sub>Renewals with Renew buttons</sub></p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop/calendar-month.png" alt="Calendar month view"><p align="center"><sub>Calendar, month view</sub></p></td>
+<td width="50%"><img src="docs/screenshots/desktop/money-report.png" alt="Money report"><p align="center"><sub>Monthly money report</sub></p></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/desktop/assets.png" alt="Assets"><p align="center"><sub>Assets with maintenance status</sub></p></td>
+</tr>
+</table>
 
 </details>
 
-### Mobile
+### Phone
 
-| Home | Calendar | Tasks | Habits |
+| Home | Today | Calendar | Tasks |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/mobile/home.png" alt="Home on phone" width="190"> | <img src="docs/screenshots/mobile/calendar.png" alt="Calendar on phone" width="190"> | <img src="docs/screenshots/mobile/tasks.png" alt="Tasks on phone" width="190"> | <img src="docs/screenshots/mobile/track.png" alt="Habits on phone" width="190"> |
+| <img src="docs/screenshots/mobile/home.png" alt="Home on phone" width="190"> | <img src="docs/screenshots/mobile/today.png" alt="Today on phone" width="190"> | <img src="docs/screenshots/mobile/calendar.png" alt="Calendar on phone" width="190"> | <img src="docs/screenshots/mobile/tasks.png" alt="Tasks on phone" width="190"> |
 
 <details>
-<summary><b>More mobile screenshots</b></summary>
+<summary><b>More phone screenshots</b></summary>
 <br>
 
-| Calendar month | Money | Money report | Assets |
+| More sheet | Habits | Money | Net worth |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/mobile/calendar-month.png" alt="Calendar month on phone" width="190"> | <img src="docs/screenshots/mobile/money.png" alt="Money on phone" width="190"> | <img src="docs/screenshots/mobile/money-report.png" alt="Money report on phone" width="190"> | <img src="docs/screenshots/mobile/assets.png" alt="Assets on phone" width="190"> |
+| <img src="docs/screenshots/mobile/more.png" alt="More sheet on phone" width="190"> | <img src="docs/screenshots/mobile/track.png" alt="Habits on phone" width="190"> | <img src="docs/screenshots/mobile/money.png" alt="Money on phone" width="190"> | <img src="docs/screenshots/mobile/money-networth.png" alt="Net worth on phone" width="190"> |
+
+| Trip group | Trading | Renewals | Calendar month |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile/money-groups.png" alt="Trip group on phone" width="190"> | <img src="docs/screenshots/mobile/money-trading.png" alt="Trading on phone" width="190"> | <img src="docs/screenshots/mobile/renewals.png" alt="Renewals on phone" width="190"> | <img src="docs/screenshots/mobile/calendar-month.png" alt="Calendar month on phone" width="190"> |
+
+| Money report | Assets |
+| :---: | :---: |
+| <img src="docs/screenshots/mobile/money-report.png" alt="Money report on phone" width="190"> | <img src="docs/screenshots/mobile/assets.png" alt="Assets on phone" width="190"> |
 
 </details>
 
@@ -271,8 +368,10 @@ Income, budgets, bills, goals, vehicles, appliances, warranties and subscription
 | Layer | Technology |
 | :--- | :--- |
 | Frontend | TypeScript, Preact (through React-compatible aliases), Vite 7 |
-| Styling | Plain CSS (`src/minimal.css` on top of `src/styles.css` and `src/future.css`), Inter via `@fontsource-variable/inter` |
+| Styling | Plain CSS (`src/minimal.css` and `src/motion.css` on top of older theme files, plus a CSS file per page), Inter via `@fontsource-variable/inter` |
 | Spreadsheet import | `read-excel-file` for Excel, built-in CSV parser |
+| Export | `write-excel-file` for Excel, `jspdf` and `jspdf-autotable` for PDF (loaded on demand) |
+| Voice | Browser Web Speech API (`en-IN`), no server |
 | Backend | Vercel Functions in `api/`, using web-standard `Request` and `Response` |
 | Database | Neon serverless Postgres (`@neondatabase/serverless`); PGlite for local development and tests |
 | Notifications | Web Push (`web-push`, VAPID) |
@@ -327,7 +426,7 @@ flowchart LR
 - **One document per user.** Each user's app data is one JSON document in `user_state`, with a revision number so two devices never silently overwrite each other. Small separate tables hold push subscriptions, sent-notification keys, Google links and attachments.
 - **Auth.** Passwords are hashed with scrypt. Sessions use a signed, HTTP-only, secure cookie. Login is rate limited. If `AUTH_SECRET` is not set, a random signing key is created once and kept in `app_config`.
 - **Tables are created automatically** on the first request, so a new Neon database needs no manual setup.
-- **Shared logic.** The core rules live in pure TypeScript in `src/lib/` (reminder engine, schedule, calendar, finance, habits, focus, review, search, auto-schedule). The UI, the server and the tests all use the same code.
+- **Shared logic.** The core rules live in pure TypeScript in `src/lib/`: reminder engine, schedule, calendar, finance and budgets, ledger (owed, groups, trades), net worth, renewals, goals, plain-words parser (`quick.ts`), morning summary (`brief.ts`), export, sync and offline outbox, habits, focus, review, search and auto-schedule. The UI, the server and the tests all use the same code.
 
 <details>
 <summary><b>How a reminder is sent</b></summary>
@@ -369,13 +468,19 @@ remember-app/
 │   └── state.ts              load and save the user's data
 ├── dev/apiPlugin.ts          runs the api/ routes inside the Vite dev server
 ├── docs/screenshots/         desktop/ and mobile/ images for this README
-├── public/                   icons and web app manifest
+├── public/                   icons, web app manifest and shortcut icons
 ├── server-tests/             API tests (run against PGlite)
 ├── src/
 │   ├── lib/                  pure logic and unit tests (*.test.ts)
-│   ├── pages/                Home, Calendar, Tasks, Plans, Track, Money, Assets, More, Login
+│   ├── pages/                Home, Today, Calendar, Tasks, Plans, Track, Goals, Money,
+│   │                         NetWorth, MoneyPeople (Owed, Groups), Trading, Assets,
+│   │                         Renewals, ExportModals, More, Login
 │   ├── App.tsx, Root.tsx     app, navigation, sign-in gate
-│   ├── Shell.tsx             sidebar, Today / Focus panel, now-and-next bar
+│   ├── Shell.tsx             sidebar, phone tab bar and More sheet, Today / Focus panel
+│   ├── QuickAdd.tsx          plain-words box with preview card
+│   ├── voice.tsx             voice entry and mic permission
+│   ├── Guide.tsx, tips.ts    first-run guide and empty-page tips
+│   ├── inputs.tsx            the app's own time, length, date, amount and number inputs
 │   ├── ui.tsx                shared UI pieces and the LineIcon set
 │   ├── minimal.css           current theme (loaded last)
 │   └── main.tsx              entry point
@@ -401,7 +506,7 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints (usually `http://localhost:5173`), create an account, and tap **Show me with sample data** on the Home screen to explore.
+Open the address Vite prints (usually `http://localhost:5173`), create an account, and tap **Try with sample data** in the welcome guide to explore.
 
 To use a real Neon database locally, create a `.env.local` file (ignored by git) and set `DATABASE_URL`. Delete `.local-db/` at any time to start fresh.
 
@@ -460,12 +565,12 @@ The app is hosted on Vercel with the Vite preset (build command `npm run build`,
 npm test
 ```
 
-There are **81 tests** in two groups:
+There are **367 tests** in 22 files:
 
 | Suite | Covers |
 | :--- | :--- |
-| `src/lib/*.test.ts` | Reminder engine, plans and import, calendar, sync, habits, focus, bills, review, search, auto-plan |
-| `server-tests/*.test.ts` | Signup, login, rate limiting, per-user data, push, attachments, cron |
+| `src/lib/*.test.ts` | Reminder engine, plans and import, calendar, sync and offline merge, plain-words parser, voice, morning summary, budgets, ledger (owed, groups, trades), net worth, renewals, goals, Excel and PDF export, guide, inputs, manifest shortcuts |
+| `server-tests/*.test.ts` | Signup, login, rate limiting, per-user data, push, attachments, cron, Google Calendar sync |
 
 Server tests run against PGlite, so they need no database or network.
 
@@ -514,7 +619,7 @@ All routes are under `/api`, return JSON, and use the session cookie.
 | `GET` `PUT` | `/state` | Load or save the user's data document (`409` if another device saved first) |
 | `GET` | `/push/key` | Public VAPID key for subscribing |
 | `POST` | `/push/{action}` | Subscribe, unsubscribe, send a test notification |
-| `GET` `POST` | `/google/{action}` | Status, connect, OAuth callback, sync, disconnect |
+| `GET` `POST` | `/google/{action}` | Status, connect, OAuth callback, preview, start, sync, pause, undo, remove, disconnect |
 | `GET` `POST` `DELETE` | `/attachments` | Task attachments |
 | `GET` | `/cron` | Scheduled job: due reminders and Google sync |
 
@@ -522,7 +627,7 @@ All routes are under `/api`, return JSON, and use the session cookie.
 
 ## Version history
 
-The git history follows the app's real releases; each version is one commit.
+The git history follows the app's real releases. Up to Minimal each version is one commit; after that each change is a pull request.
 
 | Date | Version | Changes |
 | :--- | :--- | :--- |
@@ -535,6 +640,13 @@ The git history follows the app's real releases; each version is one commit.
 | 2026-12-14 | **Accounts** | Email and password accounts, Neon Postgres, offline-first cloud sync. |
 | 2026-12-14 | **Features** | Push reminders, daily brief, auto-plan, Google Calendar sync, habits, focus timer, weekly review, bills, goals, search, service worker, Preact speed-up. |
 | 2026-12-14 | **Minimal** | Sleek, quiet dark redesign: sidebar, Today / Focus panel, now-and-next bar, Inter font, one accent colour. |
+| 2026-12-15 | **Inputs** (#10) | The app's own time, length, date, amount and number inputs. |
+| 2026-12-15 | **Safe Google sync** (#11) | Own calendar, review before sending, pause, undo and remove all. |
+| 2026-12-15 | **No pop-ups** (#12) | The app's own confirm boxes, menus, colour picker and tooltips; motion and fluid sizes. |
+| 2026-12-15 | **Page add buttons** (#13, #14) | Each page has its own add button; switch to a new version right after a deploy. |
+| 2026-12-15 | **People and trading** (#15, #16) | Money tabs Owed, Groups (with "Just me" groups), Savings and Trading. |
+| 2026-12-16 | **Eleven features** (#17) | Plain words, voice, morning summary, shortcuts, smarter budgets, net worth, renewals, goals, offline bar, Excel and PDF export, first-run guide. |
+| 2026-12-16 | **Mobile pass** (#18) | Phone tab bar with More, fitting stats, fading tab rows, matching button labels, fixes at all screen sizes. |
 
 The `pixel-theme` branch keeps an experimental pixel-art design that was never released.
 
@@ -548,10 +660,13 @@ The `pixel-theme` branch keeps an experimental pixel-art design that was never r
 - [x] Accounts and cloud sync
 - [x] Push reminders, habits, focus timer, bills and goals
 - [x] Minimal redesign
+- [x] Owed, trip groups and trading journal
+- [x] Plain words, voice, net worth, renewals, goals, Excel and PDF export
+- [x] Phone tab bar and mobile pass
 - [ ] Finish Google Calendar setup in production (OAuth client and consent screen)
+- [ ] Reminders for money owed by its pay-back date
 - [ ] Share lists and plans with family members
-- [ ] Recurring income and expense rules with automatic entries
-- [ ] Full data export and restore (JSON backup)
+- [ ] Restore from a backup file
 - [ ] Photo capture for receipts and asset documents
 - [ ] Notification actions (mark done, snooze) and home screen widgets
 
