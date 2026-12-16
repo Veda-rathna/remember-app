@@ -396,7 +396,7 @@ export default function Money() {
         <div className="two-col">
           <div className="card enter" style={stagger(4)}>
             <h2 className="sub-title">Cash flow, last 6 months</h2>
-            <div className="flow">
+            {maxFlow <= 1 ? <p className="muted">No income or spending in the last 6 months yet.</p> : <><div className="flow">
               {flow.map((f) => (
                 <div key={f.label} className="flow-col" title={`${f.label}: in ${fmtM(f.inc)}, out ${fmtM(f.out)}`}>
                   <div className="flow-bars">
@@ -407,7 +407,7 @@ export default function Money() {
                 </div>
               ))}
             </div>
-            <div className="legend"><span><i className="lg in" /> Income</span><span><i className="lg out" /> Spending</span></div>
+            <div className="legend"><span><i className="lg in" /> Income</span><span><i className="lg out" /> Spending</span></div></>}
           </div>
           <div className="card enter" style={stagger(5)}>
             <h2 className="sub-title">Where the money went</h2>
@@ -426,7 +426,7 @@ export default function Money() {
                 .sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 10).map((r, k) => (
                   <li key={k} className={`tl-${r.kind}`}><span className="tl-date">{nice(r.date)}</span><span>{r.name}</span><b>{r.kind === 'in' ? '+' : '−'}{fmtM(r.amount)}</b></li>
                 ))}
-              {!expected.length && !upcoming.length && <li className="muted">Nothing scheduled.</li>}
+              {!expected.length && !upcoming.length && <li className="muted tl-empty">No bills or income due in the next 30 days.</li>}
             </ul>
           </div>
           <div className="card enter" style={stagger(7)}>

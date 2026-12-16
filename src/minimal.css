@@ -641,3 +641,9 @@ select option { background: #151518; }
 @media (min-width: 600px) and (max-width: 899px) {
   .stat-strip { flex-wrap: wrap; overflow: visible; row-gap: 14px; }
 }
+
+/* Page blocks always keep a gap between them (the empty card used to sit flush on the cards under it) */
+.empty:not(:last-child) { margin-bottom: 16px; }
+.card + .two-col, .two-col + .card, .two-col + .two-col { margin-top: 14px; }
+.card:not(.stat) + .card:not(.stat):is(.page > *, .fade-in > *) { margin-top: 14px; }
+.timeline li.tl-empty { display: block; background: none; padding-inline: 0; }
