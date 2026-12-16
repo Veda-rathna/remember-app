@@ -13,6 +13,7 @@ import { withDragPush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
+import { visibleAreas } from '../lib/areas'
 import './Calendar.css'
 
 /* ---------- small helpers ---------- */
@@ -116,7 +117,12 @@ export default function CalendarPage() {
 
   const range = useMemo(() => viewRange(view, cursor), [view, cursor])
   const allEvents = useMemo(() => buildEvents(state, range.from, range.to, ref, { showDone }), [state, range.from, range.to, ref, showDone])
-  const visible = useCallback((e: CalEvent) => !(e.categoryId ? hidden.includes('cat:' + e.categoryId) : hidden.includes('kind:' + e.kind)), [hidden])
+  const areaOf = useMemo(() => { const m = new Map<string, string>(); for (const t of state.tasks) if (t.areaId) m.set('task:' + t.id, t.areaId); for (const h of state.habits) if (h.areaId) m.set('habit:' + h.id, h.areaId); return m }, [state.tasks, state.habits])
+  const visible = useCallback((e: CalEvent) => {
+    const a = areaOf.get(e.kind + ':' + e.refId)
+    if (a && hidden.includes('area:' + a)) return false
+    return !(e.categoryId ? hidden.includes('cat:' + e.categoryId) : hidden.includes('kind:' + e.kind))
+  }, [hidden, areaOf])
   const events = useMemo(() => allEvents.filter(visible), [allEvents, visible])
   const byDay = useMemo(() => { const m = new Map<string, CalEvent[]>(); for (const e of events) m.set(e.date, [...(m.get(e.date) ?? []), e]); return m }, [events])
 
@@ -633,6 +639,7 @@ function Sidebar({ cursor, refDate, range, onPick, onChipDown, onOpenTask, dropD
 function CalFilters({ hidden, setHidden, showDone, setShowDone }: { hidden: string[]; setHidden: (v: string[]) => void; showDone: boolean; setShowDone: (v: boolean) => void }) {
   const { state } = useApp()
   const usedCats = state.categories.filter((c) => state.tasks.some((t) => t.categoryId === c.id) || state.subscriptions.some((s) => s.categoryId === c.id))
+  const usedAreas = visibleAreas(state).filter((a) => state.tasks.some((t) => t.areaId === a.id) || state.habits.some((h) => h.areaId === a.id))
   const toggle = (k: string) => setHidden(hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k])
   return (
     <ul className="cal-filters">
@@ -641,6 +648,10 @@ function CalFilters({ hidden, setHidden, showDone, setShowDone }: { hidden: stri
       ))}
       {usedCats.map((c) => (
         <li key={c.id}><label className="check"><input type="checkbox" checked={!hidden.includes('cat:' + c.id)} onChange={() => toggle('cat:' + c.id)} style={{ accentColor: c.color }} />{c.name}</label></li>
+      ))}
+      {usedAreas.length > 0 && <li className="sep"><strong>Areas</strong></li>}
+      {usedAreas.map((a) => (
+        <li key={a.id}><label className="check"><input type="checkbox" checked={!hidden.includes('area:' + a.id)} onChange={() => toggle('area:' + a.id)} style={{ accentColor: a.color }} />{a.name}</label></li>
       ))}
       <li className="sep"><label className="check"><input type="checkbox" checked={showDone} onChange={() => setShowDone(!showDone)} />Show completed</label></li>
     </ul>
