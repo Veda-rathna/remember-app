@@ -9,6 +9,7 @@ import { api, type GoogleStatus, type User } from './lib/sync'
 import { offlineShort, offlineText } from './lib/offline'
 import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, removeQueued } from './lib/outbox'
 import { FocusProvider } from './focusTimer'
+import { PENDING_URL_KEY, URL_ACTIONS } from './lib/urlActions'
 import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
@@ -42,6 +43,7 @@ const IncomeForm = named(loaders.money, 'IncomeForm') as unknown as ComponentTyp
 const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown as ComponentType<{ onClose: () => void }>
 const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
+const Today = lazy(() => import('./pages/Today'))
 
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
 /** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
@@ -63,8 +65,11 @@ const GOOGLE_MSG: Record<string, string> = {
 
 /** Reads ?tab=, ?focus=, ?action= and ?google= (from notifications, home-screen shortcuts and the Google sign-in), then clears them. */
 function takeUrl() {
-  const p = new URLSearchParams(location.search)
-  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), voice: p.get('voice'), google: p.get('google') }
+  // a link opened while signed out was parked by the sign-in screen
+  let pending = ''
+  try { pending = sessionStorage.getItem(PENDING_URL_KEY) ?? ''; sessionStorage.removeItem(PENDING_URL_KEY) } catch { /* ignore */ }
+  const p = new URLSearchParams(location.search || pending)
+  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), voice: p.get('voice'), google: p.get('google'), view: p.get('view') }
   if (location.search) history.replaceState(null, '', '/')
   return out
 }
@@ -76,11 +81,11 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [tab, setTab] = useState<Tab>(fromUrl(start.tab, start.focus) ?? 'home')
   const [focus, setFocus] = useState<string | undefined>(start.focus)
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<AddKind>(start.action === 'quick' ? 'menu' : (['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
+  const [add, setAdd] = useState<AddKind>(start.action === 'quick' ? 'menu' : (URL_ACTIONS.filter((a) => a !== 'quick')).find((a) => a === start.action) ?? null)
   // ?action=quick opens the Add menu with the box focused (and ?voice=1 starts the mic)
   const [quickStart, setQuickStart] = useState(start.action === 'quick' ? { voice: start.voice === '1' } : null)
   useEffect(() => { if (add !== 'menu') setQuickStart(null) }, [add])
-  const [modal, setModal] = useState<ShellModal | null>(null)
+  const [modal, setModal] = useState<ShellModal | null>(start.view === 'today' ? { kind: 'today' } : null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
   const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
@@ -111,6 +116,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type !== 'open') return
       const p = new URL(e.data.url).searchParams
+      if (p.get('view') === 'today') setModal({ kind: 'today' })
       const t = fromUrl(p.get('tab'), p.get('focus') ?? undefined)
       if (t) go(t, p.get('focus') ?? undefined)
     }
@@ -325,6 +331,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
             {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
             {modal?.kind === 'quick' && <QuickModal text={modal.text} onClose={() => setModal(null)} />}
+            {modal?.kind === 'today' && <Today onClose={() => setModal(null)} />}
             {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
           </Suspense>
           {toastMsg && <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo && (() => { toastMsg.undo!(); setToast(null) })} />}

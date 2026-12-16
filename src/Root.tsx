@@ -4,6 +4,7 @@ import { api, type User } from './lib/sync'
 import { clearCache } from './lib/store'
 import { lostChangesBody } from './lib/offline'
 import { clearQueued } from './lib/outbox'
+import { PENDING_URL_KEY } from './lib/urlActions'
 import { ask } from './ui'
 
 const Login = lazy(() => import('./pages/Login'))
@@ -36,6 +37,7 @@ export default function Root() {
   }, [user, onSignedOut])
 
   if (user === undefined) return <Splash error={error} onRetry={check} />
+  if (user === null && location.search) { try { sessionStorage.setItem(PENDING_URL_KEY, location.search) } catch { /* ignore */ } }
   if (user === null) return <Suspense fallback={<Splash />}><Login onSignedIn={signedIn} /></Suspense>
   return <App key={user.id} user={user} onSignedOut={onSignedOut} signOut={signOut} />
 }

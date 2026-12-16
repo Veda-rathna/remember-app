@@ -42,8 +42,8 @@ export function duePushes(raw: Partial<State>, now: Date, sent: Set<string>): Du
   const morning = s.briefMorning ?? '07:30'
   let briefNow = false
   if (morning && min >= toMin(morning) && min < toMin(morning) + 240) {
-    const t = briefText(dailyBrief(st, ref), 'morning', min, s.currency)
-    if (t) { add({ key: `brief:${ref}`, ...t, url: '/?tab=home', tag: 'brief' }); briefNow = !sent.has(`brief:${ref}`) }
+    const t = briefText(dailyBrief(st, ref), 'morning', min, s.currency, s.briefMoney !== false)
+    if (t) { add({ key: `brief:${ref}`, ...t, url: '/?view=today', tag: 'brief' }); briefNow = !sent.has(`brief:${ref}`) }
   }
 
   // 3. day reminders (due, overdue, renewals, service, budgets), from the brief time until 10 PM

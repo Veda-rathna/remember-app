@@ -47,6 +47,10 @@ export function NotifySettings() {
             <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
               <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>
           </Field>
+          <Field label="Money in the summary" hint="Money left this month in the morning brief">
+            <span className="time-toggle"><input type="checkbox" aria-label="Show money in the morning summary" checked={s.briefMoney !== false} onChange={(e) => update((d) => { d.settings.briefMoney = e.target.checked })} />
+              <span>Show money in the morning summary</span></span>
+          </Field>
           <Field label="Evening nudge" hint="What is still left today (optional)">
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
               <TimeInput label="Evening nudge time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} /></span>

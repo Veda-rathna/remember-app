@@ -47,7 +47,7 @@ export function usePageAdd(label: string | null, run: () => void) {
   // only clear our own entry: the next page may already have set its own
   useEffect(() => () => setPageAdd?.((cur) => (cur?.owner === owner ? null : cur)), [owner, setPageAdd])
 }
-export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number } | { kind: 'quick'; text: string }
+export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number } | { kind: 'quick'; text: string } | { kind: 'today' }
 export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'settings' | 'notifications'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
