@@ -1,5 +1,5 @@
 // The empty data document and a normaliser that fills in fields added in later versions.
-import type { Category, State } from './types.js'
+import type { Category, Renewal, State } from './types.js'
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'vehicle', name: 'Vehicle', color: '#1f77b4' },
@@ -35,12 +35,35 @@ export function emptyState(): State {
     trades: [],
     reviews: [],
     notifications: [],
+    renewals: [],
+    accounts: [],
+    netWorthSnaps: [],
+    goals: [],
     settings: { currency: 'INR', taskReminders: [0], subReminders: [7, 1], dismissedWarranty: [], onboarded: false },
   }
 }
 
+const LISTS = ['categories', 'tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'notifications', 'renewals', 'accounts', 'netWorthSnaps', 'goals'] as const
+
 export function normalize(s: Partial<State> | null | undefined): State {
   if (!s) return emptyState()
-  return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings } } as State
+  const base = emptyState()
+  const out = { ...base, ...s, settings: { ...base.settings, ...s.settings } } as State
+  const o = out as unknown as Record<string, unknown>
+  const b = base as unknown as Record<string, unknown>
+  for (const k of LISTS) if (!Array.isArray(o[k])) o[k] = b[k]
+  if (!Array.isArray(out.settings.dismissedWarranty)) out.settings.dismissedWarranty = []
+  // warranties become renewals (once; the asset keeps its date)
+  const have = new Set(out.renewals.map((r) => r.id))
+  const added: Renewal[] = []
+  for (const a of out.assets) {
+    const id = `warranty-${a.id}`
+    if (!a.warrantyUntil || have.has(id)) continue
+    added.push({
+      id, title: `${a.name} warranty`, kind: 'warranty', assetId: a.id, expires: a.warrantyUntil, reminders: [30, 7, 1], history: [],
+      ...(out.settings.dismissedWarranty.includes(a.id) ? { notRenewing: true } : {}), createdAt: a.purchaseDate ?? a.warrantyUntil,
+    })
+  }
+  if (added.length) out.renewals = [...out.renewals, ...added]
+  return out
 }
-

@@ -20,7 +20,7 @@ const wdName = (d: string) => WD_SHORT[(dow(d) + 6) % 7]
 const SNAP = 15
 const snap = (n: number) => Math.round(n / SNAP) * SNAP
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
-const KIND_LABEL: Record<CalKind, string> = { task: 'Tasks', habit: 'Habits', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets' }
+const KIND_LABEL: Record<CalKind, string> = { task: 'Tasks', habit: 'Habits', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets', renewal: 'Renewals', goal: 'Goals', account: 'Accounts' }
 
 function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => { try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : init } catch { return init } })

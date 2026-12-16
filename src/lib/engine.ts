@@ -4,7 +4,7 @@ import { budgetInfo } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
 import type {
-  Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
+  Asset, AppNotification, Completion, ItemKind, Renewal, Schedule, State, Subscription, Task,
 } from './types.js'
 
 export type Status = 'overdue' | 'due' | 'soon' | 'ok' | 'none'
@@ -191,6 +191,21 @@ export function monthlyEquivalent(s: Subscription): number {
   return (s.amount / perDay) * 30.4375
 }
 
+/* ---------- Renewals ---------- */
+
+/** Days until it expires (negative = already expired) and whether it is within its longest reminder window. */
+export function renewalStatus(r: Pick<Renewal, 'expires' | 'reminders'>, ref = today()): { days: number; state: 'expired' | 'soon' | 'ok' } {
+  const days = diffDays(ref, r.expires)
+  if (days < 0) return { days, state: 'expired' }
+  const window = Math.max(0, ...(r.reminders ?? []))
+  return { days, state: days <= window ? 'soon' : 'ok' }
+}
+
+const renewalTitle = (title: string, days: number) =>
+  days < 0 ? `${title} expired` : days === 0 ? `${title} expires today` : `${title} expires in ${days} day${days === 1 ? '' : 's'}`
+
+const hasWarrantyRenewal = (st: State, assetId: string) => (st.renewals ?? []).some((r) => r.id === `warranty-${assetId}`)
+
 /* ---------- Unified items for the dashboard ---------- */
 
 export interface Item {
@@ -245,13 +260,23 @@ export function allItems(st: State, ref = today()): Item[] {
     })
   }
   for (const a of st.assets) {
-    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id)) continue
+    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id) || hasWarrantyRenewal(st, a.id)) continue
     const n = diffDays(ref, a.warrantyUntil)
     if (n < -30) continue
     out.push({
       key: `warranty:${a.id}`, kind: 'warranty', id: a.id, title: `${a.name} warranty ${n < 0 ? 'ended' : 'ends'}`,
       detail: 'Warranty', date: a.warrantyUntil,
       status: n < 0 ? 'overdue' : n === 0 ? 'due' : n <= 30 ? 'soon' : 'ok',
+    })
+  }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing) continue
+    const rs = renewalStatus(r, ref)
+    if (rs.days < -30) continue
+    out.push({
+      key: `renewal:${r.id}`, kind: 'renewal', id: r.id, title: renewalTitle(r.title, rs.days),
+      detail: 'Renewal', date: r.expires, snoozedUntil: r.snoozedUntil, amount: r.cost,
+      status: rs.state === 'expired' ? 'overdue' : rs.days === 0 ? 'due' : rs.state === 'soon' ? 'soon' : 'ok',
     })
   }
   for (const i of st.incomes ?? []) {
@@ -348,8 +373,15 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   for (const i of st.incomes ?? []) {
     if (i.active && i.nextDate && i.nextDate <= ref) push(`inc:${i.id}:${i.nextDate}`, 'income', i.id, `${i.name} due today`, 'Mark it received when it arrives')
   }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing || (r.snoozedUntil && r.snoozedUntil > ref)) continue
+    const n = diffDays(ref, r.expires)
+    if (n < 0) { push(`ren:${r.id}:${r.expires}:expired`, 'renewal', r.id, renewalTitle(r.title, n), `Expired ${r.expires}`); continue }
+    offsetsFire(r.expires, r.reminders ?? [], (o) =>
+      push(`ren:${r.id}:${r.expires}:${o}`, 'renewal', r.id, renewalTitle(r.title, n), `Expires ${r.expires}`))
+  }
   for (const a of st.assets) {
-    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id)) continue
+    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id) || hasWarrantyRenewal(st, a.id)) continue
     const n = diffDays(ref, a.warrantyUntil)
     if (n >= 0 && n <= 30) push(`war:${a.id}:${a.warrantyUntil}`, 'warranty', a.id, `${a.name} warranty ends soon`, `Ends ${a.warrantyUntil}`)
   }

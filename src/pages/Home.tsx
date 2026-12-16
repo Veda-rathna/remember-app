@@ -48,7 +48,7 @@ export function HealthCard() {
   )
 }
 
-const KIND_ICON: Record<Item['kind'], LineName> = { task: 'check', maintenance: 'wrench', subscription: 'repeat', warranty: 'shield', income: 'income', budget: 'chart' }
+const KIND_ICON: Record<Item['kind'], LineName> = { task: 'check', maintenance: 'wrench', subscription: 'repeat', warranty: 'shield', income: 'income', budget: 'chart', renewal: 'repeat', goal: 'target', account: 'bank' }
 
 export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void }) {
   const [open, setOpen] = useState(false)

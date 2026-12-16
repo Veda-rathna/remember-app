@@ -79,6 +79,32 @@ const isIdList = (v: unknown): v is Item[] =>
   Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as Item).id === 'string')
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Lists of items with ids are merged item by item, number maps (like Habit.log) key by key, anything else takes this device's value if it changed it. */
+function mergeItem(base: Item, local: Item, server: Item): Item {
+  const B = base as unknown as Record<string, unknown>, L = local as unknown as Record<string, unknown>, S = server as unknown as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(S), ...Object.keys(L)])) {
+    const bv = B[k], lv = L[k], sv = S[k]
+    let v: unknown
+    if (same(lv, sv)) v = lv
+    else if (Array.isArray(lv) && Array.isArray(sv) && lv.length + sv.length > 0 && isIdList(lv) && isIdList(sv)) v = mergeList(isIdList(bv) ? bv : [], lv, sv)
+    else if (isPlain(lv) && isPlain(sv) && Object.values({ ...lv, ...sv }).every((x) => typeof x === 'number')) {
+      const bm = isPlain(bv) ? bv : {}
+      const m: Record<string, number> = {}
+      for (const key of new Set([...Object.keys(lv), ...Object.keys(sv)])) {
+        const lc = !same(lv[key], bm[key]), sc = !same(sv[key], bm[key])
+        const val = lc && sc ? Math.max(Number(lv[key] ?? 0), Number(sv[key] ?? 0)) : lc ? lv[key] : sc ? sv[key] : bm[key]
+        if (val !== undefined) m[key] = val as number
+      }
+      v = m
+    } else v = !same(lv, bv) ? lv : sv
+    if (v !== undefined) out[k] = v
+  }
+  return out as unknown as Item
+}
+
 function mergeList(base: Item[], local: Item[], server: Item[]): Item[] {
   const b = new Map(base.map((x) => [x.id, x]))
   const l = new Map(local.map((x) => [x.id, x]))
@@ -88,8 +114,12 @@ function mergeList(base: Item[], local: Item[], server: Item[]): Item[] {
     return true
   }).map((x) => {
     const mine = l.get(x.id)
+    const was = b.get(x.id)
+    if (!mine || same(mine, was)) return x
+    // both devices changed it: combine field by field instead of losing one side
+    if (was && !same(was, x)) return mergeItem(was, mine, x)
     // keep this device's version of items it changed
-    return mine && !same(mine, b.get(x.id)) ? mine : x
+    return mine
   })
   const have = new Set(out.map((x) => x.id))
   // add items created on this device; keep this device's order for them
