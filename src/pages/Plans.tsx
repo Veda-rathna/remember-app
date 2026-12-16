@@ -269,7 +269,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
           <button className="btn ghost sm" disabled={!find} onClick={() => { const r = findReplace(rows, frCol, find, repl, sel); setRows(r.rows); toast(`${r.count} replaced`) }}>Replace</button>
         </div>
         <div className="bulk-group">
-          <button className="btn ghost sm" onClick={() => setRows((rs) => [...rs, blankRow({ day: String(rs.length + 1) })])}>+ Row</button>
+          <button className="btn ghost sm" onClick={() => setRows((rs) => [...rs, blankRow({ day: String(rs.length + 1) })])}><LineIcon name="plus" size={16} /> Row</button>
           <button className="btn ghost sm" disabled={!sel.size} onClick={() => setRows((rs) => rs.flatMap((r) => (sel.has(r.id) ? [r, { ...r, id: crypto.randomUUID?.() ?? String(Math.random()) }] : [r])))}>Duplicate</button>
           <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(-1)} aria-label="Move up"><LineIcon name="up" size={18} /></button>
           <button className="btn ghost sm" disabled={!sel.size} onClick={() => move(1)} aria-label="Move down"><LineIcon name="down" size={18} /></button>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -12,7 +12,7 @@ import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
 const NetWorthView = lazy(() => import('./NetWorth'))
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -296,9 +296,9 @@ function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPe
         </span>
       ) : (
         <span className="period-nav">
-          <button className="btn ghost sm" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}>‹</button>
+          <button className="btn ghost sm" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={16} /></button>
           <b>{nice(range.from, true)} – {nice(range.to, true)}</b>
-          <button className="btn ghost sm" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}>›</button>
+          <button className="btn ghost sm" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={16} /></button>
         </span>
       )}
     </div>
@@ -372,11 +372,13 @@ export default function Money() {
   const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useScrollEdges(tabsRef, view)
 
   return (
     <div className="page">
       <div className="toolbar sticky-tools">
-        <div className="tabs scroll-x" role="tablist">
+        <div className="tabs scroll-x" role="tablist" aria-label="Money sections" ref={tabsRef}>
           {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }}>{l}</button>)}
         </div>
       </div>

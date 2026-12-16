@@ -198,7 +198,7 @@ export default function Tasks() {
             </Select>
           )}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
-          <button className="btn ghost" onClick={() => setExporting(true)}><LineIcon name="download" size={18} /> Export</button>
+          <button className="btn ghost export-btn" onClick={() => setExporting(true)} aria-label="Export tasks" title="Export tasks"><LineIcon name="download" size={18} /><span className="btn-text"> Export</span></button>
         </>}
       </div>
       {tab !== 'plans' && tags.length > 0 && (

@@ -1,10 +1,10 @@
 // App shell pieces for the minimal layout: left sidebar, right "Today / Focus" panel,
 // and the bottom "now and next" bar with the focus timer controls.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { fmtClock, lengthMs } from './lib/focus'
 import { useFocus } from './focusTimer'
 import BriefCard from './pages/Brief'
-import { LineIcon, useApp, type LineName, type Tab } from './ui'
+import { Layer, LineIcon, useApp, useDialog, useExitAnimation, type LineName, type Tab } from './ui'
 
 export const TABS: { id: Tab; label: string; icon: LineName; nav?: false }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -83,16 +83,55 @@ export function SideNav({ tab, onPrefetch }: { tab: Tab; onPrefetch: (t: Tab) =>
 
 /* ---------- Phone tab bar ---------- */
 
+/** On narrow phones these stay in the bar; the rest move into the "More" sheet. */
+const PHONE_MAIN: Tab[] = ['home', 'calendar', 'tasks', 'money']
+const MORE_HINT: Partial<Record<Tab, string>> = {
+  track: 'Habits, goals, focus timer and week review',
+  assets: 'Bike, car, appliances and renewals',
+  settings: 'Account, alerts, categories and backups',
+}
+
 export function TabBar({ tab }: { tab: Tab }) {
   const { go } = useApp()
+  const [more, setMore] = useState(false)
+  const extra = TABS.filter((t) => t.nav !== false && !PHONE_MAIN.includes(t.id))
+  const inMore = extra.some((t) => t.id === tab)
   return (
-    <nav className="tabbar" aria-label="Main">
-      {TABS.filter((t) => t.nav !== false).map((t) => (
-        <button key={t.id} className={tab === t.id ? 'tb on' : 'tb'} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-          <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
+    <>
+      <nav className="tabbar" aria-label="Main">
+        {TABS.filter((t) => t.nav !== false).map((t) => (
+          <button key={t.id} className={`tb${tab === t.id ? ' on' : ''}${PHONE_MAIN.includes(t.id) ? '' : ' tb-extra'}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+            <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
+          </button>
+        ))}
+        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} onClick={() => setMore(true)}>
+          <LineIcon name="more" size={22} /><span>{inMore ? extra.find((t) => t.id === tab)!.label : 'More'}</span>
         </button>
-      ))}
-    </nav>
+      </nav>
+      {more && <MoreSheet tab={tab} items={extra} onPick={(t) => { setMore(false); go(t) }} onClose={() => setMore(false)} />}
+    </>
+  )
+}
+
+function MoreSheet({ tab, items, onPick, onClose }: { tab: Tab; items: typeof TABS; onPick: (t: Tab) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLDivElement>(null)
+  useDialog(ref, onClose)
+  useExitAnimation(back)
+  return (
+    <Layer>
+      <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="sheet more-sheet" role="dialog" aria-modal="true" aria-label="More pages" ref={ref} tabIndex={-1}>
+          <h2>More</h2>
+          {items.map((t, i) => (
+            <button key={t.id} className={tab === t.id ? 'sheet-btn more-item on enter' : 'sheet-btn more-item enter'} style={{ ['--i' as string]: i }} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onPick(t.id)}>
+              <b><LineIcon name={t.icon} size={18} /> {t.label}</b><span>{MORE_HINT[t.id]}</span>
+            </button>
+          ))}
+          <button className="btn ghost" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </Layer>
   )
 }
 

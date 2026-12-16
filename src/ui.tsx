@@ -110,6 +110,34 @@ export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () 
 }
 
 /**
+ * For a sideways-scrolling row (like Money's tabs): fades the edge that has more
+ * behind it, so people can see the row scrolls, and keeps the selected item in view.
+ */
+export function useScrollEdges(ref: React.RefObject<HTMLElement | null>, selected?: unknown) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const set = () => {
+      el.classList.toggle('more-start', el.scrollLeft > 4)
+      el.classList.toggle('more-end', el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+    }
+    set()
+    el.addEventListener('scroll', set, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set)
+    ro?.observe(el)
+    return () => { el.removeEventListener('scroll', set); ro?.disconnect() }
+  }, [ref])
+  useEffect(() => {
+    const el = ref.current
+    const on = el?.querySelector<HTMLElement>('[aria-selected=true], .on')
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return
+    const l = on.offsetLeft - el.offsetLeft, r = l + on.offsetWidth
+    if (l < el.scrollLeft + 24) el.scrollTo({ left: Math.max(0, l - 24), behavior: 'smooth' })
+    else if (r > el.scrollLeft + el.clientWidth - 24) el.scrollTo({ left: r - el.clientWidth + 24, behavior: 'smooth' })
+  }, [ref, selected])
+}
+
+/**
  * Renders dialogs straight into <body>, so they always cover the whole window.
  * Inside the page they could get trapped by an animated parent (a transform makes
  * `position: fixed` follow that parent instead of the window) and end up clipped.
