@@ -523,3 +523,13 @@ select option { background: #151518; }
 @keyframes mic-ring { from { transform: scale(1); opacity: .8; } to { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mic-btn.on::after { animation: none; transform: scale(1.15); opacity: .6; } }
 @media (max-width: 420px) { .quick-fields { grid-template-columns: minmax(0, 1fr); } }
+/* Budgets: watch shelf, pace tag, suggestions, expense hint */
+.watch-shelf { display: grid; gap: 4px; }
+.watch-row { display: grid; grid-template-columns: minmax(80px, 140px) 1fr auto; align-items: center; gap: 12px; min-height: 44px; width: 100%; text-align: left; font-size: 14px; }
+.watch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-left { color: var(--muted, #8a8a93); font-size: 13px; white-space: nowrap; }
+.pace-tag { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--warn); }
+.budget-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.suggest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.suggest-row { display: grid; gap: 6px; }
+.budget-hint { margin: 4px 0 8px; }

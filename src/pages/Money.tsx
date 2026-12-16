@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
-import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
+import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import { MicButton } from '../MicButton'
 import { GroupsView, OwedView } from './MoneyPeople'
@@ -133,6 +133,9 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
   const { state, update, toast } = useApp()
   const [e, setE] = useState<ManualExpense>(expense ?? { id: uid(), date: today(), amount: 0, categoryId: 'food', ...initial })
   const set = (p: Partial<ManualExpense>) => setE((x) => ({ ...x, ...p }))
+  const hint = !expense && e.amount > 0 ? budgetHint(state, e.categoryId ?? '', e.amount) : null
+  const cur = state.settings.currency
+  const catName = state.categories.find((c) => c.id === e.categoryId)?.name ?? hint?.name
   return (
     <Modal title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}
       footer={<>
@@ -157,6 +160,9 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
           <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>
         ))}
       </div>
+      {hint && (hint.over
+        ? <p className="small neg budget-hint">This puts {catName} {money(-hint.after, cur)} over budget</p>
+        : <p className="small muted budget-hint">{hint.name} budget: {money(hint.left, cur)} left, {hint.daysLeft} {hint.daysLeft === 1 ? 'day' : 'days'} to go</p>)}
       <div className="grid2">
         <Field label="Date"><DateInput past value={e.date} onChange={(v) => v && set({ date: v })} /></Field>
         <Field label="Note"><input value={e.note ?? ''} onChange={(x) => set({ note: x.target.value || undefined })} placeholder="e.g. Vegetables" /></Field>
@@ -187,7 +193,7 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         }}>Save</button></>}>
       <Field label="Time period">
         <div className="seg">
-          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} aria-pressed={b.period === p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
+          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} aria-pressed={b.period === p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, rollover: p === 'month' ? b.rollover : undefined, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
         </div>
       </Field>
       {b.period === 'custom' && (
@@ -204,7 +210,13 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         <Field label="Limit"><AmountInput currency={state.settings.currency} value={b.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       </div>
       <Field label="Name (optional)"><input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Diwali shopping" /></Field>
-      <p className="hint">You'll get an alert at 80% and when the limit is crossed. Spending counts expenses you add, services, paid bills and subscription payments.</p>
+      <div className="grid2">
+        <Field label="Warn me at"><Select value={String(Math.round((b.warnAt ?? 0.8) * 100))} onChange={(e) => set({ warnAt: Number(e.target.value) / 100 })}>
+          {[50, 60, 70, 80, 90, 95].map((n) => <option key={n} value={n}>{n}%</option>)}
+        </Select></Field>
+      </div>
+      {b.period === 'month' && <label className="check"><input type="checkbox" checked={!!b.rollover} onChange={(e) => set({ rollover: e.target.checked || undefined })} /> Carry over unspent money to next month</label>}
+      <p className="hint">You'll get an alert at {Math.round((b.warnAt ?? 0.8) * 100)}% and when the limit is crossed. Spending counts expenses you add, services, paid bills and subscription payments.</p>
     </Modal>
   )
 }
@@ -218,15 +230,46 @@ function BudgetCard({ b, i, onOpen }: { b: Budget; i: number; onOpen: () => void
     <button className={`card budget-card lift enter b-${tone}`} style={stagger(i)} onClick={onOpen}>
       <Ring pct={info.pct} tone={tone} size={92}><b>{Math.round(info.pct * 100)}%</b><small>used</small></Ring>
       <span className="budget-body">
-        <span className="budget-name">{b.name}</span>
+        <span className="budget-name">{b.name}{paceOver(info) && <span className="pace-tag">Spending too fast</span>}</span>
         <span className="muted small">{PERIOD_LABEL[b.period]} · {nice(info.range.from)} to {nice(info.range.to)}</span>
-        <span className="budget-nums"><b><AnimatedNumber value={info.spent} format={(n) => money(n, cur)} /></b> <span className="muted">of {money(b.amount, cur)}</span></span>
+        <span className="budget-nums"><b><AnimatedNumber value={info.spent} format={(n) => money(n, cur)} /></b> <span className="muted">of {money(info.limit, cur)}</span>{info.carried > 0 && <span className="muted small"> ({money(b.amount, cur)} + {money(info.carried, cur)} carried over)</span>}</span>
         <span className={`small ${info.left < 0 ? 'neg' : ''}`}>
           {info.left >= 0 ? `${money(info.left, cur)} left · ${money(Math.round(info.perDay), cur)}/day for ${info.daysLeft} days` : `${money(-info.left, cur)} over budget`}
         </span>
-        {info.state !== 'over' && info.projected > b.amount && <span className="small warn-text">At this pace: {money(Math.round(info.projected), cur)} by {nice(info.range.to)}</span>}
+        {info.state !== 'over' && info.projected > info.limit && <span className="small warn-text">At this pace: {money(Math.round(info.projected), cur)} by {nice(info.range.to)}</span>}
       </span>
     </button>
+  )
+}
+
+function SuggestBudgets({ onClose }: { onClose: () => void }) {
+  const { state, update, toast } = useApp()
+  const cur = state.settings.currency
+  const { rows, fullMonths } = useMemo(() => suggestBudgets(state), [state])
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.categoryId, !r.hasBudget])))
+  const [amt, setAmt] = useState<Record<string, number>>(() => Object.fromEntries(rows.map((r) => [r.categoryId, r.suggested])))
+  const picked = rows.filter((r) => on[r.categoryId] && (amt[r.categoryId] ?? 0) > 0)
+  return (
+    <Modal title="Set up from my spending" onClose={onClose}
+      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
+        {fullMonths >= 1 && <button className="btn primary" disabled={!picked.length} onClick={() => {
+          update((d) => { for (const r of picked) d.budgets.push({ id: uid(), name: r.name, categoryId: r.categoryId, amount: amt[r.categoryId], period: 'month', createdAt: today() }) })
+          toast(`${picked.length} budget${picked.length > 1 ? 's' : ''} created`); onClose()
+        }}>Create {picked.length} {picked.length === 1 ? 'budget' : 'budgets'}</button>}</>}>
+      {fullMonths < 1 ? <p className="muted">Add expenses for a month first, then Remember can suggest budgets.</p>
+        : !rows.length ? <p className="muted">No category has enough spending to suggest a budget yet.</p>
+        : <>
+          <p className="hint">Based on your average over the last {fullMonths} full {fullMonths === 1 ? 'month' : 'months'}. Change any amount before you create them.</p>
+          <ul className="suggest-list">
+            {rows.map((r) => (
+              <li key={r.categoryId} className="suggest-row">
+                <label className="check"><input type="checkbox" checked={!!on[r.categoryId]} onChange={(e) => setOn((x) => ({ ...x, [r.categoryId]: e.target.checked }))} aria-label={`Budget for ${r.name}`} /> <span><b>{r.name}</b><span className="muted small"> · you spend about {money(Math.round(r.avg), cur)}/month{r.hasBudget ? ' · has a budget' : ''}</span></span></label>
+                <AmountInput currency={cur} value={amt[r.categoryId] || undefined} onChange={(v) => setAmt((x) => ({ ...x, [r.categoryId]: v ?? 0 }))} />
+              </li>
+            ))}
+          </ul>
+        </>}
+    </Modal>
   )
 }
 
@@ -265,9 +308,11 @@ export default function Money() {
   const [view, setView] = useState<View>('overview')
   const [edit, setEdit] = useState<null | { sub?: Subscription } | { income?: IncomeSource } | { expense?: ManualExpense } | { budget?: Budget }>(null)
   const [period, setPeriod] = useState<BudgetPeriod>('month')
+  const [suggesting, setSuggesting] = useState(false)
   const [range, setRange] = useState<Range>(periodRange('month'))
   const cur = state.settings.currency
   const ref = today()
+  const sortedBudgets = useMemo(() => [...state.budgets].sort((x, y) => budgetInfo(state, y).pct - budgetInfo(state, x).pct), [state])
 
   useEffect(() => {
     if (!focus) return
@@ -282,7 +327,7 @@ export default function Money() {
     const gx = state.groups?.find((g) => g.expenses.some((x) => x.id === focus))
     if (gx) { setView('groups'); setGroupId(gx.id) }
     if (state.trades?.some((x) => x.id === focus)) setView('trading')
-    if (focus === 'bills' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals') setView(focus)
+    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -395,8 +440,11 @@ export default function Money() {
       </>}
 
       {view === 'budgets' && (state.budgets.length === 0
-        ? <Empty title="No budgets yet"><p>Set a spending limit for a week, month, quarter, year or your own dates, for all spending or one category.</p><button className="btn primary" onClick={add}>Create a budget</button></Empty>
-        : <div className="budget-grid">{state.budgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>)}
+        ? <Empty title="No budgets yet"><p>Set a spending limit for a week, month, quarter, year or your own dates, for all spending or one category.</p><button className="btn primary" onClick={add}>Create a budget</button> <button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></Empty>
+        : <>
+          <div className="budget-tools"><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
+          <div className="budget-grid">{sortedBudgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>
+        </>)}
 
       {view === 'income' && <>
         <div className="cards">
@@ -494,6 +542,7 @@ export default function Money() {
       {edit && 'sub' in edit && <SubscriptionForm sub={edit.sub} onClose={() => setEdit(null)} />}
       {edit && 'income' in edit && <IncomeForm income={edit.income} onClose={() => setEdit(null)} />}
       {edit && 'expense' in edit && <ExpenseForm expense={edit.expense} onClose={() => setEdit(null)} />}
+      {suggesting && <SuggestBudgets onClose={() => setSuggesting(false)} />}
       {edit && 'budget' in edit && <BudgetForm budget={edit.budget} onClose={() => setEdit(null)} />}
     </div>
   )
