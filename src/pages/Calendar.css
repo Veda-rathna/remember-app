@@ -221,7 +221,7 @@
 }
 /* narrow week columns on phones: let titles wrap instead of clipping */
 .tg-narrow .ev { padding: 2px 2px 2px 4px; font-size: 10.5px; border-left-width: 2px; }
-.tg-narrow .ev b { white-space: normal; word-break: break-word; line-height: 1.15; font-weight: 500; }
+.tg-narrow .ev b { display: block; flex: none; white-space: normal; word-break: normal; overflow-wrap: anywhere; line-height: 1.15; font-weight: 500; }
 .tg-narrow .ev b .line-icon, .tg-narrow .ev span { display: none; }
 .tg-narrow .ev.short b { white-space: nowrap; }
 .tg-narrow .chip-ev { font-size: 10.5px; padding: 1px 3px; border-left-width: 2px; }
@@ -255,7 +255,8 @@
   .calx-bar .calx-views .seg { flex: 1; }
 }
 .calx-row2 .calx-views { flex: 1; min-width: 0; }
-.calx-row2 .calx-views .seg { flex: 1; padding: 0; min-height: 36px; font-size: 12.5px; }
+.calx-row2 .calx-views .seg { flex: 1 1 0; min-width: 0; padding: 0; min-height: 36px; font-size: 12.5px; }
+@media (max-width: 400px) { .calx-row2 .calx-views .seg { font-size: 12px; } }
 .calx-new { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; flex: none; }
 @media (max-width: 699px) { .calx-new { width: 44px; padding: 0; justify-content: center; } }
 .calx-bar .cal-search-wrap { width: 220px; border-radius: 10px; min-height: 40px; }

@@ -220,7 +220,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                     {i.late && <small className="warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</small>}
                   </span>
                 </button>
-                <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}>+ Add money</button><button className="btn ghost sm" onClick={() => setDep({ g, out: true })}>Take out</button></div>
+                <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><button className="btn ghost sm" onClick={() => setDep({ g, out: true })}>Take out</button></div>
               </div>
             )
           })}

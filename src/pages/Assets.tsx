@@ -233,7 +233,7 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
         </div>
         <div className="head-actions">
           {asset.meterUnit && <button className="btn primary" onClick={() => setModal('reading')}>Log reading</button>}
-          <button className="btn ghost" onClick={() => setModal('task')}>+ Task</button>
+          <button className="btn ghost" onClick={() => setModal('task')}><LineIcon name="plus" size={16} /> Task</button>
           <button className="btn ghost" onClick={() => setModal('edit')}>Edit</button>
           <button className="btn danger ghost" onClick={async () => {
             if (!(await ask({ title: `Delete ${asset.name}?`, body: 'Its schedules and service history are deleted too. Linked tasks are kept.', ok: 'Delete', danger: true }))) return
