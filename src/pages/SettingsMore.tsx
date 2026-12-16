@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
 import { Field, LineIcon, Modal, useApp, ask } from '../ui'
+import { ratioLine } from '../lib/estimates'
 import { NumberInput, Select, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -55,6 +56,7 @@ export function NotifySettings() {
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
               <TimeInput label="Evening nudge time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} /></span>
           </Field>
+          <Field label="Finish tasks this many days before the deadline"><NumberInput min={0} max={30} unit="days" value={s.bufferDays ?? 2} onChange={(v) => update((d) => { d.settings.bufferDays = v ?? 0 })} /></Field>
           <Field label="Timed tasks: alert before"><NumberInput min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} /></Field>
         </div>
         <p className="hint">Alerts are checked every 15 minutes, in your time zone ({s.timezone ?? 'detecting'}). Nothing is sent between 10 PM and 7 AM except timed tasks you scheduled then.</p>
@@ -253,6 +255,19 @@ export function AppSettings() {
       <h3 className="sub-title">Net worth</h3>
       <div className="card">
         <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
+      </div>
+      <h3 className="sub-title">Life areas</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /> Nudge me about neglected life areas</label>
+      </div>
+      <h3 className="sub-title">Reports</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /> Send me a monthly review on the 1st</label>
+      </div>
+      <h3 className="sub-title">Auto-plan</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={!!s.estimatePad} onChange={(e) => update((d) => { d.settings.estimatePad = e.target.checked })} /> Stretch Auto-plan lengths by how long tasks really take</label>
+        {ratioLine(state) && <small className="muted">{ratioLine(state)}</small>}
       </div>
       <h3 className="sub-title">Voice</h3>
       <div className="card">

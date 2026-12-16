@@ -1,19 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
+import TaskBlockers from './TaskBlockers'
+import { AreaDot, AreaSelect } from '../AreaBits'
+import { blockerLine, dropBlocker, notifyDone } from '../lib/blocking'
+import { openBlockers } from '../lib/taskflow'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 import { GoalChip, GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
+import { TaskSteps, CardSteps } from '../TaskSteps'
+import { InboxTools } from './Inbox'
+import { TASK_TABS, bringBack, inboxCount, listFor, waitingCount, waitingLine, type TaskTab } from '../lib/inbox'
+import TaskWaiting, { WaitingAction } from './TaskWaiting'
+import { aimDate, bufferOf, bufferState } from '../lib/buffer'
+import { moveTask, pushCount } from '../lib/taskflow'
+import { describePush } from '../lib/pushes'
+import { offerAfterPush } from '../PushOffer'
+import { ActualTime } from './ActualTime'
+import { focusMinutesFor } from '../lib/estimates'
+import { SaveAsTemplate, TemplatePicker } from './Templates'
+import { criticalTasks, scoreTask } from '../lib/critical'
+import { CritMark } from '../CritMark'
+import { visibleAreas } from '../lib/areas'
+import AreaPage from './AreaPage'
+import './area.css'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
-  const { state, update, toast } = useApp()
+  const { state, update, toast, go } = useApp()
   const [t, setT] = useState<Task>(
     task ?? {
       id: uid(), title: '', priority: 'medium', status: 'active', dueDate: today(), reminders: state.settings.taskReminders,
@@ -21,6 +41,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
     },
   )
   const [repeat, setRepeat] = useState(!!t.recurrence)
+  const [aimed, setAimed] = useState(false)
   const set = (p: Partial<Task>) => setT((x) => ({ ...x, ...p }))
   const r = t.recurrence ?? { every: 1, unit: 'month' as Unit, anchor: 'schedule' as const }
 
@@ -30,7 +51,9 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
     if (rec && !(rec.every === 1 && rec.unit === 'day')) delete rec.weekdays
     // a time without a date would never show on the calendar, so it goes on today
     const dueDate = t.dueTime && !t.dueDate ? today() : t.dueDate
-    return { ...t, dueDate, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
+    // T4: editing to a later date counts as a push
+    const pushed = task && task.dueDate && dueDate && dueDate > task.dueDate ? moveTask(task, dueDate, 'edit').pushes : t.pushes
+    return { ...t, pushes: pushed, dueDate, title: t.title.trim(), recurrence: rec, planRepeat: t.planId ? recurrenceToRepeat(rec) : t.planRepeat }
   }
   const save = (force?: Task) => {
     if (!t.title.trim()) return
@@ -45,13 +68,15 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
       else d.tasks.unshift(out)
     })
     toast(task ? 'Task saved' : 'Task added')
+    if (task && out.pushes !== task.pushes) offerAfterPush(out, { update, go, toast })
     onClose()
   }
 
   return (
     <Modal title={task ? 'Edit task' : 'New task'} onClose={onClose}
       footer={<>
-        {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
+        {task && <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Delete this task?', body: 'Its history is deleted too.', ok: 'Delete', danger: true })) { update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); dropBlocker(d.tasks, t.id) }); toast('Task deleted'); onClose() } }}>Delete</button>}
+        <SaveAsTemplate task={t} />
         <span className="spacer" />
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => save()} disabled={!t.title.trim()}>Save</button>
@@ -61,14 +86,20 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
         <Field label="Due date"><DateInput optional value={t.dueDate} onChange={(v) => set({ dueDate: v })} /></Field>
         <Field label="Time (optional)"><TimeInput optional value={t.dueTime} onChange={(v) => set({ dueTime: v })} /></Field>
         <Field label="Length" hint={t.dueTime ? `Ends ${formatTime(minToHm(hmToMin(t.dueTime) + (t.durationMin ?? state.settings.defaultDurationMin ?? 60)))}, used to warn you about clashes` : 'Add a time to check clashes'}><DurationInput value={t.durationMin} onChange={(v) => set({ durationMin: v })} placeholder={state.settings.defaultDurationMin ?? 60} start={t.dueTime} /></Field>
-        <Field label="Deadline (optional)" hint="Shows overdue once this passes"><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => set({ deadline: v })} /></Field>
+        <Field label="Deadline (optional)" hint={aimed ? `Aim date is set ${bufferOf(state.settings.bufferDays)} days earlier` : 'Shows overdue once this passes'}><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => {
+          const fill = v && !task && (!t.dueDate || t.dueDate === today()) && bufferOf(state.settings.bufferDays) > 0
+          if (fill) setAimed(true)
+          set(fill ? { deadline: v, dueDate: aimDate(v!, state.settings.bufferDays) } : { deadline: v })
+        }} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
+        <Field label="Area"><AreaSelect value={t.areaId} onChange={(v) => set({ areaId: v })} /></Field>
         <Field label="Priority">
           <Select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
           </Select>
         </Field>
       </div>
+      <TaskWaiting t={t} set={set} />
       <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Repeats</label>
       {repeat && (
         <div className="repeat-box">
@@ -109,13 +140,16 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
       </Field>
+      <TaskBlockers t={t} set={set} />
       <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+      <TaskSteps t={t} set={set} />
       <TaskExtras t={t} set={set} />
-      {task && task.history.length > 0 && (
+      {task && (task.history.length > 0 || pushCount(task) > 0) && (
         <div>
           <h3 className="sub-title">History</h3>
           <ul className="history">
+            {(task.pushes ?? []).map((p, i) => <li key={'p' + i}>{describePush(p, (s) => nice(s, true))}</li>)}
             {task.history.map((c) => (
               <li key={c.id}>{c.skipped ? 'Skipped' : 'Done'} {nice(c.doneDate, true)} (due {nice(c.dueDate, true)}){c.cost ? ` · ${money(c.cost, state.settings.currency)}` : ''}{c.missed ? ` · missed ${c.missed}` : ''}{c.notes ? ` · ${c.notes}` : ''}</li>
             ))}
@@ -131,12 +165,15 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
   const [date, setDate] = useState(today())
   const [cost, setCost] = useState('')
   const [notes, setNotes] = useState('')
+  const [actual, setActual] = useState<number | undefined>(() => focusMinutesFor(state, task.id) || undefined)
   return (
     <Modal title={`Complete: ${task.title}`} onClose={onClose}
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={() => {
-          update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], date, { cost: num(cost), notes: notes || undefined }) })
-          toast('Marked done', () => update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = undoComplete(d.tasks[i]) }))
+          update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = completeTask(d.tasks[i], date, { cost: num(cost), notes: notes || undefined, ...(task.durationMin ? { estimateMin: task.durationMin, actualMin: actual } : {}) }) })
+          const undo = () => update((d) => { const i = d.tasks.findIndex((x) => x.id === task.id); d.tasks[i] = undoComplete(d.tasks[i]) })
+          toast('Marked done', undo)
+          notifyDone(state.tasks, task.id, toast, undo)
           onClose()
         }}>Mark done</button></>}>
       <div className="grid2">
@@ -144,6 +181,7 @@ function CompleteModal({ task, onClose }: { task: Task; onClose: () => void }) {
         <Field label="Cost (optional)"><AmountInput currency={state.settings.currency} value={num(cost)} onChange={(v) => setCost(v === undefined ? '' : String(v))} /></Field>
       </div>
       <Field label="Notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      {task.durationMin && <ActualTime value={actual} onChange={setActual} />}
     </Modal>
   )
 }
@@ -152,13 +190,19 @@ export default function Tasks() {
   const { state, update, toast, focus, open } = useApp()
   const [tag, setTag] = useState<string | undefined>()
   const tags = allTags(state)
-  const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
+  const [tab, setTab] = useState<TaskTab>(focus === 'plans' ? 'plans' : focus === 'inbox' ? 'inbox' : 'active')
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useScrollEdges(tabsRef, tab)
   const [importing, setImporting] = useState(false)
+  const [fromTpl, setFromTpl] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const [area, setArea] = useState<string | undefined>(focus?.startsWith('area:') ? focus.slice(5) : undefined)
+  const [areaOpen, setAreaOpen] = useState(false)
+  const [sort, setSort] = useState<'date' | 'importance'>('date')
   const [edit, setEdit] = useState<Task | null>(null)
   const [complete, setComplete] = useState<Task | null>(null)
   const ref = today()
@@ -171,21 +215,26 @@ export default function Tasks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
-  const list = state.tasks
-    .filter((t) => t.status === tab)
+  useEffect(() => { if (focus === 'inbox') setTab('inbox') }, [focus])
+  useEffect(() => { if (focus?.startsWith('area:')) { setArea(focus.slice(5)); setAreaOpen(false) } }, [focus])
+  const areaChips = visibleAreas(state).filter((a) => state.tasks.some((t) => t.areaId === a.id))
+
+  const list = listFor(tab, state.tasks)
     .filter((t) => !plan || t.planId === plan)
     .filter((t) => !cat || t.categoryId === cat)
+    .filter((t) => !area || t.areaId === area)
     .filter((t) => !tag || t.tags?.includes(tag))
     .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${(t.tags ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+    .sort((a, b) => (tab === 'active' && sort === 'importance' ? scoreTask(b, state, ref).score - scoreTask(a, state, ref).score : 0) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+  const crit = tab === 'active' ? new Map(criticalTasks(state, ref).map((c) => [c.task.id, c.reasons[0]])) : new Map<string, string>()
 
   return (
     <div className="page">
       {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
-        <div className="tabs" role="tablist">
-          {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}</button>
+        <div className="tabs scroll-x" role="tablist" aria-label="Task lists" ref={tabsRef}>
+          {TASK_TABS.map((x) => (
+            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}{(x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : 0) > 0 && <span className="inb-count">{x === 'inbox' ? inboxCount(state.tasks) : waitingCount(state.tasks)}</span>}</button>
           ))}
         </div>
         {tab !== 'plans' && <>
@@ -197,6 +246,8 @@ export default function Tasks() {
               {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           )}
+          {tab === 'active' && <button className="btn ghost" onClick={() => setFromTpl(true)}><LineIcon name="copy" size={18} /> From template</button>}
+          {tab === 'active' && <Select className="crit-sort" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'importance')} aria-label="Sort"><option value="date">Sort: Date</option><option value="importance">Sort: Importance</option></Select>}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
           <button className="btn ghost export-btn" onClick={() => setExporting(true)} aria-label="Export tasks" title="Export tasks"><LineIcon name="download" size={18} /><span className="btn-text"> Export</span></button>
         </>}
@@ -206,35 +257,48 @@ export default function Tasks() {
           {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
         </div>
       )}
+      {tab !== 'plans' && areaChips.length > 0 && !areaOpen && (
+        <div className="chips arp-chips" role="group" aria-label="Filter by area">
+          <button className={!area ? 'chip on' : 'chip'} aria-pressed={!area} onClick={() => setArea(undefined)}>All</button>
+          {areaChips.map((a) => <button key={a.id} className={area === a.id ? 'chip on' : 'chip'} aria-pressed={area === a.id} onClick={() => setArea(area === a.id ? undefined : a.id)}><span className="arp-dot" style={{ background: a.color }} aria-hidden />{a.name}</button>)}
+          {area && <button className="btn ghost sm arp-open" onClick={() => setAreaOpen(true)}>Open area</button>}
+        </div>
+      )}
+      {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
+      {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
             const isPaused = !!t.planId && paused.has(t.planId)
             return (
-              <li key={t.id} className={`row row-${st} enter`} style={stagger(k)}>
+              <li key={t.id} className={`row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
                 <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
-                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
+                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id)} /></>}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} sep />
-                    {t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
+                    <CatDot id={t.categoryId} sep />{t.areaId && t.areaId !== t.categoryId && <AreaDot id={t.areaId} sep />}
+                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
                     {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
                     {t.history.length ? ` · done ${t.history.length}×` : ''}
+                    {pushCount(t) >= 2 ? <span className="psh-label"> · Pushed {pushCount(t)} times</span> : null}
                     {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
                     {t.source === 'google' ? ' · Google' : ''}
                     {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
                     {t.goalId ? <> · <GoalChip id={t.goalId} /></> : null}
                     {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
+                    {openBlockers(t, state.tasks).length > 0 && <span className="blk-line">{blockerLine(t, state.tasks)}</span>}
                   </span>
                 </button>
-                {isPaused ? <span className="pill pill-none">Paused</span> : <Pill status={st} />}
-                <span className="row-actions">
-                  {t.status === 'active' && <button className="btn primary sm" onClick={() => setComplete(t)}>Done</button>}
+                {isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}
+                {tab !== 'inbox' && <span className="row-actions">
+                  {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
+                  {t.status === 'active' && <button className="btn primary sm" onClick={async () => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }}>Done</button>}
+                  <WaitingAction task={t} />
                   {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}
                   {t.status !== 'archived' ? (
                     <button className="btn ghost sm" onClick={() => { update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'archived' }); toast('Archived', () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = t.status })) }}>Archive</button>
@@ -242,7 +306,9 @@ export default function Tasks() {
                     <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Restore</button>
                   )}
                   {t.status === 'done' && <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Reopen</button>}
-                </span>
+                </span>}
+                <CardSteps t={t} />
+                {tab === 'inbox' && <InboxTools task={t} />}
               </li>
             )
           })}

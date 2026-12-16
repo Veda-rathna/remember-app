@@ -6,6 +6,8 @@ import { emptyState, validateImport } from '../lib/store'
 import { Empty, Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
 import { ColorInput, Select } from '../inputs'
 import { ExcelModal, PdfModal } from './ExportModals'
+import { TemplateSettings } from './Templates'
+import { AreaSettings } from '../AreaBits'
 import { AppSettings, GoogleSettings, NotifySettings } from './SettingsMore'
 
 function Notifications() {
@@ -83,6 +85,8 @@ export function Settings() {
       <NotifySettings />
       <GoogleSettings />
       <AppSettings />
+      <AreaSettings />
+      <TemplateSettings />
 
       <h2 className="section-title">General</h2>
       <div className="card">

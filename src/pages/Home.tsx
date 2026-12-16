@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { notifyDone } from '../lib/blocking'
 import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
@@ -6,9 +7,22 @@ import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, m
 import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
+import { snoozeTask } from '../lib/taskflow'
+import { offerAfterPush } from '../PushOffer'
 import { LazyQuickAdd } from '../QuickLazy'
+const WorkloadMeter = lazy(() => import('../WorkloadMeter').then((m) => ({ default: m.WorkloadMeter })))
 import { goalProgress } from '../lib/goals'
+import { inboxCount } from '../lib/inbox'
+import '../inbox.css'
+const WaitingAction = lazy(() => import('./TaskWaiting').then((m) => ({ default: m.WaitingAction })))
+import { bufferState } from '../lib/buffer'
+import { criticalTasks } from '../lib/critical'
+import { CritMark } from '../CritMark'
+import { nudgeArea } from '../lib/balance'
+import { nudgeText } from '../lib/brief'
+import '../pages/balance.css'
 
+const TaskFormLazy = lazy(() => import('./Tasks').then((m) => ({ default: m.TaskForm })))
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
 function Meter({ label, h, onOpen }: { label: string; h: Health; onOpen: () => void }) {
@@ -85,7 +99,12 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const ref = today()
   const cur = state.settings.currency
 
+  const pushed = item.kind === 'task' ? (state.tasks.find((y) => y.id === item.id)?.pushes?.length ?? 0) : 0
   const snooze = (until: string) => {
+    if (item.kind === 'task') {
+      const cur0 = state.tasks.find((y) => y.id === item.id)
+      if (cur0) { const n = snoozeTask(cur0, until); update((d) => { const i = d.tasks.findIndex((y) => y.id === item.id); if (i >= 0) d.tasks[i] = n }); toast(`Snoozed until ${nice(until)}`); offerAfterPush(n, { update, go, toast }); return }
+    }
     update((d) => {
       const list = item.kind === 'task' ? d.tasks : item.kind === 'maintenance' ? d.schedules : item.kind === 'subscription' ? d.subscriptions : item.kind === 'income' ? d.incomes : null
       const x = list?.find((y) => y.id === item.id)
@@ -102,10 +121,12 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       })
       const t = state.tasks.find((x) => x.id === item.id)
       const nextMsg = t?.recurrence ? 'Done. Next occurrence scheduled.' : 'Marked done'
-      toast(nextMsg, () => update((d) => {
+      const undo = () => update((d) => {
         const i = d.tasks.findIndex((x) => x.id === item.id)
         d.tasks[i] = undoComplete(d.tasks[i])
-      }))
+      })
+      toast(nextMsg, undo)
+      notifyDone(state.tasks, item.id, toast, undo)
     } else if (item.kind === 'maintenance') setService(true)
     else if (item.kind === 'subscription') {
       update((d) => {
@@ -132,13 +153,17 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const sub = item.kind === 'subscription' ? state.subscriptions.find((s) => s.id === item.id) : undefined
   const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
 
+  const task = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
+  const crit = task ? criticalTasks(state, ref).find((c) => c.task.id === task.id) : undefined
+  const inBuffer = !!task && bufferState(task, ref) === 'buffer'
   const openItem = () => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)
   if (compact) return (
     <div className={`pick st-${item.status}${first ? ' pick-first' : ''}`}>
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
-        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
-        <span className="pick-sub">{item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}{crit && <> <CritMark /></>}</span>
+        <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
+        {crit && <span className="crit-why">{crit.reasons[0]}</span>}
       </button>
       <span className="pick-acts">
         {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
@@ -153,14 +178,15 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       <button className="row-main linklike" onClick={() => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)}>
         <span className="row-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
         <span className="row-sub">
-          {item.detail}
+          {item.detail}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}
           {item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}
           {item.date ? ` · ${relative(item.date, ref)}` : ''}
         </span>
       </button>
-      <Pill status={item.status} />
+      {inBuffer ? <span className="pill wt-pill">Buffer used</span> : <Pill status={item.status} />}
       <span className="row-actions">
         <button className="btn primary sm" onClick={done}>{doneLabel}</button>
+        {task && <Suspense fallback={null}><WaitingAction task={task} /></Suspense>}
         {sub?.status === 'trial' && (
           <button className="btn ghost sm" onClick={() => { update((d) => { const s = d.subscriptions.find((x) => x.id === item.id)!; s.status = 'cancelled'; s.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel it</button>
         )}
@@ -234,6 +260,9 @@ export default function Home() {
     return { p, done, total: mine.length }
   })
   const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
+  const nudge = useMemo(() => nudgeArea(state, ref), [state, ref])
+  const [nudgeGone, setNudgeGone] = useState(() => { try { return !!localStorage.getItem('bal-nudge-' + ref) } catch { return false } })
+  const [nudgeAdd, setNudgeAdd] = useState(false)
 
   return (
     <div className="page home">
@@ -246,6 +275,22 @@ export default function Home() {
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
+      <Suspense fallback={null}><WorkloadMeter /></Suspense>
+      {inboxCount(state.tasks) > 0 && (
+        <section className="inb-home enter" aria-label="Inbox">
+          <span><b>Inbox:</b> {inboxCount(state.tasks)} to sort</span>
+          <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
+        </section>
+      )}
+
+      {nudge && !nudgeGone && (
+        <section className="bal-nudge enter" aria-label="Life area nudge">
+          <span>{nudgeText(nudge)}</span>
+          <button className="btn ghost sm" onClick={() => setNudgeAdd(true)}>Add a step</button>
+          <button className="icon-btn" aria-label="Dismiss for today" onClick={() => { try { localStorage.setItem('bal-nudge-' + ref, '1') } catch { /* private mode */ } setNudgeGone(true) }}><LineIcon name="close" size={16} /></button>
+        </section>
+      )}
+      {nudgeAdd && nudge && <Suspense fallback={null}><TaskFormLazy onClose={() => setNudgeAdd(false)} preset={{ areaId: nudge.areaId }} /></Suspense>}
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>

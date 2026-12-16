@@ -1,0 +1,3 @@
+/* A3: month and year report */
+.rep-dl { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.rep-dl .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }

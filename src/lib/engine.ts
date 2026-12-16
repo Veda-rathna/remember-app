@@ -3,6 +3,8 @@ import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './d
 import { budgetInfo, paceOver } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
+import { isParked } from './taskflow.js'
+import { waitingItems } from './waiting.js'
 import type {
   Asset, AppNotification, Completion, ItemKind, Renewal, Schedule, State, Subscription, Task,
 } from './types.js'
@@ -54,7 +56,8 @@ export function completeTask(t: Task, doneDate = today(), extra: Partial<Complet
   if (missed) c.missed = missed
   // a deadline moves with its occurrence
   const deadline = t.deadline ? shiftStamp(t.deadline, diffDays(due, next)) : undefined
-  return { ...t, dueDate: next, deadline, snoozedUntil: undefined, history: [c, ...t.history] }
+  const steps = t.steps?.map((x) => ({ ...x, done: false })) // steps start over for the next time
+  return { ...t, ...(steps ? { steps } : {}), dueDate: next, deadline, snoozedUntil: undefined, history: [c, ...t.history] }
 }
 
 /** Undo the latest completion: restore the previous due date and status. */
@@ -229,7 +232,7 @@ export function allItems(st: State, ref = today()): Item[] {
   const paused = pausedPlanIds(st)
   const planName = new Map((st.plans ?? []).map((p) => [p.id, p.name]))
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
+    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId)) || isParked(t, st.tasks)) continue
     out.push({
       key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title,
       detail: [t.planId ? `Plan: ${planName.get(t.planId) ?? 'Plan'}` : t.assetId ? assetById.get(t.assetId)?.name ?? 'Task' : t.recurrence ? 'Recurring task' : 'Task',
@@ -237,6 +240,7 @@ export function allItems(st: State, ref = today()): Item[] {
       date: t.dueDate, status: taskStatus(t, ref), snoozedUntil: t.snoozedUntil, priority: t.priority,
     })
   }
+  out.push(...waitingItems(st, ref))
   for (const s of st.schedules) {
     const a = assetById.get(s.assetId)
     const m = maintInfo(s, a, ref)
@@ -337,7 +341,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   }
   const paused = pausedPlanIds(st)
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
+    if (t.status !== 'active' || !t.dueDate || isParked(t, st.tasks) || (t.planId && paused.has(t.planId))) continue
     const due = effectiveDue(t)!
     if (due < ref) {
       const over = diffDays(due, ref)
@@ -348,6 +352,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
         push(`task:${t.id}:${due}:${o}`, 'task', t.id, t.title, o === 0 || due === ref ? 'Due today' : `Due in ${diffDays(ref, due)} days`))
     }
   }
+  for (const w of waitingItems(st, ref)) push(`${w.key}:${w.date}`, 'task', w.id, w.title, w.detail)
   const assetById = new Map(st.assets.map((a) => [a.id, a]))
   for (const s of st.schedules) {
     const a = assetById.get(s.assetId)

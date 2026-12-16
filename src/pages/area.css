@@ -1,0 +1,19 @@
+.arp-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.arp-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.arp-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.arp-muted { color: var(--muted); margin: 6px 0; font-size: 0.92em; }
+.arp-sec { margin-top: 16px; }
+.arp-sec h3 { margin: 0 0 6px; }
+.arp-list { list-style: none; margin: 0; padding: 0; }
+.arp-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; min-width: 0; }
+button.arp-row { cursor: pointer; }
+.arp-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.arp-sub { flex: none; color: var(--muted); font-size: 0.85em; }
+.arp-open { margin-left: auto; }
+.arp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.arp-chips .chip { min-height: 36px; padding: 0 12px; gap: 6px; cursor: pointer; font: inherit; color: var(--ink); }
+.arp-chips .chip.on { background: var(--brand-soft); color: var(--accent); }
+/* one sideways-scrolling row so the filter never pushes the list down */
+.chips.arp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips.arp-chips::-webkit-scrollbar { display: none; }
+.chips.arp-chips > * { flex: none; }

@@ -1,6 +1,9 @@
 // Auto-schedule: places tasks that have no time into free slots, most important first.
 import { addDays, today } from './dates.js'
 import { DEFAULT_DURATION, effectiveDue, fromMin, pausedPlanIds, stateBlocks, toMin, weekday, type Block } from './schedule.js'
+import { scoreTask } from './critical.js'
+import { isParked } from './taskflow.js'
+import { padFactor } from './estimates.js'
 import type { Priority, State, Task } from './types.js'
 
 export interface AutoOptions {
@@ -32,15 +35,17 @@ export function autoCandidates(st: State, o: AutoOptions): Task[] {
   const paused = pausedPlanIds(st)
   const last = addDays(o.from, o.days - 1)
   return st.tasks.filter((t) => t.status === 'active' && !t.dueTime && !t.recurrence && !t.amount && t.source !== 'google' &&
-    !(t.planId && paused.has(t.planId)) && (!t.dueDate || t.dueDate <= last))
+    !(t.planId && paused.has(t.planId)) && !isParked(t, st.tasks) && (!t.dueDate || t.dueDate <= last))
 }
 
 export function autoSchedule(st: State, o: AutoOptions, taskIds?: string[]): AutoResult {
   const pool = taskIds ? st.tasks.filter((t) => taskIds.includes(t.id) && t.status === 'active') : autoCandidates(st, o)
   const dflt = st.settings.defaultDurationMin ?? DEFAULT_DURATION
+  const pad = padFactor(st)
   const last = addDays(o.from, o.days - 1)
+  const score = new Map(pool.map((t) => [t.id, scoreTask(t, st, o.from).score]))
   const order = [...pool].sort((a, b) =>
-    RANK[a.priority] - RANK[b.priority] ||
+    score.get(b.id)! - score.get(a.id)! || RANK[a.priority] - RANK[b.priority] ||
     (effectiveDue(a) ?? '9999').localeCompare(effectiveDue(b) ?? '9999') ||
     (b.durationMin ?? dflt) - (a.durationMin ?? dflt) || a.title.localeCompare(b.title))
   const ids = new Set(pool.map((t) => t.id))
@@ -49,7 +54,7 @@ export function autoSchedule(st: State, o: AutoOptions, taskIds?: string[]): Aut
   const we = toMin(o.workEnd)
   const out: AutoResult = { placed: [], unplaced: [] }
   for (const t of order) {
-    const dur = Math.max(5, t.durationMin ?? dflt)
+    const dur = Math.max(5, Math.ceil(((t.durationMin ?? dflt) * pad) / 5) * 5)
     if (dur > we - ws) { out.unplaced.push({ taskId: t.id, title: t.title, why: 'Longer than your working hours' }); continue }
     const due = effectiveDue(t)?.slice(0, 10)
     let slot: { date: string; start: number } | null = null
@@ -81,6 +86,6 @@ export function applyProposals(tasks: Task[], ps: Proposal[]): Task[] {
     const p = by.get(t.id)
     if (!p) return t
     const deadline = t.deadline ?? (t.dueDate && t.dueDate > p.date ? t.dueDate : undefined)
-    return { ...t, dueDate: p.date, dueTime: p.time, durationMin: p.durationMin, deadline }
+    return { ...t, dueDate: p.date, dueTime: p.time, durationMin: t.durationMin ?? p.durationMin, deadline }
   })
 }

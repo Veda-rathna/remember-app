@@ -4,9 +4,11 @@ import { addDays, diffDays, nice, today } from './dates.js'
 import { buildEvents } from './calendar.js'
 import { taskStatus, upcomingObligations } from './engine.js'
 import { budgetInfo, expectedIncome, incomeIn, paceOver, periodRange, spentIn } from './finance.js'
+import { nudgeArea } from './balance.js'
 import { goalProgress } from './goals.js'
 import { doneOn, plannedOn } from './habits.js'
 import { fromMin, niceTime, occurrences, pausedPlanIds } from './schedule.js'
+import { isParked } from './taskflow.js'
 import type { State } from './types.js'
 
 export interface BriefItem { id: string; title: string; time?: string; end?: number; done?: boolean; date?: string }
@@ -29,6 +31,8 @@ export interface Brief {
   budgets: BriefBudget[]
   renewals: BriefRenewal[]
   goal?: BriefGoal
+  /** L3: a life area with nothing done lately (days 0 = never) */
+  nudge?: { areaId: string; name: string; days: number }
 }
 
 /** Bills, subscription renewals and amount tasks still due from ref to a last day (overdue amount tasks included). */
@@ -90,7 +94,7 @@ export function dailyBrief(st: State, ref = today()): Brief {
     .map((e) => ({ id: e.refId, title: e.title, time: fromMin(e.start!), end: e.end, done: !!e.done }))
   const dueToday = evs.filter((e) => e.start === undefined).map((e) => ({ id: e.refId, title: e.title, done: !!e.done }))
   const paused = pausedPlanIds(st)
-  const overdue = st.tasks.filter((t) => !(t.planId && paused.has(t.planId)) && taskStatus(t, ref) === 'overdue')
+  const overdue = st.tasks.filter((t) => !(t.planId && paused.has(t.planId)) && !isParked(t, st.tasks) && taskStatus(t, ref) === 'overdue')
     .map((t) => ({ id: t.id, title: t.title, date: t.dueDate })).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   const bills = billsBetween(st, ref, addDays(ref, 7))
   const live = (st.habits ?? []).filter((h) => !h.archived && plannedOn(h, ref))
@@ -101,8 +105,12 @@ export function dailyBrief(st: State, ref = today()): Brief {
     habitsLeft: live.filter((h) => !doneOn(h, ref)).map((h) => ({ id: h.id, name: h.name })),
     habitsPlanned: live.length, doneToday, focusMin,
     money: moneyBrief(st, ref), budgets: budgetsBrief(st, ref), renewals: renewalsBrief(st, ref), goal: goalBrief(st, ref),
+    nudge: nudgeArea(st, ref),
   }
 }
+
+/** L3: the nudge sentence, shared by the morning summary and Home. */
+export const nudgeText = (n: { name: string; days: number }) => `${n.name}: ${n.days > 0 ? `nothing done in ${n.days} day${n.days === 1 ? '' : 's'}` : 'nothing done yet'}. Add one small step?`
 
 const list = (xs: string[], max = 3) => xs.slice(0, max).join(', ') + (xs.length > max ? ` and ${xs.length - max} more` : '')
 const money = (n: number, cur = 'INR') => { try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n) } catch { return String(n) } }
@@ -124,7 +132,8 @@ export function briefText(b: Brief, kind: 'morning' | 'evening', nowMin = 18 * 6
     const ren = b.renewals[0]
     if (ren) lines.push(ren.days < 0 ? `${ren.title} expired ${-ren.days} day${ren.days === -1 ? '' : 's'} ago` : ren.days === 0 ? `${ren.title} expires today` : `${ren.title} expires in ${ren.days} day${ren.days === 1 ? '' : 's'}`)
     if (b.habitsPlanned) lines.push(`Habits: ${b.habitsPlanned} for today`)
-    if (lines.length > 4) lines.length = 4
+    if (lines.length > (b.nudge ? 3 : 4)) lines.length = b.nudge ? 3 : 4
+    if (b.nudge) lines.push(nudgeText(b.nudge))
     if (!lines.length) lines.push('Nothing planned. A good day to get ahead.')
     return { title: 'Your day', body: lines.join('\n') }
   }

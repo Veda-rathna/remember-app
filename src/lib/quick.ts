@@ -4,16 +4,17 @@
 import { DAY_WORD, parseQuickAdd } from './calendar.js'
 import { addDays, addMonths, daysInMonth, fmt, parse, type Unit } from './dates.js'
 import { parseAmountText } from './inputs.js'
+import { matchArea } from './areas.js'
 import type { Priority, Recurrence, State } from './types.js'
 
 export type Kind = 'bill' | 'habit' | 'expense' | 'income' | 'task'
 type Base = { confidence: 'high' | 'low'; alternatives?: Kind[] }
 export type Parsed = Base & (
   | { kind: 'bill'; title: string; amount: number; dueDate: string; recurrence?: Recurrence; categoryId?: string; times?: number; goalId?: string }
-  | { kind: 'habit'; name: string; time?: string; days?: number[]; durationMin?: number; target: 1; goalId?: string }
+  | { kind: 'habit'; name: string; time?: string; days?: number[]; durationMin?: number; target: 1; goalId?: string; areaId?: string }
   | { kind: 'expense'; amount: number; date: string; categoryId?: string; note: string }
   | { kind: 'income'; amount: number; date: string; name: string }
-  | { kind: 'task'; title: string; dueDate?: string; dueTime?: string; recurrence?: Recurrence; priority: Priority; categoryId?: string; amount?: number; goalId?: string }
+  | { kind: 'task'; title: string; dueDate?: string; dueTime?: string; recurrence?: Recurrence; priority: Priority; categoryId?: string; amount?: number; goalId?: string; steps?: string[]; areaId?: string }
 )
 
 export const KIND_LABEL: Record<Kind, string> = { bill: 'Bill', habit: 'Habit', expense: 'Expense', income: 'Income', task: 'Task' }
@@ -116,11 +117,27 @@ function guessCategory(text: string, title: string, st: State): string | undefin
 
 /** Reads one sentence. `as` forces a kind (used by the "Bill or task?" choice). `ref` is today, YYYY-MM-DD. */
 export function parseEntry(text: string, ref: string, st: State, as?: Kind): Parsed {
+  // "Title: a, b, c" is a task with steps
+  const sm = text.trim().match(/^([^:]+?)\s*:\s+(.+)$/)
+  if (sm) {
+    const items = sm[2].replace(/[.!]+$/, '').split(',').map((x) => x.trim()).filter(Boolean)
+    if (items.length >= 2) {
+      const r = parseEntry(sm[1], ref, st, as)
+      if (r.kind === 'task') return { ...r, steps: items }
+    }
+  }
   let s = ` ${text.replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '')} `
   const cut = (re: RegExp): RegExpMatchArray | null => {
     const m = s.match(re)
     if (m) s = s.replace(m[0], ' ')
     return m
+  }
+  // "@health" sets the life area and is removed from the words
+  let areaId: string | undefined
+  const am = s.match(/\s@([a-z][a-z-]*)(?=\s)/i)
+  if (am) {
+    const a = matchArea(st.lifeAreas ?? [], am[1])
+    if (a) { areaId = a.id; s = s.replace(am[0], ' ') }
   }
   const original = s
 
@@ -223,7 +240,7 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
     case 'habit': {
       const days = rep?.kind === 'weekly' && !rep.weekdays ? [dow(date ?? ref)] : rep && ['weekdays', 'weekend', 'days', 'weekly'].includes(rep.kind) ? rep.weekdays : undefined
       const durationMin = time ? q.durationMin ?? (has(LONG_HABITS) ? 60 : 30) : undefined
-      return { kind, ...base, name: title || 'Habit', ...(time ? { time } : {}), ...(days ? { days } : {}), ...(durationMin ? { durationMin } : {}), target: 1, ...(goalId ? { goalId } : {}) }
+      return { kind, ...base, name: title || 'Habit', ...(time ? { time } : {}), ...(days ? { days } : {}), ...(durationMin ? { durationMin } : {}), target: 1, ...(goalId ? { goalId } : {}), ...(areaId ? { areaId } : {}) }
     }
     case 'expense': {
       let note = rest
@@ -239,7 +256,7 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
       const rec = recurrence(dom ?? (date ? Number(date.slice(8)) : undefined))
       const dueDate = date ?? (rec ? ref : undefined)
       if (rec && dueDate && (rec.unit === 'month' || rec.unit === 'year') && !rec.anchorDay) rec.anchorDay = Number(dueDate.slice(8))
-      return { kind: 'task', ...base, title: title || '', ...(dueDate ? { dueDate } : {}), ...(time ? { dueTime: time } : {}), ...(rec ? { recurrence: rec } : {}), priority, ...(categoryId ? { categoryId } : {}), ...(amount !== undefined ? { amount } : {}), ...(goalId ? { goalId } : {}) }
+      return { kind: 'task', ...base, title: title || '', ...(dueDate ? { dueDate } : {}), ...(time ? { dueTime: time } : {}), ...(rec ? { recurrence: rec } : {}), priority, ...(categoryId ? { categoryId } : {}), ...(amount !== undefined ? { amount } : {}), ...(goalId ? { goalId } : {}), ...(areaId ? { areaId } : {}) }
     }
   }
 }

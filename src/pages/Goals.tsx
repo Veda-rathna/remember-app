@@ -6,6 +6,7 @@ import { goalProgress } from '../lib/goals'
 import type { Goal, Habit, SavingsGoal, Task } from '../lib/types'
 import { Empty, Field, LineIcon, Modal, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { AmountInput, ColorInput, DateInput, Select } from '../inputs'
+import { AreaSelect } from '../AreaBits'
 import './Goals.css'
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
@@ -119,7 +120,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
     const archive = habits.length > 0 && await ask({ title: 'Archive its habits too?', body: `${habits.length} linked habit${habits.length === 1 ? '' : 's'} will move to Archived. Their streaks are kept.`, ok: 'Archive habits', cancel: 'Keep habits' })
     update((d) => {
       const x = d.goals.find((y) => y.id === g.id)
-      if (x) x.done = true
+      if (x) { x.done = true; x.doneAt = today() }
       if (archive) for (const h of d.habits) if (h.goalId === g.id) h.archived = true
     })
     toast('Goal done. Well done.')
@@ -141,7 +142,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
       footer={<>
         {goal && <button className="btn danger ghost" onClick={remove}>Delete</button>}
         {goal && !live?.done && <button className="btn ghost" onClick={markDone}>Mark done</button>}
-        {goal && live?.done && <button className="btn ghost" onClick={() => { update((d) => { const x = d.goals.find((y) => y.id === g.id); if (x) x.done = false }); onClose() }}>Reopen</button>}
+        {goal && live?.done && <button className="btn ghost" onClick={() => { update((d) => { const x = d.goals.find((y) => y.id === g.id); if (x) { x.done = false; delete x.doneAt } }); onClose() }}>Reopen</button>}
         <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!g.name.trim()} onClick={save}>Save</button>
       </>}>
       <Field label="Goal"><input value={g.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Japan 2027" autoFocus={!goal} /></Field>
@@ -149,6 +150,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
         <Field label="Target date (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
         <Field label="Colour"><ColorInput value={g.color} onChange={(v) => set({ color: v })} label="Goal colour" /></Field>
       </div>
+      <Field label="Area"><AreaSelect value={g.areaId} onChange={(v) => set({ areaId: v })} /></Field>
       <Field label="Savings goal">
         <Select value={saving} onChange={(e) => setSaving(e.target.value)}>
           <option value="">None</option>
