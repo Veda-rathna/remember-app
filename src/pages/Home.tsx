@@ -10,11 +10,11 @@ import { Modal } from '../ui'
 import { snoozeTask } from '../lib/taskflow'
 import { offerAfterPush } from '../PushOffer'
 import { LazyQuickAdd } from '../QuickLazy'
-import { WorkloadMeter } from '../WorkloadMeter'
+const WorkloadMeter = lazy(() => import('../WorkloadMeter').then((m) => ({ default: m.WorkloadMeter })))
 import { goalProgress } from '../lib/goals'
 import { inboxCount } from '../lib/inbox'
 import '../inbox.css'
-import { WaitingAction } from './TaskWaiting'
+const WaitingAction = lazy(() => import('./TaskWaiting').then((m) => ({ default: m.WaitingAction })))
 import { bufferState } from '../lib/buffer'
 import { criticalTasks } from '../lib/critical'
 import { CritMark } from '../CritMark'
@@ -186,7 +186,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
       {inBuffer ? <span className="pill wt-pill">Buffer used</span> : <Pill status={item.status} />}
       <span className="row-actions">
         <button className="btn primary sm" onClick={done}>{doneLabel}</button>
-        {task && <WaitingAction task={task} />}
+        {task && <Suspense fallback={null}><WaitingAction task={task} /></Suspense>}
         {sub?.status === 'trial' && (
           <button className="btn ghost sm" onClick={() => { update((d) => { const s = d.subscriptions.find((x) => x.id === item.id)!; s.status = 'cancelled'; s.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel it</button>
         )}
@@ -275,7 +275,7 @@ export default function Home() {
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
-      <WorkloadMeter />
+      <Suspense fallback={null}><WorkloadMeter /></Suspense>
       {inboxCount(state.tasks) > 0 && (
         <section className="inb-home enter" aria-label="Inbox">
           <span><b>Inbox:</b> {inboxCount(state.tasks)} to sort</span>
