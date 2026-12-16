@@ -27,6 +27,9 @@ import { focusMinutesFor } from '../lib/estimates'
 import { SaveAsTemplate, TemplatePicker } from './Templates'
 import { criticalTasks, scoreTask } from '../lib/critical'
 import { CritMark } from '../CritMark'
+import { visibleAreas } from '../lib/areas'
+import AreaPage from './AreaPage'
+import './area.css'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast, go } = useApp()
@@ -195,6 +198,8 @@ export default function Tasks() {
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const [area, setArea] = useState<string | undefined>(focus?.startsWith('area:') ? focus.slice(5) : undefined)
+  const [areaOpen, setAreaOpen] = useState(false)
   const [sort, setSort] = useState<'date' | 'importance'>('date')
   const [edit, setEdit] = useState<Task | null>(null)
   const [complete, setComplete] = useState<Task | null>(null)
@@ -209,10 +214,13 @@ export default function Tasks() {
   }, [focus])
 
   useEffect(() => { if (focus === 'inbox') setTab('inbox') }, [focus])
+  useEffect(() => { if (focus?.startsWith('area:')) { setArea(focus.slice(5)); setAreaOpen(false) } }, [focus])
+  const areaChips = visibleAreas(state).filter((a) => state.tasks.some((t) => t.areaId === a.id))
 
   const list = listFor(tab, state.tasks)
     .filter((t) => !plan || t.planId === plan)
     .filter((t) => !cat || t.categoryId === cat)
+    .filter((t) => !area || t.areaId === area)
     .filter((t) => !tag || t.tags?.includes(tag))
     .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${(t.tags ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (tab === 'active' && sort === 'importance' ? scoreTask(b, state, ref).score - scoreTask(a, state, ref).score : 0) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
@@ -247,9 +255,17 @@ export default function Tasks() {
           {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
         </div>
       )}
+      {tab !== 'plans' && areaChips.length > 0 && !areaOpen && (
+        <div className="chips arp-chips" role="group" aria-label="Filter by area">
+          <button className={!area ? 'chip on' : 'chip'} aria-pressed={!area} onClick={() => setArea(undefined)}>All</button>
+          {areaChips.map((a) => <button key={a.id} className={area === a.id ? 'chip on' : 'chip'} aria-pressed={area === a.id} onClick={() => setArea(area === a.id ? undefined : a.id)}><span className="arp-dot" style={{ background: a.color }} aria-hidden />{a.name}</button>)}
+          {area && <button className="btn ghost sm arp-open" onClick={() => setAreaOpen(true)}>Open area</button>}
+        </div>
+      )}
+      {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
       {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
