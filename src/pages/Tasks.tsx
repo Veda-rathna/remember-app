@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
@@ -11,6 +11,8 @@ import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 import { GoalChip, GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
+import { InboxTools } from './Inbox'
+import { TASK_TABS, bringBack, inboxCount, listFor, waitingCount, waitingLine, type TaskTab } from '../lib/inbox'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -152,7 +154,9 @@ export default function Tasks() {
   const { state, update, toast, focus, open } = useApp()
   const [tag, setTag] = useState<string | undefined>()
   const tags = allTags(state)
-  const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
+  const [tab, setTab] = useState<TaskTab>(focus === 'plans' ? 'plans' : focus === 'inbox' ? 'inbox' : 'active')
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useScrollEdges(tabsRef, tab)
   const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
@@ -171,8 +175,9 @@ export default function Tasks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
-  const list = state.tasks
-    .filter((t) => t.status === tab)
+  useEffect(() => { if (focus === 'inbox') setTab('inbox') }, [focus])
+
+  const list = listFor(tab, state.tasks)
     .filter((t) => !plan || t.planId === plan)
     .filter((t) => !cat || t.categoryId === cat)
     .filter((t) => !tag || t.tags?.includes(tag))
@@ -183,9 +188,9 @@ export default function Tasks() {
     <div className="page">
       {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
-        <div className="tabs" role="tablist">
-          {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}</button>
+        <div className="tabs scroll-x" role="tablist" aria-label="Task lists" ref={tabsRef}>
+          {TASK_TABS.map((x) => (
+            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}{(x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : 0) > 0 && <span className="inb-count">{x === 'inbox' ? inboxCount(state.tasks) : waitingCount(state.tasks)}</span>}</button>
           ))}
         </div>
         {tab !== 'plans' && <>
@@ -207,7 +212,7 @@ export default function Tasks() {
         </div>
       )}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
@@ -219,7 +224,7 @@ export default function Tasks() {
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}</span>
                   <span className="row-sub">
                     <CatDot id={t.categoryId} sep />
-                    {t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
+                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
                     {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
@@ -234,6 +239,7 @@ export default function Tasks() {
                 </button>
                 {isPaused ? <span className="pill pill-none">Paused</span> : <Pill status={st} />}
                 <span className="row-actions">
+                  {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
                   {t.status === 'active' && <button className="btn primary sm" onClick={() => setComplete(t)}>Done</button>}
                   {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}
                   {t.status !== 'archived' ? (
@@ -243,6 +249,7 @@ export default function Tasks() {
                   )}
                   {t.status === 'done' && <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Reopen</button>}
                 </span>
+                {tab === 'inbox' && <InboxTools task={t} />}
               </li>
             )
           })}

@@ -8,6 +8,8 @@ import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
 import { LazyQuickAdd } from '../QuickLazy'
 import { goalProgress } from '../lib/goals'
+import { inboxCount } from '../lib/inbox'
+import '../inbox.css'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -246,6 +248,12 @@ export default function Home() {
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
+      {inboxCount(state.tasks) > 0 && (
+        <section className="inb-home enter" aria-label="Inbox">
+          <span><b>Inbox:</b> {inboxCount(state.tasks)} to sort</span>
+          <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
+        </section>
+      )}
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
