@@ -341,7 +341,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   }
   const paused = pausedPlanIds(st)
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate || t.waiting || (t.planId && paused.has(t.planId))) continue
+    if (t.status !== 'active' || !t.dueDate || isParked(t, st.tasks) || (t.planId && paused.has(t.planId))) continue
     const due = effectiveDue(t)!
     if (due < ref) {
       const over = diffDays(due, ref)
