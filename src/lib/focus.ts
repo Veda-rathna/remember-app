@@ -43,12 +43,12 @@ export function pause(t: Timer, now = Date.now()): Timer {
 export const ranSoFar = (t: Timer, now = Date.now()) => t.ranMs + (t.running ? t.leftMs - remaining(t, now) : 0)
 
 /** Moves to the next period. Returns the session to log when a focus period ends (finished or stopped). */
-export function advance(t: Timer, s: Partial<Settings>, now = Date.now(), completed = true, task?: Pick<Task, 'id' | 'title' | 'categoryId'>): { timer: Timer; session?: FocusSession } {
+export function advance(t: Timer, s: Partial<Settings>, now = Date.now(), completed = true, task?: Pick<Task, 'id' | 'title' | 'categoryId' | 'areaId'>): { timer: Timer; session?: FocusSession } {
   let session: FocusSession | undefined
   if (t.mode === 'focus') {
     // the time actually run, so pauses and early stops are not counted
     const minutes = Math.round(ranSoFar(t, now) / 60_000)
-    if (minutes >= 1) session = { id: uid(), taskId: task?.id, title: task?.title ?? 'Focus', categoryId: task?.categoryId, start: new Date(t.startedAt ?? now).toISOString(), minutes, completed }
+    if (minutes >= 1) session = { id: uid(), taskId: task?.id, title: task?.title ?? 'Focus', categoryId: task?.categoryId, ...(task?.areaId ? { areaId: task.areaId } : {}), start: new Date(t.startedAt ?? now).toISOString(), minutes, completed }
   }
   const round = t.mode === 'focus' && completed ? t.round + 1 : t.round
   const mode: FocusMode = t.mode !== 'focus' ? 'focus' : !completed ? 'focus' : round % ROUNDS === 0 ? 'long' : 'short'

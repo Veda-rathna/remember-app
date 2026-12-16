@@ -61,7 +61,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
       const t: Task = {
         id, title: p.title.trim(), priority: p.kind === 'task' ? p.priority : 'medium', status: 'active', dueDate: p.dueDate,
         dueTime: p.kind === 'task' ? p.dueTime : undefined, recurrence: p.recurrence, categoryId: p.categoryId, reminders: state.settings.taskReminders,
-        history: [], createdAt: day, goalId: p.goalId,
+        history: [], createdAt: day, goalId: p.goalId, areaId: p.kind === 'task' ? p.areaId : undefined,
         inbox: p.kind === 'task' && !p.dueDate && !p.recurrence ? true : undefined, // T2: no date at all goes to the inbox
         amount: p.amount,
         steps: p.kind === 'task' && p.steps ? p.steps.map((x) => ({ id: uid(), title: x, done: false })) : undefined,
@@ -82,7 +82,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
     } else {
       const h: Habit = {
         id, name: p.name.trim(), color: HABIT_COLORS[(state.habits?.length ?? 0) % HABIT_COLORS.length], target: 1, log: {}, createdAt: day,
-        days: p.days, time: p.time, durationMin: p.time ? p.durationMin : undefined, goalId: p.goalId,
+        days: p.days, time: p.time, durationMin: p.time ? p.durationMin : undefined, goalId: p.goalId, areaId: p.areaId,
       }
       for (const k of Object.keys(h) as (keyof Habit)[]) if (h[k] === undefined) delete h[k]
       update((d) => { d.habits.push(h) })
@@ -161,13 +161,13 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
         <Suspense fallback={null}>
           {(full.kind === 'task' || full.kind === 'bill') && <TaskForm onClose={close} preset={{
             title: full.title, dueDate: full.dueDate, dueTime: full.kind === 'task' ? full.dueTime : undefined,
-            recurrence: full.recurrence, categoryId: full.categoryId, priority: full.kind === 'task' ? full.priority : 'medium', goalId: full.goalId, amount: full.amount,
+            recurrence: full.recurrence, categoryId: full.categoryId, priority: full.kind === 'task' ? full.priority : 'medium', goalId: full.goalId, amount: full.amount, areaId: full.kind === 'task' ? full.areaId : undefined,
             steps: full.kind === 'task' && full.steps ? full.steps.map((x) => ({ id: uid(), title: x, done: false })) : undefined,
             notes: full.kind === 'bill' && full.times ? `${full.times} payments in all` : undefined,
           } satisfies Partial<Task>} />}
           {full.kind === 'expense' && <ExpenseForm onClose={close} initial={{ amount: full.amount, date: full.date, categoryId: full.categoryId ?? 'other', note: full.note || undefined } satisfies Partial<ManualExpense>} />}
           {full.kind === 'income' && <IncomeForm onClose={close} initial={{ name: full.name, amount: full.amount, type: /salary/i.test(full.name) ? 'salary' : 'other' } satisfies Partial<IncomeSource>} />}
-          {full.kind === 'habit' && <HabitForm onClose={close} initial={{ name: full.name, time: full.time, days: full.days, durationMin: full.durationMin, goalId: full.goalId } satisfies Partial<Habit>} />}
+          {full.kind === 'habit' && <HabitForm onClose={close} initial={{ name: full.name, time: full.time, days: full.days, durationMin: full.durationMin, goalId: full.goalId, areaId: full.areaId } satisfies Partial<Habit>} />}
         </Suspense>
       )}
     </div>

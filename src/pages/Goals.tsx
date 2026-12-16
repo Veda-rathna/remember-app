@@ -6,6 +6,7 @@ import { goalProgress } from '../lib/goals'
 import type { Goal, Habit, SavingsGoal, Task } from '../lib/types'
 import { Empty, Field, LineIcon, Modal, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { AmountInput, ColorInput, DateInput, Select } from '../inputs'
+import { AreaSelect } from '../AreaBits'
 import './Goals.css'
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
@@ -149,6 +150,7 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
         <Field label="Target date (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
         <Field label="Colour"><ColorInput value={g.color} onChange={(v) => set({ color: v })} label="Goal colour" /></Field>
       </div>
+      <Field label="Area"><AreaSelect value={g.areaId} onChange={(v) => set({ areaId: v })} /></Field>
       <Field label="Savings goal">
         <Select value={saving} onChange={(e) => setSaving(e.target.value)}>
           <option value="">None</option>

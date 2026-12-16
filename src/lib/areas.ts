@@ -31,3 +31,17 @@ export function mapCategoriesToAreas(st: State): State {
 
 export const visibleAreas = (st: State) => st.lifeAreas.filter((a) => !a.hidden)
 export const areaById = (st: State, id?: string) => (id ? st.lifeAreas.find((a) => a.id === id) : undefined)
+
+/** Removes an area and clears areaId on everything that used it. Mutates and returns st (use inside update()). */
+export function deleteArea(st: State, id: string): State {
+  st.lifeAreas = st.lifeAreas.filter((a) => a.id !== id)
+  const clear = (list?: { areaId?: string }[]) => { for (const x of list ?? []) if (x.areaId === id) delete x.areaId }
+  clear(st.tasks); clear(st.habits); clear(st.goals); clear(st.plans); clear(st.focusSessions); clear(st.templates)
+  return st
+}
+
+/** "@health" -> the area whose id equals the word or whose id or name starts with it. */
+export function matchArea(areas: LifeArea[], word: string): LifeArea | undefined {
+  const w = word.toLowerCase()
+  return areas.find((a) => a.id.toLowerCase() === w) ?? areas.find((a) => a.id.toLowerCase().startsWith(w) || a.name.toLowerCase().startsWith(w))
+}

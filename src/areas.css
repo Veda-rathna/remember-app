@@ -1,0 +1,6 @@
+.ara-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.ara-dot i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.ara-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; flex-wrap: wrap; }
+.ara-row input { flex: 1 1 140px; min-width: 0; }
+.ara-row.ara-off input { opacity: .6; }
+.ara-add { margin-top: 8px; }

@@ -14,6 +14,7 @@ import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
+import { AreaDot, AreaSelect } from '../AreaBits'
 import { StuckSection } from './StuckSection'
 import './Track.css'
 
@@ -59,6 +60,7 @@ export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose:
       </div>
       <GoalField value={h.goalId} onChange={(v) => set({ goalId: v })} />
       <div className="grid2">
+        <Field label="Area"><AreaSelect value={h.areaId} onChange={(v) => set({ areaId: v })} /></Field>
         <Field label="Times per day" hint="e.g. 8 for glasses of water"><NumberInput min={1} max={50} value={h.target} onChange={(v) => set({ target: v ?? 1 })} /></Field>
         <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
       </div>
@@ -117,7 +119,7 @@ function Habits() {
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
-                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
+                  <small><AreaDot id={h.areaId} sep />{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
                 </button>
                 <span className="habit-week" aria-label="Last 7 days">
                   {week.map((d) => (

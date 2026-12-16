@@ -7,6 +7,7 @@ import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, Offset
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import TaskBlockers from './TaskBlockers'
+import { AreaDot, AreaSelect } from '../AreaBits'
 import { blockerLine, dropBlocker, notifyDone } from '../lib/blocking'
 import { openBlockers } from '../lib/taskflow'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
@@ -88,6 +89,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           set(fill ? { deadline: v, dueDate: aimDate(v!, state.settings.bufferDays) } : { deadline: v })
         }} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
+        <Field label="Area"><AreaSelect value={t.areaId} onChange={(v) => set({ areaId: v })} /></Field>
         <Field label="Priority">
           <Select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
@@ -260,7 +262,7 @@ export default function Tasks() {
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id)} /></>}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} sep />
+                    <CatDot id={t.categoryId} sep /><AreaDot id={t.areaId} sep />
                     {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
                     {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
                     {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
