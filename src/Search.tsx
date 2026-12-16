@@ -1,18 +1,23 @@
 // Search everything (Ctrl+K or the search button). "#tag" shows tasks with that tag.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { allTags, searchAll, type HitKind } from './lib/search'
+import { looksLikeEntry, parseEntry, summarize } from './lib/quick'
+import { today } from './lib/dates'
 import { Layer, LineIcon, type LineName, useApp, useDialog, useExitAnimation } from './ui'
 import './Search.css'
 
-const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend' }
-const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Goal', person: 'Owed', group: 'Group', trade: 'Trade' }
+const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend', renewal: 'repeat', account: 'bank', lifegoal: 'target' }
+const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Savings', person: 'Owed', group: 'Group', trade: 'Trade', renewal: 'Renewal', account: 'Account', lifegoal: 'Goal' }
 
 export default function Search({ onClose }: { onClose: () => void }) {
-  const { state, go } = useApp()
+  const { state, go, open: openModal } = useApp()
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
   const input = useRef<HTMLInputElement>(null)
-  const hits = useMemo(() => searchAll(state, q), [state, q])
+  const found = useMemo(() => searchAll(state, q), [state, q])
+  // a sentence that reads like an entry gets "Add: ..." as the first result
+  const entry = useMemo(() => (looksLikeEntry(q) ? summarize(parseEntry(q, today(), state)) : ''), [state, q])
+  const hits = useMemo(() => (entry ? [{ kind: 'add' as const, id: 'quick-add', title: `Add: ${entry}`, sub: 'Check it, then save in one tap', tab: 'tasks' as const, focus: '', score: 0 }, ...found] : found), [entry, found])
   const tags = useMemo(() => allTags(state).slice(0, 12), [state])
   const box = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLDivElement>(null)
@@ -20,7 +25,12 @@ export default function Search({ onClose }: { onClose: () => void }) {
   useExitAnimation(back)
   useEffect(() => { input.current?.focus() }, [])
   useEffect(() => setSel(0), [q])
-  const open = (i: number) => { const h = hits[i]; if (!h) return; go(h.tab, h.focus); onClose() }
+  const open = (i: number) => {
+    const h = hits[i]
+    if (!h) return
+    if (h.kind === 'add') { openModal?.({ kind: 'quick', text: q.trim() }); return }
+    go(h.tab, h.focus); onClose()
+  }
   return (
     <Layer>
       <div className="backdrop search-back" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -40,14 +50,14 @@ export default function Search({ onClose }: { onClose: () => void }) {
               {tags.length > 0 && <><span className="field-label">Tags</span><div className="chips">{tags.map((t) => <button key={t.tag} className="chip tag-chip" onClick={() => setQ(`#${t.tag}`)}>#{t.tag} <small>{t.count}</small></button>)}</div></>}
               <p className="muted small">Type to search across everything.<span className="kbd-tip"> Tip: Ctrl+K opens this from anywhere.</span></p>
             </div>
-          ) : hits.length === 0 ? <p className="muted search-empty">Nothing found for “{q}”.</p> : (
+          ) : hits.length === 0 ? <div className="search-empty"><p className="muted">Nothing found for “{q}”. Try a shorter word, or type a sentence like 'Petrol 500' to add it.</p></div> : (
             <ul className="search-hits" role="listbox">
               {hits.map((h, i) => (
                 <li key={h.kind + h.id} role="option" aria-selected={i === sel}>
                   <button className={i === sel ? 'hit on' : 'hit'} onMouseEnter={() => setSel(i)} onClick={() => open(i)}>
-                    <span className="hit-icon"><LineIcon name={ICON[h.kind]} size={18} /></span>
+                    <span className="hit-icon"><LineIcon name={h.kind === 'add' ? 'plus' : ICON[h.kind]} size={18} /></span>
                     <span className="hit-main"><b>{h.title}</b><small>{h.sub}</small></span>
-                    <span className="hit-kind">{KIND[h.kind]}</span>
+                    <span className="hit-kind">{h.kind === 'add' ? 'Quick add' : KIND[h.kind]}</span>
                   </button>
                 </li>
               ))}

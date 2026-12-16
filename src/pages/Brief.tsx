@@ -23,12 +23,26 @@ export default function BriefCard() {
   const cur = state.settings.currency
   const finish = (id: string) => { update((d) => { const i = d.tasks.findIndex((t) => t.id === id); if (i >= 0) d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }
   const shown = more ? timed : timed.slice(0, 4)
+  const seen = (() => { try { return localStorage.getItem('remember.todaySeen') === ref } catch { return false } })()
+  const left = timed.filter((t) => !t.done).length + due.length + b.overdue.length
+  const m = b.money
+  const showMoney = state.settings.briefMoney !== false && m.hasIncome
   const nothing = !timed.length && !due.length && !b.overdue.length && !b.habitsLeft.length
+  if (seen && !evening) {
+    return (
+      <section className="card brief brief-compact enter" aria-label="Your day">
+        <span className="brief-kicker">Your day</span>
+        <span className="brief-meta">{left} left{showMoney ? ` · ${money(m.left, cur)} left this month` : ''}</span>
+        <button className="linklike small" onClick={() => open?.({ kind: 'today' })}>Full summary</button>
+      </section>
+    )
+  }
   return (
     <section className="card brief enter" aria-label={evening ? "What's left today" : 'Your day'}>
       <div className="brief-head">
         <span className="brief-kicker">{evening ? "What's left today" : 'Your day'}</span>
         <span className="brief-meta">{total ? `${done} of ${total} done` : ''}{b.focusMin ? ` · ${b.focusMin} min focus` : ''}</span>
+        <button className="linklike small" onClick={() => open?.({ kind: 'today' })}>Full summary</button>
       </div>
       {nothing ? <p className="muted brief-empty">{evening ? 'All done for today. Rest well.' : 'Nothing planned yet. Pick something from your tasks, or let auto-plan fill your day.'}</p> : (
         <>

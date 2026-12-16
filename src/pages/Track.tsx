@@ -1,5 +1,5 @@
 // Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { addDays, nice, today } from '../lib/dates'
 import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
@@ -11,7 +11,10 @@ import type { Habit } from '../lib/types'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
+import { GoalChip, GoalField } from '../goalBits'
 import './Track.css'
+
+const Goals = lazy(() => import('./Goals'))
 
 const COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -19,9 +22,9 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /* ---------- Habits ---------- */
 
-function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
+export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose: () => void; initial?: Partial<Habit> }) {
   const { state, update, toast } = useApp()
-  const [h, setH] = useState<Habit>(habit ?? { id: uid(), name: '', color: COLORS[(state.habits?.length ?? 0) % COLORS.length], target: 1, log: {}, createdAt: today() })
+  const [h, setH] = useState<Habit>(habit ?? { id: uid(), name: '', color: COLORS[(state.habits?.length ?? 0) % COLORS.length], target: 1, log: {}, createdAt: today(), ...initial })
   const set = (p: Partial<Habit>) => setH((x) => ({ ...x, ...p }))
   const days = h.days?.length ? h.days : [0, 1, 2, 3, 4, 5, 6]
   const save = () => {
@@ -51,6 +54,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
           <DurationInput disabled={!h.time} max={720} value={h.durationMin} placeholder={HABIT_DURATION} start={h.time} onChange={(v) => set({ durationMin: v })} />
         </Field>
       </div>
+      <GoalField value={h.goalId} onChange={(v) => set({ goalId: v })} />
       <div className="grid2">
         <Field label="Times per day" hint="e.g. 8 for glasses of water"><NumberInput min={1} max={50} value={h.target} onChange={(v) => set({ target: v ?? 1 })} /></Field>
         <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
@@ -79,7 +83,7 @@ function Habits() {
   const ref = today()
   const [edit, setEdit] = useState<Habit | null | undefined>()
   const [showArchived, setShowArchived] = useState(false)
-  const [pick, setPick] = useState<string | undefined>(focus && focus !== 'timer' && focus !== 'review' ? focus : undefined)
+  const [pick, setPick] = useState<string | undefined>(focus && focus !== 'timer' && focus !== 'review' && focus !== 'goals' && (state.habits ?? []).some((h) => h.id === focus) ? focus : undefined)
   const habits = (state.habits ?? []).filter((h) => !!h.archived === showArchived)
   const todays = habits.filter((h) => plannedOn(h, ref))
   const doneCount = todays.filter((h) => doneOn(h, ref)).length
@@ -95,8 +99,7 @@ function Habits() {
         {(state.habits ?? []).some((h) => h.archived) && <button className="btn ghost sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Active' : 'Archived'}</button>}
       </div>
       {habits.length === 0 ? (
-        <Empty title={showArchived ? 'No archived habits' : 'Build a habit'}><p>Add something you want to do regularly, like a walk, reading or drinking water. Tap it each day to keep your streak going.</p>
-          {!showArchived && <p><button className="btn primary" onClick={() => setEdit(null)}>Add your first habit</button></p>}</Empty>
+        showArchived ? <Empty title="No archived habits" text="Habits you archive are kept here." icon="repeat" /> : <Empty place="track-habits" action={{ onClick: () => setEdit(null) }} />
       ) : (
         <ul className="habit-list">
           {habits.map((h, k) => {
@@ -111,7 +114,7 @@ function Habits() {
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
-                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}</small>
+                  <small>{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
                 </button>
                 <span className="habit-week" aria-label="Last 7 days">
                   {week.map((d) => (
@@ -193,7 +196,9 @@ function FocusView() {
         </div>
         <div className="card">
           <h3 className="sub-title">Today's sessions</h3>
-          {todayList.length === 0 ? <p className="muted small">Sessions you finish (or stop early) are logged here with the real time spent.</p> : (
+          {todayList.length === 0 ? (sessions.length === 0
+            ? <Empty place="track-focus" compact action={{ onClick: () => f.start() }} />
+            : <p className="muted small">Sessions you finish (or stop early) are logged here with the real time spent.</p>) : (
             <ul className="mini-list">{todayList.map((x) => <li key={x.id}><span>{new Date(x.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><b>{x.title}</b><span>{fmtDuration(x.minutes)}{x.completed ? '' : ' (stopped)'}</span></li>)}</ul>
           )}
         </div>
@@ -223,6 +228,7 @@ function ReviewView() {
   const delta = Math.round((r.rate - r.prevRate) * 100)
   const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
   const move = (id: string, date: string) => update((d) => { const t = d.tasks.find((x) => x.id === id); if (t) t.dueDate = date })
+  const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
     <>
       <div className="period">
@@ -232,6 +238,7 @@ function ReviewView() {
           <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
         </span>
       </div>
+      {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
       <div className="cards">
         <div className="card stat ring-stat enter" style={stagger(0)}>
           <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>
@@ -283,19 +290,18 @@ function ReviewView() {
 }
 
 export default function Track() {
-  const { focus } = useApp()
-  const [view, setView] = useState<'habits' | 'focus' | 'review'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : 'habits')
+  const { focus, state } = useApp()
+  const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals'>(focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
     <div className="page">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {([['habits', 'Habits'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
+          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review']] as const).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
           ))}
         </div>
       </div>
-      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
+      <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : <ReviewView />}</div>
     </div>
   )
 }
-

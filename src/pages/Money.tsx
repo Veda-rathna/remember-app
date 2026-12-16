@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
-import { budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, periodRange, receiveIncome, shiftRange, spentIn, type Range } from '../lib/finance'
+import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
+import { MicButton } from '../MicButton'
 import { GroupsView, OwedView } from './MoneyPeople'
 import { TradingView } from './Trading'
+import { netWorth } from '../lib/networth'
 import { goalInfo } from '../lib/bills'
 import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
+const NetWorthView = lazy(() => import('./NetWorth'))
 import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
@@ -65,12 +68,12 @@ export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose
 
 /* ---------- Income ---------- */
 
-export function IncomeForm({ income, onClose }: { income?: IncomeSource; onClose: () => void }) {
+export function IncomeForm({ income, onClose, initial }: { income?: IncomeSource; onClose: () => void; initial?: Partial<IncomeSource> }) {
   const { state, update, toast } = useApp()
   const [i, setI] = useState<IncomeSource>(income ?? {
-    id: uid(), name: 'Salary', type: 'salary', amount: 0, every: 1, unit: 'month', nextDate: addMonths(today().slice(0, 8) + '01', 1), active: true, receipts: [], createdAt: today(),
+    id: uid(), name: 'Salary', type: 'salary', amount: 0, every: 1, unit: 'month', nextDate: addMonths(today().slice(0, 8) + '01', 1), active: true, receipts: [], createdAt: today(), ...initial,
   })
-  const [repeat, setRepeat] = useState(!!(income ? income.every : true))
+  const [repeat, setRepeat] = useState(!!(income ? income.every : !initial))
   const [receivedNow, setReceivedNow] = useState(!income)
   const [recvDate, setRecvDate] = useState(today())
   const set = (p: Partial<IncomeSource>) => setI((x) => ({ ...x, ...p }))
@@ -128,10 +131,13 @@ const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 
 
 /* ---------- Expenses ---------- */
 
-export function ExpenseForm({ expense, onClose }: { expense?: ManualExpense; onClose: () => void }) {
+export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExpense; onClose: () => void; initial?: Partial<ManualExpense> }) {
   const { state, update, toast } = useApp()
-  const [e, setE] = useState<ManualExpense>(expense ?? { id: uid(), date: today(), amount: 0, categoryId: 'food' })
+  const [e, setE] = useState<ManualExpense>(expense ?? { id: uid(), date: today(), amount: 0, categoryId: 'food', ...initial })
   const set = (p: Partial<ManualExpense>) => setE((x) => ({ ...x, ...p }))
+  const hint = !expense && e.amount > 0 ? budgetHint(state, e.categoryId ?? '', e.amount) : null
+  const cur = state.settings.currency
+  const catName = state.categories.find((c) => c.id === e.categoryId)?.name ?? hint?.name
   return (
     <Modal title={expense ? 'Edit expense' : 'Add expense'} onClose={onClose}
       footer={<>
@@ -142,11 +148,23 @@ export function ExpenseForm({ expense, onClose }: { expense?: ManualExpense; onC
           toast(expense ? 'Expense saved' : 'Expense added'); onClose()
         }}>Save</button></>}>
       <Field label="Amount"><AmountInput big currency={state.settings.currency} value={e.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
+      {!expense && (
+        <div className="mic-row">
+          <MicButton label="Say it, e.g. Petrol 500" onText={(t) => void import('../lib/quick').then(({ parseEntry }) => {
+            const r = parseEntry(t, today(), state)
+            if (r.kind === 'expense') set({ amount: r.amount, date: r.date, ...(r.categoryId ? { categoryId: r.categoryId } : {}), note: r.note || undefined })
+          })} />
+          <span className="muted small">Or say it, e.g. "Petrol 500"</span>
+        </div>
+      )}
       <div className="cat-pick">
         {state.categories.map((c) => (
           <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>
         ))}
       </div>
+      {hint && (hint.over
+        ? <p className="small neg budget-hint">This puts {catName} {money(-hint.after, cur)} over budget</p>
+        : <p className="small muted budget-hint">{hint.name} budget: {money(hint.left, cur)} left, {hint.daysLeft} {hint.daysLeft === 1 ? 'day' : 'days'} to go</p>)}
       <div className="grid2">
         <Field label="Date"><DateInput past value={e.date} onChange={(v) => v && set({ date: v })} /></Field>
         <Field label="Note"><input value={e.note ?? ''} onChange={(x) => set({ note: x.target.value || undefined })} placeholder="e.g. Vegetables" /></Field>
@@ -177,7 +195,7 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         }}>Save</button></>}>
       <Field label="Time period">
         <div className="seg">
-          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} aria-pressed={b.period === p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
+          {(Object.keys(PERIOD_LABEL) as BudgetPeriod[]).map((p) => <button key={p} aria-pressed={b.period === p} className={b.period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ period: p, rollover: p === 'month' ? b.rollover : undefined, start: p === 'custom' ? b.start ?? today() : undefined, end: p === 'custom' ? b.end ?? addDays(today(), 29) : undefined })}>{PERIOD_LABEL[p]}</button>)}
         </div>
       </Field>
       {b.period === 'custom' && (
@@ -194,7 +212,13 @@ export function BudgetForm({ budget, onClose }: { budget?: Budget; onClose: () =
         <Field label="Limit"><AmountInput currency={state.settings.currency} value={b.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       </div>
       <Field label="Name (optional)"><input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Diwali shopping" /></Field>
-      <p className="hint">You'll get an alert at 80% and when the limit is crossed. Spending counts expenses you add, services, paid bills and subscription payments.</p>
+      <div className="grid2">
+        <Field label="Warn me at"><Select value={String(Math.round((b.warnAt ?? 0.8) * 100))} onChange={(e) => set({ warnAt: Number(e.target.value) / 100 })}>
+          {[50, 60, 70, 80, 90, 95].map((n) => <option key={n} value={n}>{n}%</option>)}
+        </Select></Field>
+      </div>
+      {b.period === 'month' && <label className="check"><input type="checkbox" checked={!!b.rollover} onChange={(e) => set({ rollover: e.target.checked || undefined })} /> Carry over unspent money to next month</label>}
+      <p className="hint">You'll get an alert at {Math.round((b.warnAt ?? 0.8) * 100)}% and when the limit is crossed. Spending counts expenses you add, services, paid bills and subscription payments.</p>
     </Modal>
   )
 }
@@ -208,22 +232,53 @@ function BudgetCard({ b, i, onOpen }: { b: Budget; i: number; onOpen: () => void
     <button className={`card budget-card lift enter b-${tone}`} style={stagger(i)} onClick={onOpen}>
       <Ring pct={info.pct} tone={tone} size={92}><b>{Math.round(info.pct * 100)}%</b><small>used</small></Ring>
       <span className="budget-body">
-        <span className="budget-name">{b.name}</span>
+        <span className="budget-name">{b.name}{paceOver(info) && <span className="pace-tag">Spending too fast</span>}</span>
         <span className="muted small">{PERIOD_LABEL[b.period]} · {nice(info.range.from)} to {nice(info.range.to)}</span>
-        <span className="budget-nums"><b><AnimatedNumber value={info.spent} format={(n) => money(n, cur)} /></b> <span className="muted">of {money(b.amount, cur)}</span></span>
+        <span className="budget-nums"><b><AnimatedNumber value={info.spent} format={(n) => money(n, cur)} /></b> <span className="muted">of {money(info.limit, cur)}</span>{info.carried > 0 && <span className="muted small"> ({money(b.amount, cur)} + {money(info.carried, cur)} carried over)</span>}</span>
         <span className={`small ${info.left < 0 ? 'neg' : ''}`}>
           {info.left >= 0 ? `${money(info.left, cur)} left · ${money(Math.round(info.perDay), cur)}/day for ${info.daysLeft} days` : `${money(-info.left, cur)} over budget`}
         </span>
-        {info.state !== 'over' && info.projected > b.amount && <span className="small warn-text">At this pace: {money(Math.round(info.projected), cur)} by {nice(info.range.to)}</span>}
+        {info.state !== 'over' && info.projected > info.limit && <span className="small warn-text">At this pace: {money(Math.round(info.projected), cur)} by {nice(info.range.to)}</span>}
       </span>
     </button>
   )
 }
 
+function SuggestBudgets({ onClose }: { onClose: () => void }) {
+  const { state, update, toast } = useApp()
+  const cur = state.settings.currency
+  const { rows, fullMonths } = useMemo(() => suggestBudgets(state), [state])
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.categoryId, !r.hasBudget])))
+  const [amt, setAmt] = useState<Record<string, number>>(() => Object.fromEntries(rows.map((r) => [r.categoryId, r.suggested])))
+  const picked = rows.filter((r) => on[r.categoryId] && (amt[r.categoryId] ?? 0) > 0)
+  return (
+    <Modal title="Set up from my spending" onClose={onClose}
+      footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
+        {fullMonths >= 1 && <button className="btn primary" disabled={!picked.length} onClick={() => {
+          update((d) => { for (const r of picked) d.budgets.push({ id: uid(), name: r.name, categoryId: r.categoryId, amount: amt[r.categoryId], period: 'month', createdAt: today() }) })
+          toast(`${picked.length} budget${picked.length > 1 ? 's' : ''} created`); onClose()
+        }}>Create {picked.length} {picked.length === 1 ? 'budget' : 'budgets'}</button>}</>}>
+      {fullMonths < 1 ? <p className="muted">Add expenses for a month first, then Remember can suggest budgets.</p>
+        : !rows.length ? <p className="muted">No category has enough spending to suggest a budget yet.</p>
+        : <>
+          <p className="hint">Based on your average over the last {fullMonths} full {fullMonths === 1 ? 'month' : 'months'}. Change any amount before you create them.</p>
+          <ul className="suggest-list">
+            {rows.map((r) => (
+              <li key={r.categoryId} className="suggest-row">
+                <label className="check"><input type="checkbox" checked={!!on[r.categoryId]} onChange={(e) => setOn((x) => ({ ...x, [r.categoryId]: e.target.checked }))} aria-label={`Budget for ${r.name}`} /> <span><b>{r.name}</b><span className="muted small"> · you spend about {money(Math.round(r.avg), cur)}/month{r.hasBudget ? ' · has a budget' : ''}</span></span></label>
+                <AmountInput currency={cur} value={amt[r.categoryId] || undefined} onChange={(v) => setAmt((x) => ({ ...x, [r.categoryId]: v ?? 0 }))} />
+              </li>
+            ))}
+          </ul>
+        </>}
+    </Modal>
+  )
+}
+
 /* ---------- Page ---------- */
 
-type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'expenses' | 'subs'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['networth', 'Net worth'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -255,9 +310,11 @@ export default function Money() {
   const [view, setView] = useState<View>('overview')
   const [edit, setEdit] = useState<null | { sub?: Subscription } | { income?: IncomeSource } | { expense?: ManualExpense } | { budget?: Budget }>(null)
   const [period, setPeriod] = useState<BudgetPeriod>('month')
+  const [suggesting, setSuggesting] = useState(false)
   const [range, setRange] = useState<Range>(periodRange('month'))
   const cur = state.settings.currency
   const ref = today()
+  const sortedBudgets = useMemo(() => [...state.budgets].sort((x, y) => budgetInfo(state, y).pct - budgetInfo(state, x).pct), [state])
 
   useEffect(() => {
     if (!focus) return
@@ -272,7 +329,8 @@ export default function Money() {
     const gx = state.groups?.find((g) => g.expenses.some((x) => x.id === focus))
     if (gx) { setView('groups'); setGroupId(gx.id) }
     if (state.trades?.some((x) => x.id === focus)) setView('trading')
-    if (focus === 'bills' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals') setView(focus)
+    if (state.accounts?.some((x) => x.id === focus)) setView('networth')
+    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals' || focus === 'networth') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -302,14 +360,16 @@ export default function Money() {
   const monthlyIn = state.incomes.reduce((t, i) => t + monthlyIncome(i), 0)
   const [addingGoal, setAddingGoal] = useState(false)
   const [adding, setAdding] = useState<null | 'owed' | 'groups' | 'trading'>(null)
+  const [addingAccount, setAddingAccount] = useState(false)
+  const worth = useMemo(() => netWorth(state, ref).total, [state, ref])
   const [groupId, setGroupId] = useState<string | null>(null)
   const totals = peopleTotals(state.people ?? [])
   const inSavings = (state.savingsGoals ?? []).reduce((n, g) => n + goalInfo(g).saved, 0)
   const trading = useMemo(() => tradeStats(state.trades ?? []), [state.trades])
   // the header add button follows the open view
-  const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade'
+  const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade' : view === 'networth' ? 'New account'
     : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
-  const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
+  const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
 
@@ -324,6 +384,7 @@ export default function Money() {
       <div key={view} className="fade-in">
       {view === 'overview' && <>
         <PeriodPicker period={period} setPeriod={setPeriod} range={range} setRange={setRange} />
+        {totalIn === 0 && totalSpent === 0 && <Empty place="money-overview" action={{ onClick: () => setEdit({ expense: undefined }) }} />}
         <div className="cards">
           <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n"><AnimatedNumber value={totalIn} format={fmtM} /></span></div>
           <div className="card stat enter tint-bad" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
@@ -369,6 +430,7 @@ export default function Money() {
           <div className="card enter" style={stagger(7)}>
             <h2 className="sub-title">Beyond spending</h2>
             <ul className="mini-list two">
+              <li><button className="linklike" onClick={() => setView('networth')}>Net worth</button><b>{fmtM(worth)}</b></li>
               <li><button className="linklike" onClick={() => setView('owed')}>People owe you</button><b className={totals.owedToMe ? 'up' : ''}>{fmtM(totals.owedToMe)}</b></li>
               <li><button className="linklike" onClick={() => setView('owed')}>You owe</button><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b></li>
               <li><button className="linklike" onClick={() => setView('goals')}>In savings goals</button><b>{fmtM(inSavings)}</b></li>
@@ -385,8 +447,11 @@ export default function Money() {
       </>}
 
       {view === 'budgets' && (state.budgets.length === 0
-        ? <Empty title="No budgets yet"><p>Set a spending limit for a week, month, quarter, year or your own dates, for all spending or one category.</p><button className="btn primary" onClick={add}>Create a budget</button></Empty>
-        : <div className="budget-grid">{state.budgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>)}
+        ? <Empty place="money-budgets" action={{ onClick: add }}><p><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></p></Empty>
+        : <>
+          <div className="budget-tools"><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
+          <div className="budget-grid">{sortedBudgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>
+        </>)}
 
       {view === 'income' && <>
         <div className="cards">
@@ -394,7 +459,7 @@ export default function Money() {
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(2)}><span className="stat-label">Next payday</span><span className="stat-n sm">{expected[0] ? `${nice(expected[0].date)}` : '—'}</span></div>
         </div>
-        {state.incomes.length === 0 ? <Empty title="No income added"><p>Add your salary so Remember can show what you save each month.</p><button className="btn primary" onClick={add}>Add salary</button></Empty> : (
+        {state.incomes.length === 0 ? <Empty place="money-income" action={{ onClick: add }} /> : (
           <ul className="list">
             {state.incomes.map((i, k) => (
               <li key={i.id} className="row row-ok enter" style={stagger(k)}>
@@ -422,7 +487,7 @@ export default function Money() {
           <div className="card stat enter tint-bad" style={stagger(0)}><span className="stat-label">Spent in period</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Entries</span><span className="stat-n">{spent.length}</span></div>
         </div>
-        {spent.length === 0 ? <Empty title="No expenses in this period"><button className="btn primary" onClick={add}>Add expense</button></Empty> : (
+        {spent.length === 0 ? <Empty place="money-expenses" action={{ onClick: add }} /> : (
           <ul className="list">
             {spent.map((e, k) => (
               <li key={(e.id ?? '') + k} className="row enter" style={stagger(k)}>
@@ -448,6 +513,7 @@ export default function Money() {
       {view === 'goals' && <GoalsView adding={addingGoal} setAdding={setAddingGoal} />}
       {view === 'owed' && <OwedView adding={adding === 'owed'} setAdding={(v) => setAdding(v ? 'owed' : null)} />}
       {view === 'groups' && <GroupsView adding={adding === 'groups'} setAdding={(v) => setAdding(v ? 'groups' : null)} openId={groupId} setOpenId={setGroupId} />}
+      {view === 'networth' && <Suspense fallback={null}><NetWorthView adding={addingAccount} setAdding={setAddingAccount} /></Suspense>}
       {view === 'trading' && <TradingView adding={adding === 'trading'} setAdding={(v) => setAdding(v ? 'trading' : null)} />}
 
       {view === 'subs' && <>
@@ -456,7 +522,7 @@ export default function Money() {
           <div className="card stat enter" style={stagger(1)}><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
           <div className="card stat enter" style={stagger(2)}><span className="stat-label">Free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
         </div>
-        {subs.length === 0 ? <Empty title="No subscriptions yet"><p>Add streaming, mobile, broadband, gym, insurance premiums or any recurring payment.</p></Empty> : (
+        {subs.length === 0 ? <Empty place="money-subscriptions" action={{ onClick: add }} /> : (
           <ul className="list">
             {subs.map((s, k) => {
               const st = subStatus(s, ref)
@@ -484,6 +550,7 @@ export default function Money() {
       {edit && 'sub' in edit && <SubscriptionForm sub={edit.sub} onClose={() => setEdit(null)} />}
       {edit && 'income' in edit && <IncomeForm income={edit.income} onClose={() => setEdit(null)} />}
       {edit && 'expense' in edit && <ExpenseForm expense={edit.expense} onClose={() => setEdit(null)} />}
+      {suggesting && <SuggestBudgets onClose={() => setSuggesting(false)} />}
       {edit && 'budget' in edit && <BudgetForm budget={edit.budget} onClose={() => setEdit(null)} />}
     </div>
   )

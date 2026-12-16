@@ -5,6 +5,8 @@ import type { MeterUnit, State } from './types.js'
 import { emptyState, normalize } from './state.js'
 import type { Unit } from './dates.js'
 import { ApiError, api, mergeStates, type User } from './sync.js'
+import { bumpPending, pendingAfterPush, shouldAdoptSw } from './offline.js'
+import { clearMirror, mirror, readMirror, requestBackgroundPush } from './swsync.js'
 
 const KEY = 'remember.v1'
 
@@ -15,7 +17,7 @@ export { DEFAULT_CATEGORIES, emptyState, normalize } from './state.js'
 // On the first sign-in it is moved into the account and kept as a backup copy.
 const LEGACY_BACKUP = 'remember.v1.backup'
 const cacheKey = (userId: string) => `remember.cache.${userId}`
-interface Cache { data: State; base: State; rev: number; dirty: boolean }
+interface Cache { data: State; base: State; rev: number; dirty: boolean; /** edits since the last successful save */ pending?: number; /** ISO time of the last successful save or fetch */ lastSynced?: string }
 
 function readCache(userId: string): Cache | null {
   try {
@@ -28,7 +30,7 @@ function readCache(userId: string): Cache | null {
 function writeCache(userId: string, c: Cache) {
   try { localStorage.setItem(cacheKey(userId), JSON.stringify(c)) } catch { /* storage full: the server still has it */ }
 }
-export function clearCache(userId: string) { localStorage.removeItem(cacheKey(userId)) }
+export function clearCache(userId: string) { localStorage.removeItem(cacheKey(userId)); clearMirror(userId) }
 
 function takeLegacy(): State | null {
   try {
@@ -55,15 +57,24 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
   const [status, setStatus] = useState<SyncStatus>('loading')
   const [ready, setReady] = useState(!!cache)
   const [loadError, setLoadError] = useState('')
+  const [pending, setPending] = useState(cache?.dirty ? (cache.pending ?? 1) : 0)
+  const [lastSynced, setLastSynced] = useState<string | undefined>(cache?.lastSynced)
   const stateRef = useRef(state)
   const optsRef = useRef(opts)
   optsRef.current = opts
-  const s = useRef({ rev: cache?.rev ?? -1, base: cache?.base ?? emptyState(), dirty: cache?.dirty ?? false, loaded: !!cache, busy: false, timer: 0 as ReturnType<typeof setTimeout> | 0 }).current
+  const s = useRef({ rev: cache?.rev ?? -1, base: cache?.base ?? emptyState(), dirty: cache?.dirty ?? false, pending: cache?.dirty ? (cache.pending ?? 1) : 0, lastSynced: cache?.lastSynced as string | undefined, loaded: !!cache, busy: false, timer: 0 as ReturnType<typeof setTimeout> | 0 }).current
 
   const set = useCallback((next: State) => { stateRef.current = next; setState(next) }, [])
   const persist = useCallback(() => {
-    if (s.loaded) writeCache(user.id, { data: stateRef.current, base: s.base, rev: s.rev, dirty: s.dirty })
+    if (!s.loaded) return
+    writeCache(user.id, { data: stateRef.current, base: s.base, rev: s.rev, dirty: s.dirty, pending: s.pending, lastSynced: s.lastSynced })
+    mirror(user.id, { data: stateRef.current, rev: s.rev, dirty: s.dirty })
   }, [s, user.id])
+  const synced = useCallback(() => {
+    s.lastSynced = new Date().toISOString()
+    setLastSynced(s.lastSynced)
+  }, [s])
+  const setCount = useCallback((n: number) => { s.pending = n; setPending(n) }, [s])
 
   const applyServer = useCallback((data: State | null, rev: number) => {
     const server = normalize(data)
@@ -96,21 +107,25 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
       s.base = sent
       s.dirty = stateRef.current !== sent
       again = s.dirty
-      if (!again) setStatus('saved')
+      synced()
+      if (!again) { setStatus('saved'); setCount(pendingAfterPush(s.pending, false)) }
     } catch (e) {
       const err = e as ApiError
       if (err.status === 409) {
         const b = err.body as { data: State | null; rev: number }
         applyServer(b.data, b.rev)
         again = true
-      } else fail(e)
+      } else {
+        fail(e)
+        if (err.status === 0) requestBackgroundPush()
+      }
     } finally {
       s.busy = false
       persist()
     }
     if (again) return push()
     return !s.dirty
-  }, [s, applyServer, fail, persist])
+  }, [s, applyServer, fail, persist, synced, setCount])
 
   const schedule = useCallback((ms = 1200) => {
     if (s.timer) clearTimeout(s.timer)
@@ -141,6 +156,8 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
         setReady(true)
         setLoadError('')
       } else if (data === null || rev > s.rev) applyServer(data, rev)
+      synced()
+      if (!s.dirty) setCount(0)
       setStatus(s.dirty ? 'saving' : 'saved')
     } catch (e) {
       if (!s.loaded) setLoadError((e as ApiError).status === 0 ? 'No internet connection. Your data needs the internet the first time on a new device.' : (e as Error).message)
@@ -150,17 +167,30 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
       persist()
     }
     if (s.dirty) void push()
-  }, [s, set, applyServer, fail, persist, push])
+  }, [s, set, applyServer, fail, persist, push, synced, setCount])
 
   // Load once, then keep in step with other devices.
   useEffect(() => {
-    void pull()
+    // If the service worker saved this device's edits while the app was closed, take over its revision.
+    const adopt = async () => {
+      if (!s.loaded || !s.dirty) return
+      const entry = await readMirror(user.id)
+      const same = !!entry && JSON.stringify(entry.data) === JSON.stringify(stateRef.current)
+      if (entry && shouldAdoptSw({ rev: s.rev, dirty: s.dirty }, entry, same)) {
+        s.base = normalize(entry.data as State)
+        s.rev = entry.rev
+        s.dirty = false
+        setCount(0)
+        persist()
+      }
+    }
+    void adopt().catch(() => {}).then(() => pull())
     const again = () => { if (document.visibilityState === 'visible') { if (s.dirty) void push(); else void pull() } }
     const t = setInterval(again, 60_000)
     document.addEventListener('visibilitychange', again)
     window.addEventListener('online', again)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', again); window.removeEventListener('online', again) }
-  }, [s, pull, push])
+  }, [s, pull, push, user.id, persist, setCount])
 
   // Retry while offline or after an error.
   useEffect(() => {
@@ -172,10 +202,11 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
   const change = useCallback((next: State) => {
     set(next)
     s.dirty = true
+    setCount(bumpPending(s.pending))
     persist()
     setStatus('saving')
     schedule()
-  }, [s, set, persist, schedule])
+  }, [s, set, persist, schedule, setCount])
 
   const update = useCallback((fn: (draft: State) => void) => {
     const next = structuredClone(stateRef.current)
@@ -191,7 +222,7 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
   /** Fetch the latest copy now (e.g. after the server changed it during a Google sync). */
   const refresh = useCallback(() => (s.dirty ? push() : pull()), [s, push, pull])
 
-  return { state, update, replace, status, ready, loadError, flush, retry, refresh }
+  return { state, update, replace, status, ready, loadError, flush, retry, refresh, pending, lastSynced }
 }
 
 export function validateImport(data: unknown): State {
@@ -253,7 +284,7 @@ export function sampleState(): State {
   s.assets = [
     {
       id: bike, name: 'Splendor bike', type: 'vehicle', categoryId: 'vehicle', make: 'Hero', model: 'Splendor Plus',
-      identifier: 'TN 38 AB 1234', purchaseDate: addMonths(t, -30), meterUnit: 'km', createdAt: t,
+      identifier: 'TN 38 AB 1234', purchaseDate: addMonths(t, -30), purchasePrice: 82000, meterUnit: 'km', createdAt: t,
       readings: [
         { id: uid(), date: addDays(t, -70), value: 12000 },
         { id: uid(), date: addDays(t, -30), value: 13800 },
@@ -290,6 +321,9 @@ export function sampleState(): State {
     { id: uid(), title: 'Buy tiles for bathroom', categoryId: 'shopping', priority: 'medium', status: 'active', reminders: [0], history: [], createdAt: t },
     { id: uid(), title: 'Renew trade licence', categoryId: 'bills', priority: 'high', status: 'active', reminders: [0], history: [], createdAt: t },
   ]
+  const savingsId = uid()
+  const goalId = uid()
+  s.tasks.push({ id: uid(), title: 'Apply for passport renewal', categoryId: 'other', priority: 'medium', status: 'active', dueDate: addDays(t, 20), reminders: [3, 0], history: [], createdAt: t, goalId })
   // sample tasks are never sent to Google Calendar
   s.tasks = s.tasks.map((x) => ({ ...x, sample: true }))
   s.subscriptions = [
@@ -316,5 +350,23 @@ export function sampleState(): State {
     { id: uid(), name: 'Fuel', categoryId: 'transport', amount: 1500, period: 'week', createdAt: t },
     { id: uid(), name: 'Shopping this quarter', categoryId: 'shopping', amount: 8000, period: 'quarter', createdAt: t },
   ]
+  s.accounts = [
+    { id: uid(), name: 'Savings account', kind: 'bank', balance: 185000, asOf: t, liability: false, createdAt: t },
+    { id: uid(), name: 'Personal loan', kind: 'loan', balance: 60000, asOf: t, liability: true, createdAt: t },
+  ]
+  // a few past months so the net worth chart has a history
+  s.netWorthSnaps = [5, 4, 3, 2, 1].map((k, i) => {
+    const total = 168000 + i * 21500
+    return { id: addMonths(t, -k).slice(0, 7), date: addMonths(t, -k), total, assets: total + 60000, liabilities: 60000, parts: {} }
+  })
+  s.renewals = [
+    { id: uid(), title: 'Splendor bike insurance', kind: 'insurance', assetId: bike, expires: addDays(t, 18), cost: 1850, reminders: [30, 7, 1], every: 1, unit: 'year', history: [], createdAt: t },
+    { id: uid(), title: 'Splendor bike PUC', kind: 'puc', assetId: bike, expires: addDays(t, 75), reminders: [30, 7, 1], every: 6, unit: 'month', history: [], createdAt: t },
+  ]
+  s.savingsGoals = [
+    { id: savingsId, name: 'Japan trip 2027', target: 300000, targetDate: addMonths(t, 10), color: '#8c9bff', createdAt: t,
+      deposits: [addMonths(t, -2), addMonths(t, -1), addDays(t, -3)].map((date) => ({ id: uid(), date, amount: 25000 })) },
+  ]
+  s.goals = [{ id: goalId, name: 'Japan 2027', color: '#8c9bff', targetDate: addMonths(t, 10), savingsGoalId: savingsId, createdAt: t }]
   return s
 }

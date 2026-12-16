@@ -5,10 +5,15 @@ import { processAutopay } from './lib/bills'
 import { notify, pushState, registerSW } from './lib/device'
 import { useCloudStore } from './lib/store'
 import { api, type GoogleStatus, type User } from './lib/sync'
+import { offlineShort, offlineText } from './lib/offline'
+import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, removeQueued } from './lib/outbox'
 import { FocusProvider } from './focusTimer'
+import { PENDING_URL_KEY, URL_ACTIONS } from './lib/urlActions'
+import { shouldShowGuide } from './lib/guide'
 import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
+import { LazyQuickAdd, QuickModal } from './QuickLazy'
 
 // Pages and forms load on demand; Home is in the first download because it opens first.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,6 +43,8 @@ const IncomeForm = named(loaders.money, 'IncomeForm') as unknown as ComponentTyp
 const ImportPlan = named(() => import('./pages/Plans'), 'ImportPlan') as unknown as ComponentType<{ onClose: () => void }>
 const Search = lazy(() => import('./Search'))
 const AutoPlan = lazy(() => import('./pages/AutoPlan'))
+const Today = lazy(() => import('./pages/Today'))
+const Guide = lazy(() => import('./Guide'))
 
 const isTab = (t: string | null): t is Tab => !!t && TABS.some((x) => x.id === t)
 /** Old links (notifications, Google sign-in, saved shortcuts) still say ?tab=more. */
@@ -59,23 +66,37 @@ const GOOGLE_MSG: Record<string, string> = {
 
 /** Reads ?tab=, ?focus=, ?action= and ?google= (from notifications, home-screen shortcuts and the Google sign-in), then clears them. */
 function takeUrl() {
-  const p = new URLSearchParams(location.search)
-  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), google: p.get('google') }
+  // a link opened while signed out was parked by the sign-in screen
+  let pending = ''
+  try { pending = sessionStorage.getItem(PENDING_URL_KEY) ?? ''; sessionStorage.removeItem(PENDING_URL_KEY) } catch { /* ignore */ }
+  const p = new URLSearchParams(location.search || pending)
+  const out = { tab: p.get('tab'), focus: p.get('focus') ?? undefined, action: p.get('action'), voice: p.get('voice'), google: p.get('google'), view: p.get('view') }
   if (location.search) history.replaceState(null, '', '/')
   return out
 }
 
-export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>) => void }) {
+export default function App({ user, onSignedOut, signOut }: { user: User; onSignedOut: () => void; signOut: (flush: () => Promise<boolean>, pending?: number) => void }) {
   const toastRef = useRef<(msg: string) => void>(() => {})
-  const { state, update, replace, status, ready, loadError, flush, retry, refresh } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
+  const { state, update, replace, status, ready, loadError, flush, retry, refresh, pending, lastSynced } = useCloudStore(user, { onSignedOut, onNotice: (m) => toastRef.current(m) })
   const [start] = useState(takeUrl)
   const [tab, setTab] = useState<Tab>(fromUrl(start.tab, start.focus) ?? 'home')
   const [focus, setFocus] = useState<string | undefined>(start.focus)
   const [toastMsg, setToast] = useState<{ msg: string; undo?: () => void; id: number } | null>(null)
-  const [add, setAdd] = useState<AddKind>((['task', 'expense', 'income', 'asset', 'sub'] as const).find((a) => a === start.action) ?? null)
-  const [modal, setModal] = useState<ShellModal | null>(null)
+  const [add, setAdd] = useState<AddKind>(start.action === 'quick' ? 'menu' : (URL_ACTIONS.filter((a) => a !== 'quick')).find((a) => a === start.action) ?? null)
+  // ?action=quick opens the Add menu with the box focused (and ?voice=1 starts the mic)
+  const [quickStart, setQuickStart] = useState(start.action === 'quick' ? { voice: start.voice === '1' } : null)
+  useEffect(() => { if (add !== 'menu') setQuickStart(null) }, [add])
+  const [modal, setModal] = useState<ShellModal | null>(start.view === 'today' ? { kind: 'today' } : null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
+  // the first-run guide: shown by itself after sign-up, or on request from Settings
+  const [guideAsked, setGuideAsked] = useState(false)
+  const [guideHidden, setGuideHidden] = useState(false)
+  useEffect(() => {
+    const h = () => { setGuideHidden(false); setGuideAsked(true) }
+    window.addEventListener('remember:guide', h)
+    return () => window.removeEventListener('remember:guide', h)
+  }, [])
   const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
@@ -104,6 +125,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type !== 'open') return
       const p = new URL(e.data.url).searchParams
+      if (p.get('view') === 'today') setModal({ kind: 'today' })
       const t = fromUrl(p.get('tab'), p.get('focus') ?? undefined)
       if (t) go(t, p.get('focus') ?? undefined)
     }
@@ -139,6 +161,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
       if (r.paused) setGoogle(await api.googleStatus().catch(() => null))
       else setGoogle((g) => (g ? { ...g, lastSync: new Date().toISOString(), lastError: null } : g))
     } catch (e) {
+      // offline failures are not shown; the sync runs again when the connection returns
+      if ((e as { status?: number }).status === 0) return
       // paused or waiting for review on the server: pick up the real state
       if ((e as { status?: number }).status === 423) setGoogle(await api.googleStatus().catch(() => null))
       else setGoogle((g) => (g ? { ...g, lastError: (e as Error).message } : g))
@@ -155,6 +179,58 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     const t = setInterval(() => document.visibilityState === 'visible' && googleSync(), 5 * 60_000)
     return () => clearInterval(t)
   }, [googleOn, googleSync])
+
+  useEffect(() => {
+    if (!googleOn) return
+    const on = () => void googleSync()
+    window.addEventListener('online', on)
+    return () => window.removeEventListener('online', on)
+  }, [googleOn, googleSync])
+
+  // Offline bar: shown while offline; after reconnecting it says "All changes saved" for 3 seconds.
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+  const offline = status === 'offline' || !online
+  const [bar, setBar] = useState<'' | 'offline' | 'saved'>('')
+  useEffect(() => {
+    if (offline) { setBar('offline'); return }
+    if (bar !== 'offline') return
+    if (status === 'saved') setBar('saved')
+  }, [offline, status, bar])
+  useEffect(() => {
+    if (bar !== 'saved') return
+    const t = setTimeout(() => setBar(''), 3000)
+    return () => clearTimeout(t)
+  }, [bar])
+
+  // Files attached while offline upload once the connection is back.
+  const draining = useRef(false)
+  const drainFiles = useCallback(async () => {
+    if (draining.current || !navigator.onLine) return
+    draining.current = true
+    try {
+      const entries = await listQueued(user.id)
+      if (!entries.length) return
+      await drain(entries, {
+        wanted: (id) => hasAttachment(stateRef.current, id),
+        upload: (e) => api.uploadFile(e.name, e.type, e.data),
+        uploaded: (id, a) => update((d) => { Object.assign(d, applyUploaded(d, id, a)) }),
+        dropped: (e, why) => { update((d) => { Object.assign(d, dropAttachment(d, e.id)) }); toastRef.current(`${e.name} could not be uploaded: ${why}`) },
+        remove: removeQueued,
+      })
+    } catch { /* try again on the next reconnect */ } finally { draining.current = false }
+  }, [user.id, update])
+  useEffect(() => {
+    if (!ready) return
+    void drainFiles()
+    window.addEventListener('online', drainFiles)
+    return () => window.removeEventListener('online', drainFiles)
+  }, [ready, drainFiles])
 
   // Reminder engine while the app is open, autopay, and the device time zone for server reminders.
   useEffect(() => {
@@ -185,6 +261,18 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => { clearTimeout(first); clearInterval(h); document.removeEventListener('visibilitychange', vis) }
   }, [ready, update, toast, state.tasks, state.schedules, state.subscriptions, state.assets, state.budgets, state.manualExpenses, state.incomes])
 
+  // Save last month's net worth the first time the app opens in a new month (the id is the month, so devices merge to one).
+  const snapDone = useRef(false)
+  useEffect(() => {
+    if (!ready || snapDone.current) return
+    snapDone.current = true
+    // loaded on its own so the net worth maths stays out of the first download
+    void import('./lib/networth').then(({ snapshotIfDue }) => {
+      const snap = snapshotIfDue(stateRef.current, today())
+      if (snap) update((d) => { if (!d.netWorthSnaps.some((x) => x.id === snap.id)) d.netWorthSnaps.push(snap) })
+    })
+  }, [ready, update])
+
   // Warm the other pages once the first one is on screen, so switching tabs is instant.
   useEffect(() => {
     if (!ready) return
@@ -197,7 +285,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => clearTimeout(t)
   }, [ready])
 
-  if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush)} />
+  if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush, pending)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
   const Page = PAGES[tab]
@@ -213,7 +301,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const showPanel = wide && (tab === 'calendar' ? calPanel : panel)
 
   return (
-    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush), refresh, google, setGoogle, open: setModal, setPageAdd }}>
+    <AppCtx.Provider value={{ state, update, replace, toast, go, focus, user, sync: status, signOut: () => signOut(flush, pending), pending, lastSynced, refresh, google, setGoogle, open: setModal, setPageAdd }}>
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
           <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
@@ -221,7 +309,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             <header className="top">
               <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
               <span className="top-tools">
-                {SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
+                {!bar && SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
                 <button className="bell top-search" aria-label="Search everything" title="Search (Ctrl+K)" onClick={() => setModal({ kind: 'search' })}><LineIcon name="search" /></button>
                 {tab !== 'notifications' && <button className="bell" aria-label={`Notifications, ${unread} unread`} onClick={() => go('notifications')}>
                   <LineIcon name="bell" />{unread > 0 && <span className="badge">{unread > 99 ? '99+' : unread}</span>}
@@ -231,6 +319,13 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 {addLabel && <button className="btn primary sm add-btn" onClick={runAdd}><LineIcon name="plus" size={18} /> {addLabel}</button>}
               </span>
             </header>
+            {bar && (
+              <div className={`off-bar off-${bar}`} role="status">
+                {bar === 'offline'
+                  ? <><span className="off-long">{offlineText(pending)}</span><span className="off-short">{offlineShort(pending)}</span></>
+                  : 'All changes saved'}
+              </div>
+            )}
             <div className="page-wrap" key={tab + (focus ?? '')}>
               <Suspense fallback={<PageLoading />}><Page /></Suspense>
             </div>
@@ -238,7 +333,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
           {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
-          {add === 'menu' && <AddMenu setAdd={setAdd} />}
+          {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
             {add === 'asset' && <AssetForm onClose={() => setAdd(null)} onSaved={(id) => go('assets', id)} />}
@@ -247,8 +342,11 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
             {add === 'income' && <IncomeForm onClose={() => setAdd(null)} />}
             {add === 'import' && <ImportPlan onClose={() => setAdd(null)} />}
             {modal?.kind === 'search' && <Search onClose={() => setModal(null)} />}
+            {modal?.kind === 'quick' && <QuickModal text={modal.text} onClose={() => setModal(null)} />}
+            {modal?.kind === 'today' && <Today onClose={() => setModal(null)} />}
             {modal?.kind === 'autoplan' && <AutoPlan taskIds={modal.taskIds} days={modal.days} onClose={() => setModal(null)} />}
           </Suspense>
+          {ready && !guideHidden && (guideAsked || shouldShowGuide(state)) && state.settings.guideDone !== true && <Suspense fallback={null}><Guide onClose={() => { setGuideHidden(true); setGuideAsked(false) }} /></Suspense>}
           {toastMsg && <Toast key={toastMsg.id} msg={toastMsg.msg} undo={toastMsg.undo && (() => { toastMsg.undo!(); setToast(null) })} />}
         </div>
       </FocusProvider>
@@ -267,7 +365,7 @@ function Toast({ msg, undo }: { msg: string; undo?: () => void }) {
   )
 }
 
-function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
+function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; focusBox?: boolean; voice?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => setAdd(null))
@@ -277,6 +375,7 @@ function AddMenu({ setAdd }: { setAdd: (a: AddKind) => void }) {
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
         <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
           <h2>Add new</h2>
+          <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
           <div className="sheet-grid">
             <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
             <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>

@@ -9,6 +9,8 @@ import { TaskExtras } from './TaskExtras'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
+import { GoalChip, GoalField } from '../goalBits'
+import { PdfModal } from './ExportModals'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -107,6 +109,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
       </Field>
+      <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
       <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
       <TaskExtras t={t} set={set} />
       {task && task.history.length > 0 && (
@@ -151,6 +154,7 @@ export default function Tasks() {
   const tags = allTags(state)
   const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
   const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
@@ -177,6 +181,7 @@ export default function Tasks() {
 
   return (
     <div className="page">
+      {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
         <div className="tabs" role="tablist">
           {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
@@ -193,6 +198,7 @@ export default function Tasks() {
             </Select>
           )}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
+          <button className="btn ghost" onClick={() => setExporting(true)}><LineIcon name="download" size={18} /> Export</button>
         </>}
       </div>
       {tab !== 'plans' && tags.length > 0 && (
@@ -201,7 +207,7 @@ export default function Tasks() {
         </div>
       )}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty title={tab === 'active' ? 'No tasks yet' : `No ${tab} tasks`}><p>Use New task to create one.</p></Empty> : (
+      {tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
@@ -222,6 +228,7 @@ export default function Tasks() {
                     {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
                     {t.source === 'google' ? ' · Google' : ''}
                     {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
+                    {t.goalId ? <> · <GoalChip id={t.goalId} /></> : null}
                     {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
                   </span>
                 </button>

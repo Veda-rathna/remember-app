@@ -1,10 +1,10 @@
 // Scheduling engine: the rules from PRD section 13, as pure functions.
 import { addDays, addInterval, diffDays, minDate, nice, parse, today } from './dates.js'
-import { budgetInfo } from './finance.js'
+import { budgetInfo, paceOver } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
 import type {
-  Asset, AppNotification, Completion, ItemKind, Schedule, State, Subscription, Task,
+  Asset, AppNotification, Completion, ItemKind, Renewal, Schedule, State, Subscription, Task,
 } from './types.js'
 
 export type Status = 'overdue' | 'due' | 'soon' | 'ok' | 'none'
@@ -191,6 +191,21 @@ export function monthlyEquivalent(s: Subscription): number {
   return (s.amount / perDay) * 30.4375
 }
 
+/* ---------- Renewals ---------- */
+
+/** Days until it expires (negative = already expired) and whether it is within its longest reminder window. */
+export function renewalStatus(r: Pick<Renewal, 'expires' | 'reminders'>, ref = today()): { days: number; state: 'expired' | 'soon' | 'ok' } {
+  const days = diffDays(ref, r.expires)
+  if (days < 0) return { days, state: 'expired' }
+  const window = Math.max(0, ...(r.reminders ?? []))
+  return { days, state: days <= window ? 'soon' : 'ok' }
+}
+
+const renewalTitle = (title: string, days: number) =>
+  days < 0 ? `${title} expired` : days === 0 ? `${title} expires today` : `${title} expires in ${days} day${days === 1 ? '' : 's'}`
+
+const hasWarrantyRenewal = (st: State, assetId: string) => (st.renewals ?? []).some((r) => r.id === `warranty-${assetId}`)
+
 /* ---------- Unified items for the dashboard ---------- */
 
 export interface Item {
@@ -245,13 +260,23 @@ export function allItems(st: State, ref = today()): Item[] {
     })
   }
   for (const a of st.assets) {
-    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id)) continue
+    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id) || hasWarrantyRenewal(st, a.id)) continue
     const n = diffDays(ref, a.warrantyUntil)
     if (n < -30) continue
     out.push({
       key: `warranty:${a.id}`, kind: 'warranty', id: a.id, title: `${a.name} warranty ${n < 0 ? 'ended' : 'ends'}`,
       detail: 'Warranty', date: a.warrantyUntil,
       status: n < 0 ? 'overdue' : n === 0 ? 'due' : n <= 30 ? 'soon' : 'ok',
+    })
+  }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing) continue
+    const rs = renewalStatus(r, ref)
+    if (rs.days < -30) continue
+    out.push({
+      key: `renewal:${r.id}`, kind: 'renewal', id: r.id, title: renewalTitle(r.title, rs.days),
+      detail: 'Renewal', date: r.expires, snoozedUntil: r.snoozedUntil, amount: r.cost,
+      status: rs.state === 'expired' ? 'overdue' : rs.days === 0 ? 'due' : rs.state === 'soon' ? 'soon' : 'ok',
     })
   }
   for (const i of st.incomes ?? []) {
@@ -265,7 +290,12 @@ export function allItems(st: State, ref = today()): Item[] {
   }
   for (const b of st.budgets ?? []) {
     const info = budgetInfo(st, b, ref)
-    if (info.state === 'ok' || !inWindow(ref, info.range)) continue
+    if (!inWindow(ref, info.range)) continue
+    if (info.state === 'ok') {
+      if (paceOver(info, ref) && info.pct < (b.warnAt ?? 0.8))
+        out.push({ key: `budget:${b.id}`, kind: 'budget', id: b.id, title: `${b.name}: spending too fast`, detail: `Budget · ${info.daysLeft} days left`, date: null, status: 'soon' })
+      continue
+    }
     out.push({
       key: `budget:${b.id}`, kind: 'budget', id: b.id,
       title: info.state === 'over' ? `${b.name} budget exceeded` : `${b.name} budget ${Math.round(info.pct * 100)}% used`,
@@ -342,18 +372,43 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   for (const b of st.budgets ?? []) {
     const info = budgetInfo(st, b, ref)
     if (!inWindow(ref, info.range)) continue
-    if (info.pct >= 1) push(`bud:${b.id}:${info.range.from}:100`, 'budget', b.id, `${b.name} budget exceeded`, `Spent ${Math.round(info.spent)} of ${b.amount}`)
-    else if (info.pct >= 0.8) push(`bud:${b.id}:${info.range.from}:80`, 'budget', b.id, `${b.name} budget ${Math.round(info.pct * 100)}% used`, `${Math.round(info.left)} left for ${info.daysLeft} days`)
+    const warnAt = b.warnAt ?? 0.8
+    if (info.pct >= 1) push(`bud:${b.id}:${info.range.from}:100`, 'budget', b.id, `${b.name} budget exceeded`, `Spent ${Math.round(info.spent)} of ${Math.round(info.limit)}`)
+    else if (info.pct >= warnAt) push(`bud:${b.id}:${info.range.from}:${Math.round(warnAt * 100)}`, 'budget', b.id, `${b.name} budget ${Math.round(info.pct * 100)}% used`, `${Math.round(info.left)} left for ${info.daysLeft} days`)
+    else if (paceOver(info, ref)) push(`bud:${b.id}:${info.range.from}:pace`, 'budget', b.id, `${b.name}: spending too fast`, `At this pace you'll spend ${Math.round(info.projected)} of ${Math.round(info.limit)}`)
   }
   for (const i of st.incomes ?? []) {
     if (i.active && i.nextDate && i.nextDate <= ref) push(`inc:${i.id}:${i.nextDate}`, 'income', i.id, `${i.name} due today`, 'Mark it received when it arrives')
   }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing || (r.snoozedUntil && r.snoozedUntil > ref)) continue
+    const n = diffDays(ref, r.expires)
+    if (n < 0) { push(`ren:${r.id}:${r.expires}:expired`, 'renewal', r.id, renewalTitle(r.title, n), `Expired ${r.expires}`); continue }
+    offsetsFire(r.expires, r.reminders ?? [], (o) =>
+      push(`ren:${r.id}:${r.expires}:${o}`, 'renewal', r.id, renewalTitle(r.title, n), `Expires ${r.expires}`))
+  }
   for (const a of st.assets) {
-    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id)) continue
+    if (!a.warrantyUntil || st.settings.dismissedWarranty.includes(a.id) || hasWarrantyRenewal(st, a.id)) continue
     const n = diffDays(ref, a.warrantyUntil)
     if (n >= 0 && n <= 30) push(`war:${a.id}:${a.warrantyUntil}`, 'warranty', a.id, `${a.name} warranty ends soon`, `Ends ${a.warrantyUntil}`)
   }
+  const back = backupDue(st, ref)
+  if (back !== null) push(`backup:${ref.slice(0, 7)}`, 'backup', 'settings', 'Download a backup', `It has been ${back} days since your last backup.`)
   return fresh
+}
+
+/** Days since the last backup or export, when a reminder is due; otherwise null. */
+export function backupDue(st: State, ref = today()): number | null {
+  const every = st.settings.backupEvery ?? 30
+  if (every <= 0) return null
+  const hasData = !!(st.tasks.length || st.assets.length || st.subscriptions.length || st.incomes?.length || st.manualExpenses?.length || st.budgets?.length ||
+    st.savingsGoals?.length || st.people?.length || st.groups?.length || st.trades?.length || st.renewals?.length || st.accounts?.length || st.habits?.length || st.goals?.length)
+  if (!hasData) return null
+  // only people who have saved a copy before are reminded; the date is the newest of backup and export
+  const since = [st.settings.lastBackup, st.settings.lastExport].filter(Boolean).sort().at(-1)
+  if (!since) return null
+  const n = diffDays(since, ref)
+  return n >= every ? n : null
 }
 
 export function visibleNotifications(ns: AppNotification[], nowIso = new Date().toISOString()) {

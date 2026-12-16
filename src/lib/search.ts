@@ -3,7 +3,7 @@ import { nice } from './dates.js'
 import { personBalance } from './ledger.js'
 import type { State } from './types.js'
 
-export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'expense' | 'plan' | 'habit' | 'goal' | 'person' | 'group' | 'trade'
+export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'expense' | 'plan' | 'habit' | 'goal' | 'person' | 'group' | 'trade' | 'renewal' | 'account' | 'lifegoal'
 export interface Hit { kind: HitKind; id: string; title: string; sub: string; tab: 'tasks' | 'assets' | 'money' | 'track'; focus: string; score: number }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -57,6 +57,9 @@ export function searchAll(st: State, query: string, limit = 40): Hit[] {
   for (const i of st.incomes) add({ kind: 'income', id: i.id, title: i.name, sub: 'Income', tab: 'money', focus: i.id }, i.notes ?? '')
   for (const e of st.manualExpenses) add({ kind: 'expense', id: e.id, title: e.note || 'Expense', sub: `Expense · ${nice(e.date, true)} · ${fmtAmount(e.amount, st.settings.currency)}`, tab: 'money', focus: e.id }, cat.get(e.categoryId ?? '') ?? '')
   for (const p of st.plans) add({ kind: 'plan', id: p.id, title: p.name, sub: 'Plan', tab: 'tasks', focus: 'plans' }, '')
+  for (const r of st.renewals ?? []) add({ kind: 'renewal', id: r.id, title: r.title, sub: `Renewal · ${r.notRenewing ? 'not renewing' : `expires ${nice(r.expires, true)}`}`, tab: 'assets', focus: r.id }, [r.provider, r.number, r.notes, r.kind].join(' '))
+  for (const a of st.accounts ?? []) if (!a.archived) add({ kind: 'account', id: a.id, title: a.name, sub: `${a.liability ? 'Owed' : 'Account'} · ${fmtAmount(a.balance, st.settings.currency)}`, tab: 'money', focus: a.id }, a.kind)
+  for (const g of st.goals ?? []) add({ kind: 'lifegoal', id: g.id, title: g.name, sub: g.done ? 'Goal · done' : g.targetDate ? `Goal · by ${nice(g.targetDate, true)}` : 'Goal', tab: 'track', focus: g.id }, g.note ?? '')
   for (const h of st.habits ?? []) add({ kind: 'habit', id: h.id, title: h.name, sub: 'Habit', tab: 'track', focus: h.id }, '')
   for (const g of st.savingsGoals ?? []) add({ kind: 'goal', id: g.id, title: g.name, sub: 'Savings goal', tab: 'money', focus: g.id }, '')
   for (const p of st.people ?? []) {

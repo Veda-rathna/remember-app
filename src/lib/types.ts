@@ -59,6 +59,7 @@ export interface Task {
   planOrder?: number
   /** free-form labels, lower case, without the # */
   tags?: string[]
+  goalId?: string
   /** files kept on the server; only the metadata lives here */
   attachments?: Attachment[]
   /** bill amount, recorded as the cost when it is paid */
@@ -77,6 +78,8 @@ export interface Attachment {
   type: string
   size: number
   addedAt: string
+  /** attached while offline: the file is still on this device and uploads when the connection returns */
+  pending?: boolean
 }
 
 export type RepeatKind = 'none' | 'daily' | 'weekly' | 'weekdays' | 'weekends'
@@ -112,6 +115,11 @@ export interface Asset {
   identifier?: string
   purchaseDate?: string
   purchasePrice?: number
+  /** what it is worth now, if you know */
+  currentValue?: number
+  valueAsOf?: string
+  /** keep the value fixed instead of estimating a drop with age */
+  noDepreciation?: boolean
   warrantyUntil?: string
   meterUnit?: MeterUnit
   readings: Reading[]
@@ -210,6 +218,9 @@ export interface Budget {
   period: BudgetPeriod
   start?: string
   end?: string
+  /** share of the amount (0.5 to 0.95) at which to warn; default 0.8 */
+  warnAt?: number
+  rollover?: boolean
   createdAt: string
 }
 
@@ -224,7 +235,7 @@ export interface AppNotification {
   snoozedUntil?: string
 }
 
-export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty' | 'income' | 'budget'
+export type ItemKind = 'task' | 'maintenance' | 'subscription' | 'warranty' | 'income' | 'budget' | 'renewal' | 'goal' | 'account' | 'backup'
 export interface ItemRef {
   kind: ItemKind
   id: string
@@ -256,6 +267,14 @@ export interface Settings {
   focusMin?: number
   shortBreakMin?: number
   longBreakMin?: number
+  guideDone?: boolean
+  guideStep?: number
+  areas?: string[]
+  voiceLang?: string
+  briefMoney?: boolean
+  lastExport?: string
+  backupEvery?: number
+  netWorthDepreciation?: boolean
 }
 
 export interface Habit {
@@ -272,6 +291,7 @@ export interface Habit {
   durationMin?: number
   /** date -> count done that day */
   log: Record<string, number>
+  goalId?: string
   archived?: boolean
   createdAt: string
 }
@@ -296,6 +316,8 @@ export interface SavingsGoal {
   color: string
   /** deposits (negative = withdrawal) */
   deposits: Payment[]
+  /** linked bank account, so net worth does not count it twice */
+  accountId?: string
   createdAt: string
 }
 
@@ -405,5 +427,17 @@ export interface State {
   trades: Trade[]
   reviews: WeekReview[]
   notifications: AppNotification[]
+  renewals: Renewal[]
+  accounts: Account[]
+  netWorthSnaps: NetWorthSnap[]
+  goals: Goal[]
   settings: Settings
 }
+
+export type RenewalKind = 'insurance' | 'health' | 'warranty' | 'licence' | 'rc' | 'puc' | 'passport' | 'amc' | 'fastag' | 'rental' | 'document' | 'other'
+export interface RenewalRecord { id: string; date: string; expires: string; cost?: number }
+export interface Renewal { id: string; title: string; kind: RenewalKind; assetId?: string; provider?: string; number?: string; expires: string; cost?: number; reminders: number[]; every?: number; unit?: Unit; history: RenewalRecord[]; attachments?: Attachment[]; notes?: string; snoozedUntil?: string; notRenewing?: boolean; createdAt: string }
+export type AccountKind = 'bank' | 'cash' | 'fd' | 'ppf' | 'gold' | 'loan' | 'card' | 'other'
+export interface Account { id: string; name: string; kind: AccountKind; balance: number; asOf: string; liability: boolean; archived?: boolean; createdAt: string }
+export interface NetWorthSnap { id: string /* 'YYYY-MM' */; date: string; total: number; assets: number; liabilities: number; parts: Record<string, number>; manual?: boolean }
+export interface Goal { id: string; name: string; color: string; targetDate?: string; savingsGoalId?: string; note?: string; done?: boolean; createdAt: string }

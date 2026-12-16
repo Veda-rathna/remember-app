@@ -6,6 +6,7 @@ import type { State } from './lib/types'
 import type { GoogleStatus, User } from './lib/sync'
 import type { SyncStatus } from './lib/store'
 import { Select } from './select'
+import { TIPS } from './tips'
 
 export interface Ctx {
   state: State
@@ -17,8 +18,11 @@ export interface Ctx {
   user?: User
   sync?: SyncStatus
   signOut?: () => void
+  /** edits made since the last successful save, and when the last save or fetch happened (ISO) */
+  pending?: number
+  lastSynced?: string
   /** fetch the latest data from the server now */
-  refresh?: () => void
+  refresh?: () => void | Promise<unknown>
   google?: GoogleStatus | null
   setGoogle?: (g: GoogleStatus | null) => void
   /** open a modal that lives in the app shell (search, auto-plan) */
@@ -44,7 +48,7 @@ export function usePageAdd(label: string | null, run: () => void) {
   // only clear our own entry: the next page may already have set its own
   useEffect(() => () => setPageAdd?.((cur) => (cur?.owner === owner ? null : cur)), [owner, setPageAdd])
 }
-export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number }
+export type ShellModal = { kind: 'search' } | { kind: 'autoplan'; taskIds?: string[]; days?: number } | { kind: 'quick'; text: string } | { kind: 'today' }
 export type Tab = 'home' | 'calendar' | 'tasks' | 'track' | 'assets' | 'money' | 'settings' | 'notifications'
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx)
@@ -189,11 +193,24 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   )
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+/** An empty place: title, one sentence, an example and one button. Pass `place` to take them from TIPS (src/tips.ts). */
+export function Empty({ title, children, icon, example, action, place, text, compact }: {
+  title?: string; children?: ReactNode; icon?: LineName; example?: string; action?: { label?: string; onClick: () => void }; place?: string; text?: string; compact?: boolean
+}) {
+  const tip = place ? TIPS[place] : undefined
+  const t = title ?? tip?.title
+  const ic = icon ?? tip?.icon
+  const ex = example ?? tip?.example
+  const body = text ?? (children === undefined ? tip?.text : undefined)
+  const label = action?.label ?? tip?.actionLabel
   return (
-    <div className="empty">
-      <h3>{title}</h3>
+    <div className={compact ? 'empty empty-tip empty-compact' : 'empty empty-tip'}>
+      {ic && <span className="empty-icon" aria-hidden><LineIcon name={ic} size={compact ? 20 : 26} /></span>}
+      {t && <h3>{t}</h3>}
+      {body && <p>{body}</p>}
       {children}
+      {ex && <p className="hint empty-example">For example: {ex}</p>}
+      {action && label && <p><button className="btn primary" onClick={action.onClick}>{label}</button></p>}
     </div>
   )
 }
@@ -475,6 +492,7 @@ const LINE_ICONS = {
   sync: <><path d="M4.5 11a7.5 7.5 0 0 1 13.2-4.8L20 8.5" /><path d="M20 4v4.5h-4.5" /><path d="M19.5 13a7.5 7.5 0 0 1-13.2 4.8L4 15.5" /><path d="M4 20v-4.5h4.5" /></>,
   piggy: <><path d="M5 11a7 6 0 0 1 12.5-3.5L20 7v4l1.5 1v3l-2 .5-1.5 2.5v2.5h-3V18h-4v2.5H8V18a6 6 0 0 1-3-7z" /><path d="M10 7.5h4" /><circle cx="16" cy="11" r=".6" /></>,
   card: <><rect x="3" y="6" width="18" height="12.5" /><path d="M3 10h18M6.5 15h4" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
   stop: <rect x="6.5" y="6.5" width="11" height="11" />,
   phone: <><rect x="7" y="3" width="10" height="18" /><path d="M11 18h2" /></>,
   review: <><path d="M4 4.5h16v11H8.5L4 19.5z" /><path d="m8.5 10 2.3 2.3L15.5 8" /></>,

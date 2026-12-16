@@ -42,15 +42,15 @@ export function duePushes(raw: Partial<State>, now: Date, sent: Set<string>): Du
   const morning = s.briefMorning ?? '07:30'
   let briefNow = false
   if (morning && min >= toMin(morning) && min < toMin(morning) + 240) {
-    const t = briefText(dailyBrief(st, ref), 'morning', min, s.currency)
-    if (t) { add({ key: `brief:${ref}`, ...t, url: '/?tab=home', tag: 'brief' }); briefNow = !sent.has(`brief:${ref}`) }
+    const t = briefText(dailyBrief(st, ref), 'morning', min, s.currency, s.briefMoney !== false)
+    if (t) { add({ key: `brief:${ref}`, ...t, url: '/?view=today', tag: 'brief' }); briefNow = !sent.has(`brief:${ref}`) }
   }
 
   // 3. day reminders (due, overdue, renewals, service, budgets), from the brief time until 10 PM
   const dayStart = Math.max(7 * 60, morning ? toMin(morning) : 8 * 60)
   if (min >= dayStart && min < 22 * 60) {
     const fresh = generateNotifications({ ...st, notifications: [] }, ref, now.toISOString()).filter((n) => !sent.has(`n:${n.key}`))
-    const tab = (k: string) => (k === 'task' ? 'tasks' : k === 'maintenance' || k === 'warranty' ? 'assets' : 'money')
+    const tab = (k: string) => (k === 'task' ? 'tasks' : k === 'backup' ? 'more' : k === 'maintenance' || k === 'warranty' || k === 'renewal' ? 'assets' : 'money')
     // the brief already lists today's items, so when it goes out the rest are marked without a separate alert
     const show = briefNow ? [] : fresh.slice(0, fresh.length > 3 ? 2 : 3)
     for (const n of fresh) {

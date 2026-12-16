@@ -223,10 +223,7 @@ export function OwedView({ adding, setAdding }: { adding: boolean; setAdding: (v
         <div className={`card stat enter ${totals.iOwe ? 'tint-bad' : ''}`} style={stagger(1)}><span className="stat-label">You owe</span><span className="stat-n"><AnimatedNumber value={totals.iOwe} format={(n) => money(n, cur)} /></span><small className="muted">{people_(active.filter((r) => r.b < 0).length)}</small></div>
       </div>
       {people.length === 0 ? (
-        <Empty title="Nobody owes you yet">
-          <p>Lent someone money? Add their name and the amount. When they pay back, even a part, tap them and record it.</p>
-          <p><button className="btn primary" onClick={() => setAdding(true)}>Add money owed</button></p>
-        </Empty>
+        <Empty place="money-owed" action={{ label: 'Add money owed', onClick: () => setAdding(true) }} />
       ) : (
         <>
           <ul className="list">
@@ -602,10 +599,7 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
   return (
     <>
       {groups.length === 0 ? (
-        <Empty title="No groups yet">
-          <p>Going on a trip or sharing a flat? Make a group like "Ooty trip", add your friends, and type each expense as it happens, like "Dinner 1800". Remember works out who owes whom.</p><p>Or make a "Just me" group to keep your own spending for one thing together, like a solo trip or a house repair.</p>
-          <p><button className="btn primary" onClick={() => setAdding(true)}>New group</button></p>
-        </Empty>
+        <Empty place="money-groups" text={'Going on a trip or sharing a flat? Make a group, add your friends and type each expense as it happens. Remember works out who owes whom. A "Just me" group keeps your own spending for one thing together.'} action={{ onClick: () => setAdding(true) }} />
       ) : (
         <>
           {live.length > 0 ? <div className="group-grid">{live.map(card)}</div> : <p className="muted">No open groups.</p>}

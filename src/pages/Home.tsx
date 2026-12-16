@@ -2,11 +2,12 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Ring, money, stagger, useApp } from '../ui'
-import { budgetInfo, incomeIn, periodRange, receiveIncome, spentIn } from '../lib/finance'
-import { sampleState } from '../lib/store'
+import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
+import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
+import { LazyQuickAdd } from '../QuickLazy'
+import { goalProgress } from '../lib/goals'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -48,7 +49,7 @@ export function HealthCard() {
   )
 }
 
-const KIND_ICON: Record<Item['kind'], LineName> = { task: 'check', maintenance: 'wrench', subscription: 'repeat', warranty: 'shield', income: 'income', budget: 'chart' }
+const KIND_ICON: Record<Item['kind'], LineName> = { task: 'check', maintenance: 'wrench', subscription: 'repeat', warranty: 'shield', income: 'income', budget: 'chart', renewal: 'repeat', goal: 'target', account: 'bank', backup: 'download' }
 
 export function SnoozeButtons({ onSnooze }: { onSnooze: (until: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -203,7 +204,7 @@ const dayNum = (d: string) => Number(d.slice(8, 10))
 const dayName = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' })
 
 export default function Home() {
-  const { state, replace, update, go, user } = useApp()
+  const { state, go, user, open } = useApp()
   const ref = today()
   const items = useMemo(() => allItems(state, ref), [state, ref])
   const attention = needsAttention(items, ref)
@@ -212,8 +213,8 @@ export default function Home() {
   const renewals = upcomingObligations(state, 30, ref).reduce((s, r) => s + r.amount, 0)
   const monthly = state.subscriptions.filter((s) => s.status === 'active' || s.status === 'trial').reduce((s, x) => s + monthlyEquivalent(x), 0)
   const cur = state.settings.currency
+  const activeGoals = useMemo(() => (state.goals ?? []).filter((g) => !g.done).map((g) => ({ g, p: goalProgress(state, g, ref) })), [state, ref])
   const fmtM = (n: number) => money(n, cur)
-  const empty = !state.tasks.length && !state.assets.length && !state.subscriptions.length && !state.incomes.length
   const month = periodRange('month', ref)
   const inc = incomeIn(state, month).reduce((t, e) => t + e.amount, 0)
   const out = spentIn(state, month).reduce((t, e) => t + e.amount, 0)
@@ -225,14 +226,14 @@ export default function Home() {
   const todayList = attention.filter((i) => i.status === 'overdue' || i.status === 'due' || i.date === ref)
   const rows = Math.min(4, Math.max(1, Math.ceil(todayList.length / 3)))
   const later = attention.filter((i) => !todayList.includes(i) && i.kind !== 'budget')
-  const budgetAlerts = items.filter((i) => i.kind === 'budget')
+  const watch = state.budgets.map((b) => ({ b, info: budgetInfo(state, b, ref) }))
+    .filter((x) => x.info.state !== 'ok' || paceOver(x.info, ref)).sort((x, y) => y.info.pct - x.info.pct).slice(0, 3)
   const plans = state.plans.map((p) => {
     const mine = state.tasks.filter((t) => t.planId === p.id && t.status !== 'archived')
     const done = mine.filter((t) => t.status === 'done' || t.history.some((h) => !h.skipped)).length
     return { p, done, total: mine.length }
   })
   const bills = useMemo(() => upcomingObligations(state, 30, ref), [state, ref])
-  const onboarding = empty && !state.settings.onboarded
 
   return (
     <div className="page home">
@@ -240,9 +241,11 @@ export default function Home() {
         <div className="hh-text">
           <span className="kicker">{nice(ref, true)}</span>
           <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
-          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
+          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'} <button className="linklike home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button></p>
         </div>
       </section>
+
+      <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
 
       <div className="stat-strip enter" style={stagger(1)} role="region" aria-label="This month at a glance" tabIndex={0}>
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
@@ -258,27 +261,35 @@ export default function Home() {
         )}
       </div>
 
-      {budgetAlerts.length > 0 && (
-        <div className="alerts">
-          {budgetAlerts.map((b, k) => (
-            <button key={b.key} className={`alert alert-${b.status} enter`} style={stagger(k)} onClick={() => go('money', b.id)}><LineIcon name="chart" size={18} /><span>{b.title} <span className="muted">· {b.detail}</span></span></button>
+      {activeGoals.length > 0 && (
+        <section className="shelf enter" style={stagger(2)}>
+          <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="linklike shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
+          {activeGoals.slice(0, 3).map(({ g, p }) => (
+            <button key={g.id} className="goal-shelf-row linklike" onClick={() => go('track', g.id)}>
+              <span className="watch-name"><span className="goal-chip"><i style={{ background: g.color }} />{g.name}</span></span>
+              <span className="watch-left">{Math.round(p.overall * 100)}%</span>
+              <Progress pct={p.overall} />
+            </button>
           ))}
-        </div>
+        </section>
       )}
 
-      {onboarding ? (
-        <Empty title="Welcome to Remember">
-          <p>Track your salary and spending, budgets, a bike's oil change by kilometres, insurance renewals, subscriptions, bills and everyday tasks. Use the <b>Add</b> button to start.</p>
-          <p>
-            <button className="btn primary" onClick={() => replace(sampleState())}>Show me with sample data</button>{' '}
-            <button className="btn ghost" onClick={() => update((d) => { d.settings.onboarded = true })}>Start empty</button>
-          </p>
-          <p className="hint">Your data is saved to your account. Use Settings, then Backup to save a copy.</p>
-        </Empty>
-      ) : (
-        <>
+      {watch.length > 0 && (
+        <section className="shelf enter watch-shelf" style={stagger(2)}>
+          <div className="shelf-head"><h2 className="shelf-title">Budgets to watch</h2></div>
+          {watch.map(({ b, info }) => (
+            <button key={b.id} className="watch-row linklike" onClick={() => go('money', 'budgets')}>
+              <span className="watch-name">{b.name}</span>
+              <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'warn'} />
+              <span className={info.left < 0 ? 'watch-left neg' : 'watch-left'}>{info.left >= 0 ? `${fmtM(info.left)} left` : `${fmtM(-info.left)} over`}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      <>
           <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}>
-            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <p className="muted shelf-empty">Nothing due today. Enjoy the calm.</p>}
+            {todayList.length ? todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />) : <Empty place="home-today" compact action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
           </Shelf>
 
           {later.length > 0 && (
@@ -312,8 +323,7 @@ export default function Home() {
           )}
 
           {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
-        </>
-      )}
+      </>
     </div>
   )
 }

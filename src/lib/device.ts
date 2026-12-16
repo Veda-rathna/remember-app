@@ -108,3 +108,4 @@ export async function install() {
   return r.outcome === 'accepted'
 }
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
+export const isAndroid = () => /android/i.test(navigator.userAgent)

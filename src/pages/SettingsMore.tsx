@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
 import { Field, LineIcon, Modal, useApp, ask } from '../ui'
-import { NumberInput, TimeInput } from '../inputs'
+import { NumberInput, Select, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -29,7 +29,8 @@ export function NotifySettings() {
     toast(err ?? 'Notifications are on for this device')
   }
   const turnOff = async () => { setPush('busy'); await disablePush(); setPush(await pushState()); toast('Notifications off for this device') }
-  const test = async () => { const r = await api.pushTest().catch(() => ({ sent: 0 })); toast(r.sent ? 'Test sent. It should arrive in a few seconds.' : 'Could not send. Turn notifications on first.') }
+  const test = async () => { if (!navigator.onLine) { toast('You are offline. Try again when you are back online.'); return }
+    const r = await api.pushTest().catch(() => ({ sent: 0 })); toast(r.sent ? 'Test sent. It should arrive in a few seconds.' : 'Could not send. Turn notifications on first.') }
   return (
     <>
       <h3 className="sub-title">Notifications and daily brief</h3>
@@ -45,6 +46,10 @@ export function NotifySettings() {
           <Field label="Morning brief" hint="Today's plan, overdue and bills this week">
             <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
               <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>
+          </Field>
+          <Field label="Money in the summary" hint="Money left this month in the morning brief">
+            <span className="time-toggle"><input type="checkbox" aria-label="Show money in the morning summary" checked={s.briefMoney !== false} onChange={(e) => update((d) => { d.settings.briefMoney = e.target.checked })} />
+              <span>Show money in the morning summary</span></span>
           </Field>
           <Field label="Evening nudge" hint="What is still left today (optional)">
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
@@ -231,6 +236,10 @@ export function AppSettings() {
       <h3 className="sub-title">App</h3>
       <div className="card">
         <div className="setting-row">
+          <span className="setting-text"><b>Quick guide</b><small className="muted">A short tour of what Remember can do.</small></span>
+          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('remember:guide')) }}>Show the guide again</button>
+        </div>
+        <div className="setting-row">
           <span className="setting-text"><b>{isInstalled() ? 'Installed on this device' : 'Install Remember'}</b>
             <small className="muted">{isInstalled() ? 'Opens like a normal app, works offline. Long-press the icon for shortcuts: Add task, Expense, Focus, Calendar.'
               : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Add it to your home screen: opens full screen, works offline, with quick shortcuts.' : 'Use the browser menu: Install app or Add to Home screen.'}
@@ -240,6 +249,19 @@ export function AppSettings() {
             if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
+      </div>
+      <h3 className="sub-title">Net worth</h3>
+      <div className="card">
+        <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
+      </div>
+      <h3 className="sub-title">Voice</h3>
+      <div className="card">
+        <Field label="Voice language" hint="Used by the mic when you add things by speaking. Tamil is typed in as a plain task.">
+          <Select value={s.voiceLang ?? 'en-IN'} onChange={(e) => update((d) => { d.settings.voiceLang = e.target.value })}>
+            <option value="en-IN">English (India)</option>
+            <option value="ta-IN">Tamil</option>
+          </Select>
+        </Field>
       </div>
       <h3 className="sub-title">Planning</h3>
       <div className="card">

@@ -30,7 +30,7 @@ export interface CalEvent {
 }
 
 export const KIND_COLOR: Record<CalKind, string> = {
-  task: '#6fd6ff', habit: '#8c9bff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b',
+  task: '#6fd6ff', habit: '#8c9bff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b', renewal: '#9aa8b4', goal: '#8c9bff', account: '#6be3b0', backup: '#9aa8b4',
 }
 
 export const isTimed = (e: CalEvent) => e.start !== undefined
@@ -140,6 +140,11 @@ export function buildEvents(st: State, from: string, to: string, ref = today(), 
     out.push({ key: `warranty:${a.id}`, kind: 'warranty', refId: a.id, title: `${a.name} warranty ends`, date: a.warrantyUntil, color: KIND_COLOR.warranty,
       status: a.warrantyUntil < ref ? 'overdue' : 'ok', recurring: false, detail: 'Warranty' })
   }
+  for (const r of st.renewals ?? []) {
+    if (r.notRenewing || r.id.startsWith('warranty-') || r.expires < from || r.expires > to) continue
+    out.push({ key: `renewal:${r.id}`, kind: 'renewal', refId: r.id, title: `${r.title} expires`, date: r.expires, color: KIND_COLOR.renewal,
+      status: r.expires < ref ? 'overdue' : r.expires === ref ? 'due' : 'ok', recurring: false, detail: 'Renewal' })
+  }
   // habits with a set time: today and ahead, plus past days that were done (with "show completed")
   if (opts.habits !== false) {
     for (const h of st.habits ?? []) {
@@ -212,6 +217,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const pad = (n: number) => String(n).padStart(2, '0')
 const dow = (d: string) => { const [y, m, dd] = parse(d); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay() }
 const wdIndex = (w: string) => WD.findIndex((x) => w.startsWith(x))
+/** Weekday names and short forms (not words that merely start like one, such as "friend"). */
+export const DAY_WORD = 'sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?'
 const monIndex = (w: string) => MONTHS.findIndex((x) => w.startsWith(x))
 
 function to24(h: number, min: number, ap?: string) {
@@ -239,7 +246,7 @@ export function parseQuickAdd(text: string, ref = today(), categories: { id: str
     q.recurrence = { every: Number(m[1] ?? 1), unit: word.toLowerCase() as Unit, anchor: 'schedule' }
   })
   take(/\s(?:every\s+)?weekdays(?=\s)/i, () => { q.recurrence = { every: 1, unit: 'day', anchor: 'schedule', weekdays: [1, 2, 3, 4, 5] } })
-  take(/\severy\s+(sun|mon|tue|wed|thu|fri|sat)[a-z]*(?=\s)/i, (m) => {
+  take(new RegExp(`\\severy\\s+(${DAY_WORD})(?=\\s)`, 'i'), (m) => {
     q.recurrence = { every: 1, unit: 'week', anchor: 'schedule' }
     const w = wdIndex(m[1].toLowerCase())
     q.date = addDays(ref, (w - dow(ref) + 7) % 7)
@@ -278,7 +285,7 @@ export function parseQuickAdd(text: string, ref = today(), categories: { id: str
     let y = Number(ref.slice(0, 4)); let out = fmt(y, mo, d); if (out < ref) { y += 1; out = fmt(y, mo, d) }
     q.date = out
   })
-  take(/\s(?:on\s+)?(next\s+)?(sun|mon|tue|wed|thu|fri|sat)[a-z]*(?=\s)/i, (m) => {
+  take(new RegExp(`\\s(?:on\\s+)?(next\\s+)?(${DAY_WORD})(?=\\s)`, 'i'), (m) => {
     const w = wdIndex(m[2].toLowerCase())
     const n = (w - dow(ref) + 7) % 7
     q.date = addDays(ref, m[1] && n === 0 ? 7 : n)

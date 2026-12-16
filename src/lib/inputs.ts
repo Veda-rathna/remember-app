@@ -179,7 +179,7 @@ export function monthGrid(year: number, month: number): string[] {
  * Returns undefined for an empty box and null for text it cannot read.
  */
 export function parseAmountText(s: string): number | null | undefined {
-  s = s.trim().toLowerCase().replace(/[₹$€£,\s]|rs\.?|inr/g, '')
+  s = s.trim().toLowerCase().replace(/[₹$€£,\s]|\brs\.?|\binr\b/g, '')
   if (!s) return undefined
   const m = s.match(/^(-?\d*\.?\d+)(k|thousand|l|lac|lakh|lakhs|cr|crore|crores|m|mn)?$/)
   if (!m) return null

@@ -5,8 +5,9 @@ import { completeTask, renewSub, uid } from '../lib/engine'
 import { bills, goalInfo, monthReport, reportMonths } from '../lib/bills'
 import type { SavingsGoal } from '../lib/types'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
-import { AmountInput, DateInput } from '../inputs'
+import { AmountInput, DateInput, Select } from '../inputs'
 import './MoneyMore.css'
+import { ExcelModal } from './ExportModals'
 
 /* ---------- Bills and autopay ---------- */
 
@@ -38,7 +39,7 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
         <div className="card stat enter" style={stagger(3)}><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><small className="muted">need you to pay</small></div>
       </div>
       <p className="hint">Turn on Autopay for bills your bank or card pays automatically: they are recorded as paid on their date and you only get a heads-up. Add a bill as a task with an amount (e.g. "EB bill", ₹1,200, every 2 months), or as a subscription.</p>
-      {list.length === 0 ? <Empty title="No bills yet"><p>Add a subscription, or a task with an amount, to track it here.</p></Empty> : (
+      {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'sub' })) }} /> : (
         <ul className="list">
           {list.map((b, k) => {
             const late = !!b.next && b.next < ref
@@ -79,6 +80,7 @@ export function ReportView() {
   const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
   const maxDay = Math.max(1, ...r.daily)
   const maxCat = Math.max(1, ...r.byCat.map((c) => Math.max(c.amount, c.prev)))
+  const [exp, setExp] = useState(false)
   const label = new Date(m + '-15').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
   return (
     <>
@@ -88,7 +90,9 @@ export function ReportView() {
           <b>{label}</b>
           <button className="btn ghost sm" aria-label="Newer month" disabled={i <= 0} onClick={() => setM(months[i - 1])}><LineIcon name="chevRight" size={18} /></button>
         </span>
+        <button className="btn ghost sm" onClick={() => setExp(true)}><LineIcon name="download" size={18} /> Export</button>
       </div>
+      {exp && <ExcelModal initial="month" onClose={() => setExp(false)} />}
       <div className="cards">
         <div className="card stat tint-ok enter" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n">{fm(r.income)}</span></div>
         <div className="card stat tint-bad enter" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n">{fm(r.spent)}</span>
@@ -149,6 +153,7 @@ function GoalForm({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }
       <div className="grid2">
         <Field label="Target"><AmountInput currency={state.settings.currency} value={g.target || undefined} onChange={(v) => set({ target: v ?? 0 })} /></Field>
         <Field label="By (optional)"><DateInput optional value={g.targetDate} onChange={(v) => set({ targetDate: v })} /></Field>
+        {(state.accounts ?? []).some((x) => !x.archived && !x.liability) && <Field label="Kept in account" hint="So it is not counted twice in net worth"><Select value={g.accountId ?? ''} onChange={(e) => set({ accountId: e.target.value || undefined })}><option value="">Not in an account</option>{state.accounts.filter((x) => !x.archived && !x.liability).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>}
         {!goal && <Field label="Already saved (optional)"><AmountInput currency={state.settings.currency} value={num(start)} onChange={(v) => setStart(v === undefined ? '' : String(v))} /></Field>}
       </div>
       {goal && g.deposits.length > 0 && <>
@@ -200,7 +205,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
         <div className="card stat enter"><span className="stat-label">Saved so far</span><span className="stat-n"><AnimatedNumber value={total} format={(n) => money(n, cur)} /></span></div>
         <div className="card stat enter"><span className="stat-label">Still to save</span><span className="stat-n">{money(goals.reduce((n, g) => n + goalInfo(g).left, 0), cur)}</span></div>
       </div>}
-      {goals.length === 0 ? <Empty title="No savings goals"><p>Save towards something, like "Japan trip 2027" or an emergency fund. Add money each time you put some aside, and you will see how much to save each month.</p><p><button className="btn primary" onClick={() => setAdding(true)}>New savings goal</button></p></Empty> : (
+      {goals.length === 0 ? <Empty place="money-savings" action={{ onClick: () => setAdding(true) }} /> : (
         <div className="goal-grid">
           {goals.map((g, k) => {
             const i = goalInfo(g)
@@ -211,6 +216,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                   <span className="goal-text"><b className="goal-name">{g.name}</b>
                     <span className="goal-nums">{money(i.saved, cur)} <span className="muted">of {money(g.target, cur)}</span></span>
                     <small className="muted">{i.done ? 'Reached. Well done.' : g.targetDate ? `${money(Math.ceil(i.perMonth ?? 0), cur)}/month to reach it by ${nice(g.targetDate, true)}` : i.eta ? `At this pace: ${nice(i.eta, true)}` : 'Add money to see when you will get there'}</small>
+                    {(state.goals ?? []).some((x) => x.savingsGoalId === g.id) && <small className="muted">Part of {(state.goals ?? []).find((x) => x.savingsGoalId === g.id)!.name}</small>}
                     {i.late && <small className="warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</small>}
                   </span>
                 </button>

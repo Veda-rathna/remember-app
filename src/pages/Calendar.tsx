@@ -8,6 +8,7 @@ import { addDays, nice, parse, today } from '../lib/dates'
 import { completeTask, taskStatus, uid } from '../lib/engine'
 import type { Habit, Task } from '../lib/types'
 import { createPortal } from 'react-dom'
+import { TIPS } from '../tips'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
 import { TaskForm } from './Tasks'
 import './Calendar.css'
@@ -20,7 +21,7 @@ const wdName = (d: string) => WD_SHORT[(dow(d) + 6) % 7]
 const SNAP = 15
 const snap = (n: number) => Math.round(n / SNAP) * SNAP
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
-const KIND_LABEL: Record<CalKind, string> = { task: 'Tasks', habit: 'Habits', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets' }
+const KIND_LABEL: Record<CalKind, string> = { task: 'Tasks', habit: 'Habits', subscription: 'Subscriptions', income: 'Income', maintenance: 'Servicing', warranty: 'Warranties', budget: 'Budgets', renewal: 'Renewals', goal: 'Goals', account: 'Accounts', backup: 'Backup' }
 
 function useLocal<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => { try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : init } catch { return init } })
@@ -321,6 +322,9 @@ export default function CalendarPage() {
             {panelBtn}
           </div>
         )}
+        {events.length === 0 && !query.trim() && (
+          <p className="calx-note"><span><b>{TIPS.calendar.title}.</b> {TIPS.calendar.text} <span className="muted">For example: {TIPS.calendar.example}.</span></span><button className="btn ghost sm" onClick={() => setQuickOpen(true)}>{TIPS.calendar.actionLabel}</button></p>
+        )}
         <div className="calx-body">{body}</div>
       </section>
 
@@ -350,7 +354,7 @@ export default function CalendarPage() {
       )}
       {detail && createPortal(<EventDetail ev={detail} refDate={ref} onClose={() => setDetail(null)} onDone={() => { complete(detail); setDetail(null) }}
         onEdit={(t) => { setDetail(null); setForm({ task: t }) }} onHabit={(step) => tapHabit(detail, step)}
-        onGo={() => { const k = detail.kind; setDetail(null); if (k === 'habit') go('track', detail.refId); else go(k === 'subscription' || k === 'income' ? 'money' : 'assets') }} />, document.body)}
+        onGo={() => { const k = detail.kind; setDetail(null); if (k === 'habit') go('track', detail.refId); else go(k === 'subscription' || k === 'income' ? 'money' : 'assets', k === 'renewal' ? detail.refId : undefined) }} />, document.body)}
       {form && createPortal(<TaskForm task={form.task} preset={form.preset} onClose={() => setForm(null)} />, document.body)}
     </div>
   )
