@@ -30,7 +30,7 @@ export interface CalEvent {
 }
 
 export const KIND_COLOR: Record<CalKind, string> = {
-  task: '#6fd6ff', habit: '#8c9bff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b', renewal: '#9aa8b4', goal: '#8c9bff', account: '#6be3b0',
+  task: '#6fd6ff', habit: '#8c9bff', maintenance: '#ffc15e', subscription: '#b69cff', income: '#6be3b0', warranty: '#9aa8b4', budget: '#ff6b6b', renewal: '#9aa8b4', goal: '#8c9bff', account: '#6be3b0', backup: '#9aa8b4',
 }
 
 export const isTimed = (e: CalEvent) => e.start !== undefined

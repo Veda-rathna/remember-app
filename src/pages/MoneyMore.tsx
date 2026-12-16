@@ -7,6 +7,7 @@ import type { SavingsGoal } from '../lib/types'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
 import { AmountInput, DateInput, Select } from '../inputs'
 import './MoneyMore.css'
+import { ExcelModal } from './ExportModals'
 
 /* ---------- Bills and autopay ---------- */
 
@@ -79,6 +80,7 @@ export function ReportView() {
   const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
   const maxDay = Math.max(1, ...r.daily)
   const maxCat = Math.max(1, ...r.byCat.map((c) => Math.max(c.amount, c.prev)))
+  const [exp, setExp] = useState(false)
   const label = new Date(m + '-15').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
   return (
     <>
@@ -88,7 +90,9 @@ export function ReportView() {
           <b>{label}</b>
           <button className="btn ghost sm" aria-label="Newer month" disabled={i <= 0} onClick={() => setM(months[i - 1])}><LineIcon name="chevRight" size={18} /></button>
         </span>
+        <button className="btn ghost sm" onClick={() => setExp(true)}><LineIcon name="download" size={18} /> Export</button>
       </div>
+      {exp && <ExcelModal initial="month" onClose={() => setExp(false)} />}
       <div className="cards">
         <div className="card stat tint-ok enter" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n">{fm(r.income)}</span></div>
         <div className="card stat tint-bad enter" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n">{fm(r.spent)}</span>

@@ -555,3 +555,11 @@ select option { background: #151518; }
 @media (max-width: 640px) { .off-long { display: none; } .off-short { display: block; } }
 .attach-wait { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .account-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+/* Export dialogs: range and report type chips, and the busy spinner on their button */
+.exp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.exp-chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: none; background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
+.exp-chip.on { background: var(--brand-soft); color: var(--accent); }
+.exp-spin { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: exp-spin .8s linear infinite; }
+@keyframes exp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .exp-spin { animation-duration: 2.4s; } }

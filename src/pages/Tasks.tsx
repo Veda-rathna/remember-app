@@ -10,6 +10,7 @@ import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, Time
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
 import { GoalChip, GoalField } from '../goalBits'
+import { PdfModal } from './ExportModals'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -153,6 +154,7 @@ export default function Tasks() {
   const tags = allTags(state)
   const [tab, setTab] = useState<'active' | 'done' | 'archived' | 'plans'>(focus === 'plans' ? 'plans' : 'active')
   const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [plan, setPlan] = useState<string>('')
   const paused = new Set(state.plans.filter((p) => p.paused).map((p) => p.id))
   const [cat, setCat] = useState<string | undefined>()
@@ -179,6 +181,7 @@ export default function Tasks() {
 
   return (
     <div className="page">
+      {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
         <div className="tabs" role="tablist">
           {(['active', 'done', 'archived', 'plans'] as const).map((x) => (
@@ -195,6 +198,7 @@ export default function Tasks() {
             </Select>
           )}
           {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
+          <button className="btn ghost" onClick={() => setExporting(true)}><LineIcon name="download" size={18} /> Export</button>
         </>}
       </div>
       {tab !== 'plans' && tags.length > 0 && (

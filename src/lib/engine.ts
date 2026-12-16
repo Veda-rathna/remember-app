@@ -392,7 +392,23 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
     const n = diffDays(ref, a.warrantyUntil)
     if (n >= 0 && n <= 30) push(`war:${a.id}:${a.warrantyUntil}`, 'warranty', a.id, `${a.name} warranty ends soon`, `Ends ${a.warrantyUntil}`)
   }
+  const back = backupDue(st, ref)
+  if (back !== null) push(`backup:${ref.slice(0, 7)}`, 'backup', 'settings', 'Download a backup', `It has been ${back} days since your last backup.`)
   return fresh
+}
+
+/** Days since the last backup or export, when a reminder is due; otherwise null. */
+export function backupDue(st: State, ref = today()): number | null {
+  const every = st.settings.backupEvery ?? 30
+  if (every <= 0) return null
+  const hasData = !!(st.tasks.length || st.assets.length || st.subscriptions.length || st.incomes?.length || st.manualExpenses?.length || st.budgets?.length ||
+    st.savingsGoals?.length || st.people?.length || st.groups?.length || st.trades?.length || st.renewals?.length || st.accounts?.length || st.habits?.length || st.goals?.length)
+  if (!hasData) return null
+  // only people who have saved a copy before are reminded; the date is the newest of backup and export
+  const since = [st.settings.lastBackup, st.settings.lastExport].filter(Boolean).sort().at(-1)
+  if (!since) return null
+  const n = diffDays(since, ref)
+  return n >= every ? n : null
 }
 
 export function visibleNotifications(ns: AppNotification[], nowIso = new Date().toISOString()) {
