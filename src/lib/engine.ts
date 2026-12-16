@@ -4,6 +4,7 @@ import { budgetInfo, paceOver } from './finance.js'
 import { effectiveDue, niceStamp, niceTime, pausedPlanIds, stepRecurrence } from './schedule.js'
 import { expenseShares, ME } from './ledger.js'
 import { isParked } from './taskflow.js'
+import { waitingItems } from './waiting.js'
 import type {
   Asset, AppNotification, Completion, ItemKind, Renewal, Schedule, State, Subscription, Task,
 } from './types.js'
@@ -239,6 +240,7 @@ export function allItems(st: State, ref = today()): Item[] {
       date: t.dueDate, status: taskStatus(t, ref), snoozedUntil: t.snoozedUntil, priority: t.priority,
     })
   }
+  out.push(...waitingItems(st, ref))
   for (const s of st.schedules) {
     const a = assetById.get(s.assetId)
     const m = maintInfo(s, a, ref)
@@ -339,7 +341,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
   }
   const paused = pausedPlanIds(st)
   for (const t of st.tasks) {
-    if (t.status !== 'active' || !t.dueDate || (t.planId && paused.has(t.planId))) continue
+    if (t.status !== 'active' || !t.dueDate || t.waiting || (t.planId && paused.has(t.planId))) continue
     const due = effectiveDue(t)!
     if (due < ref) {
       const over = diffDays(due, ref)
@@ -350,6 +352,7 @@ export function generateNotifications(st: State, ref = today(), nowIso = new Dat
         push(`task:${t.id}:${due}:${o}`, 'task', t.id, t.title, o === 0 || due === ref ? 'Due today' : `Due in ${diffDays(ref, due)} days`))
     }
   }
+  for (const w of waitingItems(st, ref)) push(`${w.key}:${w.date}`, 'task', w.id, w.title, w.detail)
   const assetById = new Map(st.assets.map((a) => [a.id, a]))
   for (const s of st.schedules) {
     const a = assetById.get(s.assetId)

@@ -10,6 +10,8 @@ import { LazyQuickAdd } from '../QuickLazy'
 import { goalProgress } from '../lib/goals'
 import { inboxCount } from '../lib/inbox'
 import '../inbox.css'
+import { WaitingAction } from './TaskWaiting'
+import { bufferState } from '../lib/buffer'
 
 const RecordServiceModal = lazy(() => import('./Assets').then((m) => ({ default: m.RecordServiceModal })))
 
@@ -134,13 +136,15 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const sub = item.kind === 'subscription' ? state.subscriptions.find((s) => s.id === item.id) : undefined
   const doneLabel = item.kind === 'maintenance' ? 'Record service' : item.kind === 'subscription' ? (sub?.status === 'trial' ? 'Keep' : 'Paid') : item.kind === 'warranty' ? 'Dismiss' : item.kind === 'income' ? 'Received' : item.kind === 'budget' ? 'View' : 'Done'
 
+  const task = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
+  const inBuffer = !!task && bufferState(task, ref) === 'buffer'
   const openItem = () => go(item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets', item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id)
   if (compact) return (
     <div className={`pick st-${item.status}${first ? ' pick-first' : ''}`}>
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
         <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}</span>
-        <span className="pick-sub">{item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+        <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
       </button>
       <span className="pick-acts">
         {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
@@ -160,9 +164,10 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
           {item.date ? ` · ${relative(item.date, ref)}` : ''}
         </span>
       </button>
-      <Pill status={item.status} />
+      {inBuffer ? <span className="pill wt-pill">Buffer used</span> : <Pill status={item.status} />}
       <span className="row-actions">
         <button className="btn primary sm" onClick={done}>{doneLabel}</button>
+        {task && <WaitingAction task={task} />}
         {sub?.status === 'trial' && (
           <button className="btn ghost sm" onClick={() => { update((d) => { const s = d.subscriptions.find((x) => x.id === item.id)!; s.status = 'cancelled'; s.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel it</button>
         )}

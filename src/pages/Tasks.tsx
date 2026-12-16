@@ -14,6 +14,8 @@ import { PdfModal } from './ExportModals'
 import { TaskSteps, CardSteps } from '../TaskSteps'
 import { InboxTools } from './Inbox'
 import { TASK_TABS, bringBack, inboxCount, listFor, waitingCount, waitingLine, type TaskTab } from '../lib/inbox'
+import TaskWaiting, { WaitingAction } from './TaskWaiting'
+import { aimDate, bufferOf, bufferState } from '../lib/buffer'
 
 export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task; onClose: () => void; presetAssetId?: string; preset?: Partial<Task> }) {
   const { state, update, toast } = useApp()
@@ -24,6 +26,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
     },
   )
   const [repeat, setRepeat] = useState(!!t.recurrence)
+  const [aimed, setAimed] = useState(false)
   const set = (p: Partial<Task>) => setT((x) => ({ ...x, ...p }))
   const r = t.recurrence ?? { every: 1, unit: 'month' as Unit, anchor: 'schedule' as const }
 
@@ -64,7 +67,11 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
         <Field label="Due date"><DateInput optional value={t.dueDate} onChange={(v) => set({ dueDate: v })} /></Field>
         <Field label="Time (optional)"><TimeInput optional value={t.dueTime} onChange={(v) => set({ dueTime: v })} /></Field>
         <Field label="Length" hint={t.dueTime ? `Ends ${formatTime(minToHm(hmToMin(t.dueTime) + (t.durationMin ?? state.settings.defaultDurationMin ?? 60)))}, used to warn you about clashes` : 'Add a time to check clashes'}><DurationInput value={t.durationMin} onChange={(v) => set({ durationMin: v })} placeholder={state.settings.defaultDurationMin ?? 60} start={t.dueTime} /></Field>
-        <Field label="Deadline (optional)" hint="Shows overdue once this passes"><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => set({ deadline: v })} /></Field>
+        <Field label="Deadline (optional)" hint={aimed ? `Aim date is set ${bufferOf(state.settings.bufferDays)} days earlier` : 'Shows overdue once this passes'}><DateTimeInput optional label="Deadline" value={t.deadline ? (t.deadline.length === 10 ? t.deadline + 'T23:59' : t.deadline) : undefined} onChange={(v) => {
+          const fill = v && !task && (!t.dueDate || t.dueDate === today()) && bufferOf(state.settings.bufferDays) > 0
+          if (fill) setAimed(true)
+          set(fill ? { deadline: v, dueDate: aimDate(v!, state.settings.bufferDays) } : { deadline: v })
+        }} /></Field>
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Priority">
           <Select value={t.priority} onChange={(e) => set({ priority: e.target.value as Priority })}>
@@ -72,6 +79,7 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           </Select>
         </Field>
       </div>
+      <TaskWaiting t={t} set={set} />
       <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> Repeats</label>
       {repeat && (
         <div className="repeat-box">
@@ -239,10 +247,11 @@ export default function Tasks() {
                     {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
                   </span>
                 </button>
-                {isPaused ? <span className="pill pill-none">Paused</span> : <Pill status={st} />}
+                {isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}
                 <span className="row-actions">
                   {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
                   {t.status === 'active' && <button className="btn primary sm" onClick={() => setComplete(t)}>Done</button>}
+                  <WaitingAction task={t} />
                   {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}
                   {t.status !== 'archived' ? (
                     <button className="btn ghost sm" onClick={() => { update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'archived' }); toast('Archived', () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = t.status })) }}>Archive</button>
