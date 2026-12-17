@@ -44,7 +44,8 @@ button { -webkit-tap-highlight-color: transparent; }
   grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "nav main"; }
 .app.with-panel { grid-template-columns: auto minmax(0, 1fr) 340px; grid-template-areas: "nav main panel"; }
-.app-main { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); border-radius: var(--r-lg); padding: 0 var(--page-x) 48px; max-width: none; margin: 0; }
+.app-col { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border-radius: var(--r-lg); overflow: hidden; }
+.app-main { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 var(--page-x) 48px; max-width: none; margin: 0; }
 .app-main .page { max-width: 1240px; margin: 0 auto; }
 
 /* Sidebar */
@@ -81,10 +82,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .side-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; color: var(--faint); font-size: 13px; }
 
 /* Page header inside the main panel */
-.app .top { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 calc(-1 * var(--page-x)); padding: 20px var(--page-x) 12px;
-  background: linear-gradient(var(--surface) 75%, rgba(14, 14, 16, 0)); }
-.app .top h1 { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
-.app .top h1::before { content: none; }
+.app .app-head { position: relative; flex: none; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 20px var(--page-x) 12px;
+  background: var(--surface); border-bottom: 1px solid transparent; transition: border-color .16s; }
+.app-col[data-scrolled] > .app-head { border-bottom-color: var(--line); }
+.app-col > .off-bar { flex: none; margin: 0 var(--page-x) 8px; }
+.app .app-head h1 { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.app .app-head h1::before { content: none; }
 .top-tools { display: inline-flex; align-items: center; gap: 8px; }
 .bell { width: 40px; height: 40px; border: none; border-radius: 999px; background: none; color: var(--muted); display: grid; place-items: center; position: relative; cursor: pointer; }
 .bell:hover { background: var(--panel-2); color: var(--ink); animation: none; }
@@ -340,12 +343,14 @@ select option { background: #151518; }
 @media (max-width: 899px) {
   .app { display: flex; flex-direction: column; gap: 0; padding: 0; }
   .side-nav { display: none; }
-  .app-main { flex: 1; border-radius: 0; padding: 0 var(--page-x) calc(72px + env(safe-area-inset-bottom)); background: var(--bg); }
-  .app .top { margin: 0 calc(-1 * var(--page-x)); padding: 12px var(--page-x) 8px; background: linear-gradient(var(--bg) 75%, rgba(0, 0, 0, 0)); }
-  .app .top h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .app-col { flex: 1 1 auto; border-radius: 0; background: var(--bg); }
+  /* the tab bar sits below the scroller: leave its height plus 24px after the last row */
+  .app-main { padding: 0 var(--page-x) 82px; }
+  .app .app-head { padding: 12px var(--page-x) 8px; background: var(--bg); }
+  .app .app-head h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
   /* the page's add button: a round accent "+" in the header, after search and the bell */
-  .top .add-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; margin-left: 0; display: inline-grid; place-items: center; border-radius: 999px; }
-  .top .add-btn .add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .app-head .add-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; margin-left: 0; display: inline-grid; place-items: center; border-radius: 999px; }
+  .app-head .add-btn .add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tabbar { display: flex; padding: 4px 2px calc(2px + env(safe-area-inset-bottom)); background: var(--bg); }
   .tb { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; justify-content: center; border: none; background: none;
     color: var(--faint); font: 500 12px var(--sans); cursor: pointer; }
@@ -654,6 +659,6 @@ select option { background: #151518; }
 .ss-ring-text { overflow-wrap: anywhere; }
 .ss-ring-text b, .ss-ring-text span { white-space: normal; }
 /* the header never pushes the page sideways: the title gives way to the tools (sync chip, search, bell, add) */
-.app .top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .app-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-tools { flex: none; }
-@media (max-width: 899px) { .app .top { gap: 8px; } .top-tools { gap: 4px; } }
+@media (max-width: 899px) { .app .app-head { gap: 8px; } .top-tools { gap: 4px; } }

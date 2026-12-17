@@ -68,9 +68,9 @@ select option { background: var(--panel-2); }
   .nav-btn:hover:not(.on) { background: rgba(255, 255, 255, .03); color: var(--ink); }
 }
 .main { padding: 0 16px 150px; }
-.top { background: linear-gradient(var(--bg) 65%, transparent); padding: 18px 0 14px; }
-.top h1 { font-family: var(--cond); font-weight: 600; font-size: 26px; text-transform: none; letter-spacing: 0; }
-.top h1::before { content: "//"; color: var(--brand); margin-right: 10px; font-weight: 500; }
+.app-head { background: var(--bg); padding: 18px 0 14px; }
+.app-head h1 { font-family: var(--cond); font-weight: 600; font-size: 26px; text-transform: none; letter-spacing: 0; }
+.app-head h1::before { content: "//"; color: var(--brand); margin-right: 10px; font-weight: 500; }
 .bell { width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: none; }
 .bell:hover { animation: none; border-color: var(--brand); color: var(--brand); }
 .badge { background: var(--warn); color: #1a1204; border-radius: var(--radius); top: -7px; right: -7px; font-family: var(--cond); letter-spacing: 0; }

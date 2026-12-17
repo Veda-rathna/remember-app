@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { fmtClock, lengthMs } from './lib/focus'
 import { useFocus } from './focusTimer'
 import BriefCard from './pages/Brief'
-import { Layer, LineIcon, useApp, useDialog, useExitAnimation, type LineName, type Tab } from './ui'
+import { Layer, LineIcon, useApp, useDialog, useExitAnimation, useScrollCue, type LineName, type Tab } from './ui'
 
 export const TABS: { id: Tab; label: string; icon: LineName; nav?: false }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -95,7 +95,8 @@ export function TabBar({ tab }: { tab: Tab }) {
   const { go } = useApp()
   const [more, setMore] = useState(false)
   const extra = TABS.filter((t) => t.nav !== false && !PHONE_MAIN.includes(t.id))
-  const inMore = extra.some((t) => t.id === tab)
+  const cur = extra.find((t) => t.id === tab)
+  const inMore = !!cur
   return (
     <>
       <nav className="tabbar" aria-label="Main">
@@ -104,8 +105,8 @@ export function TabBar({ tab }: { tab: Tab }) {
             <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
           </button>
         ))}
-        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} aria-label={inMore ? `More, ${extra.find((t) => t.id === tab)!.label} open` : 'More'} onClick={() => setMore(true)}>
-          <LineIcon name="more" size={22} /><span>More</span>
+        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} aria-label={cur ? `${cur.label}, more pages` : 'More'} onClick={() => setMore(true)}>
+          {cur ? <><LineIcon name={cur.icon} size={22} /><span>{cur.label}</span></> : <><LineIcon name="more" size={22} /><span>More</span></>}
         </button>
       </nav>
       {more && <MoreSheet tab={tab} items={extra} onPick={(t) => { setMore(false); go(t) }} onClose={() => setMore(false)} />}
@@ -118,12 +119,14 @@ function MoreSheet({ tab, items, onPick, onClose }: { tab: Tab; items: typeof TA
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, onClose)
   useExitAnimation(back)
+  const scroll = useRef<HTMLDivElement>(null)
+  useScrollCue(scroll)
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         <div className="sheet more-sheet add-sheet" role="dialog" aria-modal="true" aria-label="More pages" ref={ref} tabIndex={-1}>
           <div className="sheet-head"><h2>More</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button></div>
-          <div className="sheet-scroll">
+          <div className="sheet-scroll" ref={scroll}>
             {items.map((t, i) => (
               <button key={t.id} className={tab === t.id ? 'sheet-btn more-item on enter' : 'sheet-btn more-item enter'} style={{ ['--i' as string]: i }} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onPick(t.id)}>
                 <LineIcon name={t.icon} size={20} /><span className="sb-t"><b>{t.label}</b><span>{MORE_HINT[t.id]}</span></span>

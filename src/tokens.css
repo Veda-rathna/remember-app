@@ -27,10 +27,37 @@
 .icon-btn, .bell, .btn.icon-only, .arrow, .side-menu, .fld-btn {
   width: var(--icon-btn); height: var(--icon-btn); min-width: var(--icon-btn); min-height: var(--icon-btn); border-radius: var(--r-pill); padding: 0; }
 .btn.icon-only { display: inline-grid; place-items: center; }
-/* the small clear (x) inside a field stays 28px but gets a 40px hit area on touch */
-@media (pointer: coarse) {
-  .fld-x { position: relative; }
-  .fld-x::after { content: ""; position: absolute; inset: -6px; }
+/* the clear (x) inside a field: small icon, full 40px hit area */
+.fld-x { width: 40px; height: 40px; min-width: 40px; margin-right: 0; }
+/* number fields with steppers never shrink below their buttons (their label wraps instead) */
+.fld.num { flex-shrink: 0; }
+
+/* calm figures: gains read as plain ink, only losses and overspends are red */
+:root { --pos: var(--ink); --neg: var(--bad); }
+.up, .good, small.up { color: var(--pos); }
+.down, small.down { color: var(--neg); }
+.pill-overdue { color: var(--neg); }
+
+/* row actions that are links: a full 40px hit area; .row-link makes a whole row one button */
+/* (buttons centre their text vertically on their own, so only the height changes; layout classes keep their display) */
+:where(li, .row) .linklike { min-height: 40px; }
+.row-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: none; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-link > :first-child { flex: 1 1 auto; min-width: 0; }
+.row-link .line-icon { flex: none; color: var(--muted); }
+/* a row's trailing cluster (status, amount, menu) stays on one line */
+.app-head .add-btn { min-height: 40px; }
+.row-end { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+
+/* dialogs: a hairline and a short fade above the footer only while there is more to scroll */
+.modal-body + .modal-foot { border-top-color: transparent; transition: border-color .16s; }
+.modal-body[data-more] + .modal-foot { border-top-color: var(--line); }
+.modal-body[data-more], .sheet-scroll[data-more] { -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+
+/* weekday picker: on the narrowest phones two lines (4 + 3) of 40px buttons */
+@media (max-width: 359px) {
+  .day-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .day-pick .day-btn { aspect-ratio: auto; height: 40px; min-height: 40px; }
 }
 
 /* ---------- tabs and segmented controls (one look) ---------- */
@@ -55,7 +82,14 @@
 .subnav-more { flex: none; }
 .subnav-more .line-icon { flex: none; color: var(--muted); }
 @media (max-width: 359px) { .subnav .tab { padding: 0 10px; } }
+/* phones: up to two lines of tabs (subnav.tsx packs them the same way), 40px tall */
+@media (max-width: 599px) {
+  .subnav { flex-wrap: wrap; row-gap: 6px; }
+  .subnav .tab { min-height: 40px; font-size: 14px; }
+}
 .row-sub, .pick-sub, .tile-sub, .hit-main small, .brief-meta { font-size: var(--fs-meta); }
+/* type floor: a bare <small> never drops below 12px (zero specificity, so any class still wins) */
+:where(small) { font-size: max(var(--fs-xs), .85em); }
 
 /* ---------- menus (SubNav "More" and MoreMenu) ---------- */
 .fld-pop.menu-pop { width: auto; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); padding: 0; }
@@ -101,7 +135,7 @@
 .stat-label, .ss > span, .kicker { font-size: var(--fs-sm); }
 .home-head h2 { font-size: clamp(24px, 2vw + 14px, 28px); }
 @media (max-width: 899px) {
-  .app .top h1 { font-size: var(--fs-xl); font-weight: 700; }
+  .app .app-head h1 { font-size: var(--fs-xl); font-weight: 700; }
   .home-head h2 { font-size: 24px; }
   .shelf-title { font-size: var(--fs-lg); }
 }
@@ -158,18 +192,17 @@ input:where(:not([type=checkbox], [type=radio], [type=range])), .sel, .fld, text
 /* ====================== sizes per screen width ====================== */
 /* 320-359: tight phones */
 @media (max-width: 359px) {
-  .app .top h1 { font-size: 22px; }
+  .app .app-head h1 { font-size: 22px; }
 }
 /* 360-899: phones and small tablets keep 16px sides (minimal.css) */
 /* one readable page width everywhere; list pages (.page.narrow) are narrower */
 .app-main .page { max-width: 1120px; margin-inline: auto; }
 .app-main .page.narrow { max-width: 880px; }
 @media (min-width: 1920px) { body { font-size: var(--fs-md); } }
-/* 1800+: scale the whole app instead of stretching it (dialogs and popovers too, they live outside .app);
-   3840 wide then lays out like 1920 */
-@media (min-width: 1800px) { :root { --z: 1.1; } }
-@media (min-width: 2400px) { :root { --z: 1.33; } }
-@media (min-width: 3200px) { :root { --z: 2; } }
+/* big screens: scale the whole app instead of stretching it (dialogs and popovers too, they live outside .app).
+   A 1080p screen at 100% stays at 1; 1440p-class screens get 1.25 and 4K gets 2, so 3840x2160 lays out like 1920x1080 */
+@media (min-width: 2400px) and (min-height: 1300px) { :root { --z: 1.25; } }
+@media (min-width: 3600px) and (min-height: 1900px) { :root { --z: 2; } }
 .app { zoom: var(--z, 1); height: calc(100dvh / var(--z, 1)); }
 .backdrop > * { zoom: var(--z, 1); }
 .backdrop > .modal, .backdrop > .sheet, .ask { zoom: var(--z, 1); max-height: calc((100dvh - var(--kb, 0px) - 12px) / var(--z, 1)); }

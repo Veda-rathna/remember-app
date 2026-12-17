@@ -16,7 +16,8 @@ html { scroll-behavior: smooth; }
 /* ---------- fluid layout ---------- */
 @media (min-width: 900px) {
   .app-main { padding: 0 var(--gutter) 48px; }
-  .app .top { margin: 0 calc(-1 * var(--gutter)); padding: 20px var(--gutter) 12px; }
+  .app .app-head { padding: 20px var(--gutter) 12px; }
+  .app-col > .off-bar { margin: 0 var(--gutter) 8px; }
 }
 .home-head h2 { font-size: clamp(24px, 2vw + 14px, 28px); }
 .modal { width: min(100%, 640px); }
@@ -28,7 +29,7 @@ img, svg, video { max-width: 100%; }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
 .page-wrap > .page { animation: page-in .32s var(--ease-out) backwards; }
 @keyframes title-in { from { opacity: 0; transform: translateX(-6px); } }
-.app .top h1.title-anim { animation: title-in .28s var(--ease-out) backwards; }
+.app .app-head h1.title-anim { animation: title-in .28s var(--ease-out) backwards; }
 
 /* ---------- press and hover feedback ---------- */
 .btn, .icon-btn, .bell, .tab, .seg-btn, .day-btn, .swatch, .arrow, .side-menu, .sp-tabs button, .tb, .sheet-btn, .sel, .color-btn, .play-btn, .chip .icon-btn {

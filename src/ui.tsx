@@ -217,11 +217,32 @@ export function useExitAnimation(ref: React.RefObject<HTMLElement | null>) {
   }, [])
 }
 
+/** Marks a scrolling dialog body with data-more while there is more below, so CSS can show a quiet cue above the footer. */
+export function useScrollCue(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => {
+      const more = el.scrollHeight - el.scrollTop - el.clientHeight > 4
+      if (more !== (el.dataset.more === '1')) { if (more) el.dataset.more = '1'; else delete el.dataset.more }
+    }
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    const mo = new MutationObserver(check)
+    mo.observe(el, { childList: true, subtree: true })
+    return () => { el.removeEventListener('scroll', check); ro.disconnect(); mo.disconnect() }
+  }, [ref])
+}
+
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => { if (!document.querySelector('.clash-back')) onClose() }, { focusFirst: !wide })
   useExitAnimation(back)
+  const body = useRef<HTMLDivElement>(null)
+  useScrollCue(body)
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
@@ -230,7 +251,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
             <h2>{title}</h2>
             <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
           </div>
-          <div className="modal-body">{children}</div>
+          <div className="modal-body" ref={body}>{children}</div>
           {footer && <div className="modal-foot">{footer}</div>}
         </div>
       </div>

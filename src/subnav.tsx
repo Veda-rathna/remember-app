@@ -1,7 +1,9 @@
-// One row of section tabs that never scrolls sideways and never cuts a label short: as many tabs as
-// fit show in full, and the rest sit behind a final "More" tab that opens a menu (a bottom sheet on phones).
-// What fits is measured: every tab is rendered once in an invisible row, and the visible row
-// shows the largest number whose widths, gaps and the More tab fit the space.
+// Section tabs that never scroll sideways and never cut a label short: one line on tablets and desktops,
+// up to two lines on phones. As many tabs as fit show in full, and the rest sit behind a final "More" tab
+// that opens a menu (a bottom sheet on phones). The active section is always one of the visible tabs: when
+// it would fall behind More, it takes the last visible slot and the tab it displaces moves into the menu.
+// What fits is measured: every tab is rendered once in an invisible row, and the tabs are packed greedily
+// into the allowed lines, with the last line keeping room for More when anything is left over.
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { LineIcon, useMedia } from './ui'
@@ -14,17 +16,19 @@ export interface SubNavShow { phone: number; tablet: number; wide: number }
 
 export function SubNav<T extends string>({ items, value, onChange, label, show, className = '' }: {
   items: readonly SubNavItem<T>[]; value: T; onChange: (v: T) => void; label: string
-  /** the most tabs that show before "More": phones (<600), tablets (600-1199), wide (1200+). Fewer show when they do not fit. */
+  /** the most tabs that show before "More" on tablets (600-1199) and wide (1200+); phones show all that fit in two lines. Fewer show when they do not fit. */
   show?: Partial<SubNavShow>; className?: string
 }) {
   const tablet = useMedia('(min-width: 600px)')
   const wide = useMedia('(min-width: 1200px)')
+  const rows = tablet ? 1 : 2
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const all = items.length
-  const cap = Math.min(all, wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? all) : (show?.phone ?? all))
+  // phones have two lines, so they show everything that fits (show.phone is kept for callers but no longer caps)
+  const cap = Math.min(all, wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? all) : all)
   const [fit, setFit] = useState(cap)
   const key = items.map((x) => `${x[0]}:${x[1]}:${x[2] ?? ''}`).join('|')
 
@@ -39,19 +43,29 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
       const kids = [...m.children] as HTMLElement[]
       const w = (k: HTMLElement) => k.getBoundingClientRect().width / scale
       const tabW = kids.slice(0, all).map(w)
-      const moreW = kids.slice(all).map(w)
+      const moreW = kids[all] ? w(kids[all]) : 0
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0
       const activeIdx = items.findIndex((x) => x[0] === value)
-      const sum = (n: number) => tabW.slice(0, n).reduce((a, b) => a + b, 0) + Math.max(0, n - 1) * gap
-      let n = cap
-      if (n >= all - 1 && sum(all) <= avail) n = all
-      else {
-        if (n >= all) n = all - 1
-        for (; n > 0; n--) {
-          // the More tab shows "More", or the active tab's label when that one is hidden
-          const more = activeIdx >= n ? moreW[1 + activeIdx] : moreW[0]
-          if (sum(n) + gap + (more ?? 0) <= avail) break
+      // do these widths (in order) fit in `rows` lines, wrapping like flex-wrap does?
+      const fits = (ws: number[]) => {
+        let line = 1, used = 0
+        for (const x of ws) {
+          const need = used ? used + gap + x : x
+          if (need <= avail + 0.5) { used = need; continue }
+          if (++line > rows || x > avail + 0.5) return false
+          used = x
         }
+        return true
+      }
+      let n: number
+      if (cap >= all - 1 && fits(tabW)) n = all
+      else {
+        for (n = Math.min(cap, all - 1); n > 1; n--) {
+          const ws = tabW.slice(0, n)
+          if (activeIdx >= n) ws[n - 1] = tabW[activeIdx]
+          if (fits([...ws, moreW])) break
+        }
+        n = Math.max(1, n)
       }
       setFit((f) => (f === n ? f : n))
     }
@@ -60,12 +74,17 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
     ro.observe(row)
     void document.fonts?.ready.then(measure)
     return () => ro.disconnect()
-  }, [key, value, cap, all]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, value, cap, all, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   let n = Math.min(fit, cap)
   if (n >= all - 1 && fit >= all) n = all // no "More" for a single leftover item
-  const shown = items.slice(0, n), rest = items.slice(n)
-  const activeHidden = rest.find((x) => x[0] === value)
+  let shown = items.slice(0, n), rest = items.slice(n)
+  const hidden = rest.find((x) => x[0] === value)
+  if (hidden && n > 0) {
+    // the active section takes the last visible slot; the tab it displaces leads the menu
+    rest = [shown[n - 1], ...rest.filter((x) => x !== hidden)]
+    shown = [...shown.slice(0, n - 1), hidden]
+  }
 
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
@@ -87,16 +106,14 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
         </button>
       ))}
       {rest.length > 0 && (
-        <button ref={moreRef} type="button" role="tab" aria-haspopup="menu" aria-expanded={open} aria-selected={!!activeHidden} tabIndex={activeHidden ? 0 : -1}
-          aria-label={activeHidden ? `${activeHidden[1]}, more sections` : 'More sections'}
-          className={activeHidden ? 'tab subnav-more on' : 'tab subnav-more'} onClick={() => setOpen((o) => !o)}>
-          <span className="subnav-l">{activeHidden ? activeHidden[1] : 'More'}</span><LineIcon name="chevDown" size={16} />
+        <button ref={moreRef} type="button" role="tab" aria-haspopup="menu" aria-expanded={open} aria-selected={false} tabIndex={-1}
+          aria-label="More sections" className="tab subnav-more" onClick={() => setOpen((o) => !o)}>
+          <span className="subnav-l">More</span><LineIcon name="chevDown" size={16} />
         </button>
       )}
       <div ref={measureRef} className="subnav-measure" aria-hidden="true">
         {items.map(([v, l, c]) => <span key={v} className={value === v ? 'tab on' : 'tab'}><span className="subnav-l">{l}</span>{badge(c)}</span>)}
         <span className="tab subnav-more"><span className="subnav-l">More</span><LineIcon name="chevDown" size={16} /></span>
-        {items.map(([v, l]) => <span key={v} className="tab subnav-more on"><span className="subnav-l">{l}</span><LineIcon name="chevDown" size={16} /></span>)}
       </div>
       {open && (
         <Popover anchor={moreRef} label={label} focusInside className="menu-pop" onClose={(refocus) => { setOpen(false); if (refocus) moreRef.current?.focus() }}>

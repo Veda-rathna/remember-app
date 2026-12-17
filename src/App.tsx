@@ -10,7 +10,7 @@ import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, remove
 import { FocusProvider } from './focusTimer'
 import { PENDING_URL_KEY, URL_ACTIONS } from './lib/urlActions'
 import { shouldShowGuide } from './lib/guide'
-import { AppCtx, Layer, LineIcon, useDialog, useMedia, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
+import { AppCtx, Layer, LineIcon, useDialog, useMedia, useExitAnimation, useScrollCue, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 import { LazyQuickAdd, QuickModal } from './QuickLazy'
@@ -98,11 +98,11 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     window.addEventListener('remember:guide', h)
     return () => window.removeEventListener('remember:guide', h)
   }, [])
-  // the right panel opens by itself only where there is room for it beside the page (1700px and up)
+  // the right panel stays closed until asked for (the toggle and the saved choice stay)
   const [panel, setPanelRaw] = useState(() => {
     let s: string | null = null
     try { s = localStorage.getItem('remember.panel') } catch { /* ignore */ }
-    return s ? s === '1' : matchMedia('(min-width: 1700px)').matches
+    return s ? s === '1' : false
   })
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
@@ -110,6 +110,17 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [pageAdd, setPageAdd] = useState<PageAdd | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  // the header sits above the scroller; it gets a hairline only once the page has scrolled under it
+  const colRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const col = colRef.current
+    const main = col?.querySelector<HTMLElement>('.app-main')
+    if (!col || !main) return
+    const on = () => { const v = main.scrollTop > 0; if ((col.dataset.scrolled === '1') !== v) { if (v) col.dataset.scrolled = '1'; else delete col.dataset.scrolled } }
+    on()
+    main.addEventListener('scroll', on, { passive: true })
+    return () => main.removeEventListener('scroll', on)
+  }, [ready, tab, focus])
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     const id = Date.now()
@@ -311,8 +322,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
           <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
-          <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
-            <header className="top">
+          <div className="app-col" ref={colRef}>
+            <header className="app-head">
               <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
               <span className="top-tools">
                 {!bar && SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
@@ -332,10 +343,12 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                   : 'All changes saved'}
               </div>
             )}
-            <div className="page-wrap" key={tab + (focus ?? '')}>
-              <Suspense fallback={<PageLoading />}><Page /></Suspense>
-            </div>
-          </main>
+            <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
+              <div className="page-wrap" key={tab + (focus ?? '')}>
+                <Suspense fallback={<PageLoading />}><Page /></Suspense>
+              </div>
+            </main>
+          </div>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
           {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
@@ -376,12 +389,14 @@ function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; fo
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => setAdd(null))
   useExitAnimation(back)
+  const scroll = useRef<HTMLDivElement>(null)
+  useScrollCue(scroll)
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
         <div className="sheet add-sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
           <div className="sheet-head"><h2>Add new</h2><button className="icon-btn" onClick={() => setAdd(null)} aria-label="Close"><LineIcon name="close" size={20} /></button></div>
-          <div className="sheet-scroll">
+          <div className="sheet-scroll" ref={scroll}>
             <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
             <div className="sheet-list">
               <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><LineIcon name="receipt" size={20} /><span className="sb-t"><b>Expense</b><span>Groceries, fuel, shopping</span></span></button>
