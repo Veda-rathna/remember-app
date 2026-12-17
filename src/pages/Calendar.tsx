@@ -444,7 +444,8 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   const coarse = useMedia('(pointer: coarse)')
   const dayEvents = days.flatMap((d) => byDay.get(d) ?? [])
   const [lo, hi] = hourRange(dayEvents, full)
-  const minPpm = full ? 40 / 60 : 18 / 60
+  // touch screens: an hour is at least 82px, so a 30-minute event is a 40px tap target (the grid scrolls inside itself)
+  const minPpm = full ? 40 / 60 : coarse ? 82 / 60 : 18 / 60
   const ppm = Math.max(minPpm, size.h ? (size.h - 2) / ((hi - lo) * 60) : minPpm)
   const totalH = (hi - lo) * 60 * ppm
   grid.current = { lo, ppm }

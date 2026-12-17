@@ -602,11 +602,9 @@
 /* up to 3 lines in taller 2-line blocks */
 .tg-tight .ev.tall:not(.short) b { -webkit-line-clamp: 3; line-clamp: 3; }
 /* now label: no AM/PM, never clipped */
-.tg-hours .tg-now { right: 2px; font-size: 11px; white-space: nowrap; padding: 0 1px; }
+.tg-hours .tg-now { right: 2px; font-size: 12px; letter-spacing: -.02em; white-space: nowrap; padding: 0 1px; }
 /* small phones: shorter month rows so the day list fits under the grid */
 @media (max-width: 360px) {
-  .mv-phone .mv-grid { grid-template-rows: 22px repeat(6, 36px); }
-  .mv-phone .mv-row, .mv-phone .mv-cell { min-height: 36px; height: 36px; }
   .mv-phone .mv-num { width: 24px; height: 24px; min-height: 24px; min-width: 24px; font-size: 13px; }
   .mv-phone .mv-dots { gap: 3px; min-height: 4px; }
   .mv-phone .mv-dot { width: 4px; height: 4px; }
