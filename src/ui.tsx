@@ -77,6 +77,13 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * Makes an element behave like a proper dialog for keyboard and screen reader users:
  * Escape closes it, Tab stays inside it, and focus goes back to where it was when it closes.
  */
+/**
+ * True on phones and tablets (a finger, no mouse). There we never put the cursor in a text box
+ * by ourselves, because that pops the on-screen keyboard over the dialog before the person has
+ * even seen it. The keyboard opens only when they tap a text box.
+ */
+export const touchOnly = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
+
 export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () => void, opts: { focusFirst?: boolean } = {}) {
   const close = useRef(onClose)
   close.current = onClose
@@ -86,7 +93,7 @@ export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () 
     const before = document.activeElement as HTMLElement | null
     const el = ref.current
     if (el && !el.contains(document.activeElement)) {
-      const first = opts.focusFirst ? el.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=radio]), select, textarea') : null
+      const first = opts.focusFirst && !touchOnly() ? el.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=radio]), select, textarea') : null
       ;(first ?? el).focus({ preventScroll: true })
     }
     const k = (e: KeyboardEvent) => {

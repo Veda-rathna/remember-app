@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { allTags, searchAll, type HitKind } from './lib/search'
 import { looksLikeEntry, parseEntry, summarize } from './lib/quick'
 import { today } from './lib/dates'
-import { Layer, LineIcon, type LineName, useApp, useDialog, useExitAnimation } from './ui'
+import { Layer, LineIcon, type LineName, touchOnly, useApp, useDialog, useExitAnimation } from './ui'
 import './Search.css'
 
 const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend', renewal: 'repeat', account: 'bank', lifegoal: 'target' }
@@ -23,7 +23,7 @@ export default function Search({ onClose }: { onClose: () => void }) {
   const back = useRef<HTMLDivElement>(null)
   useDialog(box, onClose)
   useExitAnimation(back)
-  useEffect(() => { input.current?.focus() }, [])
+  useEffect(() => { if (!touchOnly()) input.current?.focus() }, [])
   useEffect(() => setSel(0), [q])
   const open = (i: number) => {
     const h = hits[i]
