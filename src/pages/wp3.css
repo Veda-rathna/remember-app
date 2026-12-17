@@ -35,7 +35,7 @@
 .row-link > .line-icon { color: var(--muted); flex: none; }
 .row-link:hover > span:first-child { color: var(--ink); }
 .mini-budget .progress-ok > span { background: color-mix(in srgb, var(--ink) 45%, transparent); }
-.linklike.hit, li .linklike, .row .linklike { min-height: 40px; display: inline-flex; align-items: center; }
+.linklike.hit, li .linklike, .row .linklike { min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; }
 
 /* Home */
 .meter { --m: var(--ink) !important; }
@@ -57,9 +57,10 @@
 .account-actions { flex-wrap: nowrap; flex: none; }
 .account-actions .btn.sm { min-height: 40px; }
 .notify-grid { display: grid; grid-template-columns: 1fr; }
-.notify-grid .field { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.notify-grid .field { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .notify-grid .field > .field-label { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--ink); text-transform: none; letter-spacing: 0; }
-.notify-grid .field > :not(.field-label):not(.hint) { flex: 0 1 200px; min-width: 0; }
+.notify-grid .field > :not(.field-label):not(.hint) { flex: 0 0 auto; max-width: 100%; }
+.notify-grid .field > .hint { flex-basis: 100%; }
 .notify-grid .field:last-child { border-bottom: none; }
 .linklike.inline-act { min-height: 40px; display: inline-flex; align-items: center; }
 .page .linklike.small, .page .linklike.link, .more-link { min-height: 40px; display: inline-flex; align-items: center; }
