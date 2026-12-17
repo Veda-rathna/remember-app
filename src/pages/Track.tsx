@@ -1,5 +1,6 @@
 // Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { rangeLabel } from './rangeLabel'
 import { addDays, nice, today } from '../lib/dates'
 import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
@@ -277,7 +278,7 @@ function ReviewView() {
       <div className="period">
         <span className="period-nav">
           <button className="btn ghost sm" aria-label="Previous week" onClick={() => setFrom(addDays(from, -7))}><LineIcon name="chevLeft" size={18} /></button>
-          <b>{nice(from)} – {nice(addDays(from, 6), true)}</b>
+          <b className="period-range">{rangeLabel(from, addDays(from, 6), 'week')}</b>
           <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
         </span>
       </div>
@@ -318,8 +319,10 @@ function ReviewView() {
                     { label: 'Done', icon: 'check', onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') } },
                   ]} /> : <>
                   <DateButton min={ref} label={`Move ${m.title} to`} onPick={(v) => { move(m.taskId, v); toast(`Moved to ${nice(v)}`) }}>Pick date</DateButton>
-                  <button className="btn ghost sm" onClick={() => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') }}>Someday</button>
-                  <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button></>}
+                  <MoreMenu label={`More actions for ${m.title}`} items={[
+                    { label: 'Someday', icon: 'clock', onClick: () => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') } },
+                    { label: 'Done', icon: 'check', onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') } },
+                  ]} /></>}
                 </span>
               </li>
             ))}</ul>

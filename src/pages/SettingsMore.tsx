@@ -56,7 +56,7 @@ export function NotifySettings() {
           </Field>
           <Field label="Evening nudge">
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
-              <TimeInput label="Evening nudge time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} /></span>
+              {!!s.briefEvening && <TimeInput label="Evening nudge time" value={s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} />}</span>
           </Field>
           <Field label="Finish tasks this many days before the deadline"><NumberInput min={0} max={30} unit="days" value={s.bufferDays ?? 2} onChange={(v) => update((d) => { d.settings.bufferDays = v ?? 0 })} /></Field>
           <Field label="Timed tasks: alert before"><NumberInput min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} /></Field>
@@ -253,17 +253,11 @@ export function AppSettings() {
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
       </div>
-      <h3 className="sub-title">Net worth</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
-      </div>
-      <h3 className="sub-title">Life areas</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /> Nudge me about neglected life areas</label>
-      </div>
-      <h3 className="sub-title">Reports</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /> Send me a monthly review on the 1st</label>
+      <h3 className="sub-title">Extras</h3>
+      <div className="card extras-card">
+        <label className="extras-row switch"><span>Estimate asset values as they age</span><input type="checkbox" aria-label="Estimate asset values as they age" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /></label>
+        <label className="extras-row switch"><span>Nudge me about neglected life areas</span><input type="checkbox" aria-label="Nudge me about neglected life areas" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /></label>
+        <label className="extras-row switch"><span>Send me a monthly review on the 1st</span><input type="checkbox" aria-label="Send me a monthly review on the 1st" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /></label>
       </div>
       <h3 className="sub-title">Auto-plan</h3>
       <div className="card">

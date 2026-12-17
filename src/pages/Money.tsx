@@ -1,6 +1,7 @@
 import './wp3.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { MoreMenu, Popover } from '../popover'
+import { rangeLabel } from './rangeLabel'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -319,7 +320,7 @@ function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPe
         {period !== 'custom' && (
           <span className="period-nav">
             <button className="icon-btn" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={18} /></button>
-            <b className="period-range">{nice(range.from, true)} – {nice(range.to, true)}</b>
+            <b className="period-range">{rangeLabel(range.from, range.to, period)}</b>
             <button className="icon-btn" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={18} /></button>
           </span>
         )}
@@ -483,10 +484,10 @@ export default function Money() {
         </>)}
 
       {view === 'income' && <>
-        <div className="cards">
-          <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Regular income / month</span><span className="stat-n"><AnimatedNumber value={monthlyIn} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(2)}><span className="stat-label">Next payday</span><span className="stat-n sm">{expected[0] ? `${nice(expected[0].date)}` : '—'}</span></div>
+        <div className="stat-card stat-3 enter" style={stagger(0)}>
+          <div className="stat"><span className="stat-label">Regular / month</span><span className="stat-n"><AnimatedNumber value={monthlyIn} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Next payday</span><span className="stat-n next-date">{expected[0] ? nice(expected[0].date) : '—'}</span></div>
         </div>
         {state.incomes.length === 0 ? <Empty place="money-income" action={{ onClick: add }} /> : (
           <ul className="list">
@@ -546,10 +547,10 @@ export default function Money() {
       {view === 'trading' && <TradingView adding={adding === 'trading'} setAdding={(v) => setAdding(v ? 'trading' : null)} />}
 
       {view === 'subs' && <>
-        <div className="cards">
-          <div className="card stat enter" style={stagger(0)}><span className="stat-label">Per month ({live.length} active)</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(2)}><span className="stat-label">Free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
+        <div className="stat-card stat-3 enter" style={stagger(0)}>
+          <div className="stat"><span className="stat-label">Per month</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span><span className="cap">{live.length} active</span></div>
+          <div className="stat"><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Trials</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span><span className="cap">running</span></div>
         </div>
         {subs.length === 0 ? <Empty place="money-subscriptions" action={{ onClick: add }} /> : (
           <ul className="list">
@@ -557,7 +558,7 @@ export default function Money() {
               const st = subStatus(s, ref)
               const due = subDue(s)
               return (
-                <li key={s.id} className={`row row-${st} enter`} style={stagger(k)}>
+                <li key={s.id} className={`row row-${st} sub-row${s.status === 'active' ? ' has-paid' : ''} enter`} style={stagger(k)}>
                   <span className="row-icon" aria-hidden><LineIcon name="repeat" size={20} /></span>
                   <button className="row-main linklike" onClick={() => setEdit({ sub: s })}>
                     <span className="row-title">{s.name} <span className="muted">{money(s.amount, cur)} / {unitLabel(s.cycleEvery, s.cycleUnit).replace(/^1 /, '')}</span></span>

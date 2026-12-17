@@ -316,7 +316,7 @@ export default function Home() {
         {watch.map(({ b, info }) => (
           <button key={b.id} className="watch-row linklike" onClick={() => go('money', 'budgets')}>
             <span className="watch-name">{b.name}</span>
-            <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'warn'} />
+            <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'ok'} />
             <span className={info.left < 0 ? 'watch-left neg' : 'watch-left'}>{info.left >= 0 ? `${fmtM(info.left)} left` : `${fmtM(-info.left)} over`}</span>
           </button>
         ))}
@@ -420,7 +420,7 @@ export default function Home() {
         {phone && renewals + monthly > 0 && <button className="linklike ss-details" onClick={() => go('money', 'bills')}>Renewals and subscriptions: details</button>}
       </div>
 
-      {narrow && sections.length > 2 && <h2 className="shelf-title home-more-title">More for today</h2>}
+      
       {collapsed ? sections.slice(0, 2) : sections}
       {narrow && sections.length > 2 && <button className="btn home-more-btn" onClick={toggleMore} aria-expanded={more}>{more ? 'Show less' : 'Show more'}</button>}
     </div>

@@ -35,7 +35,7 @@
 .row-link > .line-icon { color: var(--muted); flex: none; }
 .row-link:hover > span:first-child { color: var(--ink); }
 .mini-budget .progress-ok > span { background: color-mix(in srgb, var(--ink) 45%, transparent); }
-.linklike.hit, li .linklike:not(.row-main), .row .linklike:not(.row-main) { min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; }
+.linklike.hit, li .linklike:not(.row-main):not(.habit-main), .row .linklike:not(.row-main):not(.habit-main) { min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; }
 .row-main.linklike { min-height: 40px; align-items: stretch; justify-content: center; }
 
 /* Home */
@@ -52,7 +52,7 @@
 
 /* Settings */
 .account-who b { font-size: 15px; }
-.account-who .acct-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.account-who .muted.acct-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .account-who .sync-line, .account-who .sync-line.sync-saved, .account-who .muted:last-child { font-size: 13px; color: var(--muted); }
 .account-who .sync-line.sync-error { color: var(--bad); }
 .account-actions { flex-wrap: nowrap; flex: none; }
@@ -65,3 +65,73 @@
 .notify-grid .field:last-child { border-bottom: none; }
 .linklike.inline-act { min-height: 40px; display: inline-flex; align-items: center; }
 .page .linklike.small, .page .linklike.link, .more-link { min-height: 40px; display: inline-flex; align-items: center; }
+
+/* Round 4 */
+.page .stat-card > .stat .stat-n.next-date { font-size: 18px; white-space: nowrap; }
+.stat-card .cap { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.goal-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.goal-bar .goal-line:not(:first-of-type) { grid-column: 2; }
+.goal-bar > .goal-line:first-of-type { grid-column: 2; }
+.goal-grid, .goals-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .goal-grid, .goals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.period-row .period-range { text-overflow: clip; }
+.shelf-head { align-items: center; }
+.shelf { margin-top: 24px; }
+.extras-card { padding: 0 16px; }
+.extras-row, .extras-row.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+.extras-row:last-child { border-bottom: none; }
+.extras-row > span:first-child { flex: 1; min-width: 0; }
+.account-who .muted.acct-email { font-size: 13px; }
+.notify-grid .time-toggle { width: 160px; justify-content: flex-end; }
+.notify-grid .time-toggle input[type=checkbox] { flex: none; }
+
+/* Stat card: odd figure spans two columns on phones; 3|4 columns from 600 */
+@media (max-width: 767px) {
+  .stat-card.stat-3 > .stat:last-child, .stat-card.stat-4 > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stat-card.stat-3 > .stat:last-child { border-left: none; }
+}
+@media (min-width: 600px) {
+  .stat-card.stat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) { .stat-card.stat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Bills / subscriptions: two-line grid on phones */
+@media (max-width: 599px) {
+  li.row.bill-row, .list > li.row.sub-row {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 16px; min-height: 0;
+  }
+  li.row.bill-row > .row-icon, .list > li.row.sub-row > .row-icon { grid-column: 1; grid-row: 1; }
+  li.row.bill-row > .row-main, .list > li.row.sub-row > .row-main { grid-column: 2; grid-row: 1; min-width: 0; }
+  li.row.bill-row > .row-actions, .list > li.row.sub-row > .row-actions { grid-column: 3; grid-row: 1; margin-left: 0; flex-wrap: nowrap; align-items: center; }
+  li.row.bill-row > .switch, .list > li.row.sub-row > .pill { grid-column: 2 / -1; grid-row: 2; justify-self: start; display: inline-flex; align-items: center; gap: 12px; min-height: 0; }
+  li.row.bill-row > .switch { min-height: 40px; }
+  .list > li.row.sub-row.has-paid > .pill-ok, .list > li.row.sub-row.has-paid > .pill-none { display: none; }
+  .list > li.row.sub-row.has-paid > .pill { display: none; }
+  .list > li.row.sub-row:not(.has-paid) > .pill { display: inline-flex; }
+}
+
+/* Tasks, expenses, income: titles show in full (2 lines), meta wraps up to 2 lines on phones */
+@media (max-width: 599px) {
+  .list .row .row-title, .task-row .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; }
+  .task-row .row-title { -webkit-line-clamp: 2; line-clamp: 2; }
+  .list .row .row-sub, .task-row .row-sub { font-size: 13px; }
+}
+@media (max-width: 399px) {
+  .list .row .row-sub, .task-row .row-sub { white-space: normal; display: block; overflow: visible; text-overflow: clip; }
+}
+@media (min-width: 1440px) {
+  .trade-table th, .trade-table td, .table td, .table th { font-size: 14px; }
+  .trade-table tr { min-height: 44px; }
+}
+.stat-card .cap.wrap { white-space: normal; }
+@media (max-width: 399px) {
+  .period .period-row .period-sel { width: 92px; }
+  .period-row { gap: 4px; }
+  .period-row .period-nav { gap: 2px; }
+  .period-row .period-nav .icon-btn { width: 32px; min-width: 32px; }
+  .period-row .period-range { font-size: 14px; }
+}
+.extras-row input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-3, #1d1d21); margin: 0; cursor: pointer; transition: background-color .2s; }
+.extras-row input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: none; border-radius: 999px; background: var(--muted); transform: none; transition: transform .2s; }
+.extras-row input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.extras-row input[type=checkbox]:checked::after { background: #0b0b0d; transform: translateX(18px); }

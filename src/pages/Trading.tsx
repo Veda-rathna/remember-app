@@ -162,9 +162,9 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
   return (
     <>
       <div className="stat-card enter" style={stagger(0)}>
-        <div className="stat"><span className="stat-label">Booked profit</span><span className={`stat-n ${s.realized < 0 ? 'neg' : ''}`}><AnimatedNumber value={s.realized} format={(n) => signed(n, cur)} /></span><span className="cap">{s.closedCount} closed trade{s.closedCount === 1 ? '' : 's'}</span></div>
-        <div className="stat"><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><span className="cap">{s.openCount} open, {money(s.openInvested, cur)} in{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</span></div>
-        <div className="stat"><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><span className="cap">{s.wins} won, {s.losses} lost</span></div>
+        <div className="stat"><span className="stat-label">Booked profit</span><span className={`stat-n ${s.realized < 0 ? 'neg' : ''}`}><AnimatedNumber value={s.realized} format={(n) => signed(n, cur)} /></span><span className="cap wrap">{s.closedCount} closed trade{s.closedCount === 1 ? '' : 's'}</span></div>
+        <div className="stat"><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><span className="cap wrap">{s.openCount} open, {money(s.openInvested, cur)} in{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</span></div>
+        <div className="stat"><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><span className="cap wrap">{s.wins} won, {s.losses} lost</span></div>
         <div className="stat"><span className="stat-label">Charges paid</span><span className="stat-n">{money(s.fees, cur)}</span></div>
       </div>
       {s.closedCount > 0 && (

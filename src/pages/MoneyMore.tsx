@@ -34,11 +34,11 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
   }
   return (
     <>
-      <div className="cards">
-        <div className="card stat enter" style={stagger(0)}><span className="stat-label">Bills per month</span><span className="stat-n"><AnimatedNumber value={Math.round(monthly)} format={(n) => money(n, cur)} /></span></div>
-        <div className="card stat enter" style={stagger(1)}><span className="stat-label">On autopay</span><span className="stat-n">{auto.length}<small> / {list.length}</small></span><small className="muted">{money(Math.round(auto.reduce((n, b) => n + b.monthly, 0)), cur)} a month</small></div>
-        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Due in 7 days</span><span className="stat-n"><AnimatedNumber value={week.reduce((n, b) => n + b.amount, 0)} format={(n) => money(n, cur)} /></span><small className="muted">{week.length} bill{week.length === 1 ? '' : 's'}</small></div>
-        <div className="card stat enter" style={stagger(3)}><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><small className="muted">need you to pay</small></div>
+      <div className="stat-card stat-4 enter" style={stagger(0)}>
+        <div className="stat"><span className="stat-label">Bills per month</span><span className="stat-n"><AnimatedNumber value={Math.round(monthly)} format={(n) => money(n, cur)} /></span></div>
+        <div className="stat"><span className="stat-label">On autopay</span><span className="stat-n">{auto.length}<small> / {list.length}</small></span><span className="cap">{money(Math.round(auto.reduce((n, b) => n + b.monthly, 0)), cur)} a month</span></div>
+        <div className="stat"><span className="stat-label">Due in 7 days</span><span className="stat-n"><AnimatedNumber value={week.reduce((n, b) => n + b.amount, 0)} format={(n) => money(n, cur)} /></span><span className="cap">{week.length} bill{week.length === 1 ? '' : 's'}</span></div>
+        <div className="stat"><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><span className="cap">need you to pay</span></div>
       </div>
       <p className="hint bills-hint">Autopay bills are recorded as paid on their date.</p>
       {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'sub' })) }} /> : (
@@ -89,7 +89,7 @@ export function ReportView() {
       <div className="period">
         <span className="period-nav">
           <button className="btn ghost sm" aria-label="Older month" disabled={i >= months.length - 1} onClick={() => setM(months[i + 1])}><LineIcon name="chevLeft" size={18} /></button>
-          <b>{label}</b>
+          <b className="period-range">{label}</b>
           <button className="btn ghost sm" aria-label="Newer month" disabled={i <= 0} onClick={() => setM(months[i - 1])}><LineIcon name="chevRight" size={18} /></button>
         </span>
         <button className="btn ghost icon-btn rep-export" aria-label="Export" title="Export" onClick={() => setExp(true)}><LineIcon name="download" size={20} /></button>

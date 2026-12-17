@@ -19,7 +19,7 @@ function Bars({ goal }: { goal: Goal }) {
     <div className="goal-bars">
       {p.money && (
         <div className="goal-bar"><span className="goal-bar-label">Money</span><Progress pct={p.money.pct} tone="ok" />
-          <span className="cap">{money(p.money.saved, cur)} of {money(p.money.target, cur)}{p.money.perMonth ? ` · ${money(Math.ceil(p.money.perMonth), cur)} a month to go` : ''}</span></div>
+          <span className="cap goal-line">{money(p.money.saved, cur)} of {money(p.money.target, cur)}</span>{p.money.perMonth ? <span className="cap goal-line muted">{money(Math.ceil(p.money.perMonth), cur)} a month to go</span> : null}</div>
       )}
       {p.steps && (
         <div className="goal-bar"><span className="goal-bar-label">Steps</span><Progress pct={p.steps.pct} /><span className="cap">{p.steps.done} of {p.steps.total} done</span></div>
