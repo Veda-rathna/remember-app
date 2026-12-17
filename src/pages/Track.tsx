@@ -1,5 +1,5 @@
 // Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { addDays, nice, today } from '../lib/dates'
 import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
@@ -11,7 +11,8 @@ import type { Habit } from '../lib/types'
 import { moveTask } from '../lib/taskflow'
 import { offerAfterPush } from '../PushOffer'
 import { useFocus } from '../focusTimer'
-import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
+import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
+import { MoreMenu, Popover } from '../popover'
 import { SubNav } from '../subnav'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
@@ -86,6 +87,37 @@ function Heat({ habits, refDate }: { habits: Habit[]; refDate: string }) {
   )
 }
 
+/** Last 7 days of a habit: seven 40px buttons from 600px; on phones one strip that opens a sheet of 44px buttons. */
+function WeekStrip({ h, week, tap }: { h: Habit; week: string[]; tap: (h: Habit, d: string) => void }) {
+  const roomy = useMedia('(min-width: 600px)')
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const cls = (d: string) => `${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`
+  const day = (d: string, c: string) => (
+    <button key={d} className={`${c} ${cls(d)}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`} aria-pressed={doneOn(h, d)}
+      onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
+  )
+  if (roomy) return <span className="habit-week" role="group" aria-label="Last 7 days">{week.map((d) => day(d, 'hw'))}</span>
+  return (
+    <span className="habit-week">
+      <button ref={btn} type="button" className="hw-strip" aria-label="Edit last 7 days" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {week.map((d) => (
+          <span key={d} className={`hw-dot ${cls(d)}`}><i>{DAYS[new Date(d + 'T12:00').getDay()]}</i><b /></span>
+        ))}
+      </button>
+      {open && (
+        <Popover anchor={btn} label={`Last 7 days of ${h.name}`} focusInside className="hw-pop" onClose={(r) => { setOpen(false); if (r) btn.current?.focus() }}>
+          <div className="hw-sheet" role="group" aria-label={`Last 7 days of ${h.name}`}>
+            <h3 className="sub-title">{h.name}</h3>
+            <div className="hw-sheet-row" data-cols="7">{week.map((d) => day(d, 'hw hw-lg'))}</div>
+            <p className="muted small">Tap a day to check it in or take it back.</p>
+          </div>
+        </Popover>
+      )}
+    </span>
+  )
+}
+
 function Habits() {
   const { state, update, focus } = useApp()
   const ref = today()
@@ -118,20 +150,19 @@ function Habits() {
             return (
               <li key={h.id} className={`habit enter ${done ? 'done' : ''} ${planned ? '' : 'rest'}`} style={{ ...stagger(k), ['--hc' as string]: h.color }}>
                 <button className="habit-check" aria-label={done ? `Undo ${h.name} today` : `Mark ${h.name} done today`} onClick={() => tap(h, ref)} disabled={!planned && !c}>
-                  {h.target > 1 ? <Ring pct={c / h.target} size={46} stroke={4}><b>{c}</b></Ring> : <span className="habit-box">{done && <LineIcon name="check" size={22} />}</span>}
+                  {h.target > 1 ? <Ring pct={c / h.target} size={40} stroke={4}><b>{c}</b></Ring> : <span className="habit-box">{done && <LineIcon name="check" size={22} />}</span>}
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
                   <small><AreaDot id={h.areaId} sep />{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
                 </button>
-                <span className="habit-week" aria-label="Last 7 days">
-                  {week.map((d) => (
-                    <button key={d} className={`hw ${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`}
-                      onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
-                  ))}
-                </span>
                 <span className={`streak ${sk.current ? 'hot' : ''}`} title={`Best: ${sk.best} days`}><LineIcon name="flame" size={18} /><b>{sk.current}</b></span>
-                {h.target > 1 && planned && c > 0 && <button className="btn ghost sm minus" aria-label="One less" onClick={() => tap(h, ref, -1)}>−1</button>}
+                <MoreMenu className="habit-more" label={`More actions for ${h.name}`} items={[
+                  { label: 'One less', icon: 'minus', hidden: !(h.target > 1 && planned && c > 0), onClick: () => tap(h, ref, -1) },
+                  { label: 'Edit', icon: 'file', onClick: () => setEdit(h) },
+                  { label: h.archived ? 'Restore' : 'Archive', icon: 'box', onClick: () => update((x) => { const y = x.habits.find((z) => z.id === h.id); if (y) y.archived = !y.archived }) },
+                ]} />
+                <WeekStrip h={h} week={week} tap={tap} />
               </li>
             )
           })}

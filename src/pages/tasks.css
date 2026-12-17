@@ -1,0 +1,38 @@
+/* Tasks: one control row, removable filter chips, rows with a round check and a ⋯ menu */
+.tasks-tools { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.tasks-tools > * { min-width: 0; }
+.tasks-tools .search { flex: 1 1 0; width: auto !important; min-height: var(--h-md); border-radius: var(--r-sm); }
+.tasks-tools .sel, .tasks-tools .crit-sort { flex: 0 0 auto; width: auto; }
+.tasks-tools .btn { flex: none; gap: 6px; }
+.tasks-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--accent); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; }
+.tasks-active-filters { margin: calc(-1 * var(--sp-1)) 0 var(--sp-3); }
+.tasks-active-filters .chip { gap: 6px; min-height: var(--chip-h); }
+.arp-open { margin-top: var(--sp-2); }
+
+.task-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); }
+.task-row > .row-main { min-width: 0; text-align: left; }
+.task-row > .row-icon, .task-row > .row-check { width: 40px; height: 40px; }
+.task-row > .row-pill { display: inline-flex; }
+.task-row > .stp-card, .task-row > .inb-tools, .task-row > :is(.inbox-tools, .row-extra) { grid-column: 1 / -1; }
+.task-row .row-title { display: block; overflow-wrap: anywhere; }
+.row-check { position: relative; display: grid; place-items: center; padding: 0; border-radius: 50%; background: none; border: 1.5px solid var(--line-2); color: var(--muted); cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.row-check .rc-tick { display: grid; place-items: center; opacity: 0; }
+.row-check .rc-repeat { position: absolute; inset: 0; display: grid; place-items: center; }
+.row-check:hover, .row-check:focus-visible { border-color: var(--accent); color: var(--accent); }
+.row-check:hover .rc-tick, .row-check:focus-visible .rc-tick { opacity: 1; }
+.row-check:hover .rc-repeat, .row-check:focus-visible .rc-repeat { opacity: 0; }
+.task-row .row-icon { display: grid; place-items: center; }
+.task-row .more-btn { margin-left: calc(-1 * var(--sp-1)); }
+
+@media (max-width: 599px) {
+  .task-row { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .task-row > .row-check, .task-row > .row-icon { grid-column: 1; grid-row: 1; }
+  .task-row > .row-main { grid-column: 2; grid-row: 1; }
+  .task-row > .row-more, .task-row > .more-btn { grid-column: 3; grid-row: 1; }
+  .task-row > .row-pill { grid-column: 2; grid-row: 2; justify-self: start; }
+  .task-row > .row-pill:empty { display: none; }
+  .tasks-tools .tasks-filter-btn { padding: 0 12px; }
+}
+@media (hover: none) { .row-check:hover { border-color: var(--line-2); color: var(--muted); } .row-check:hover .rc-tick { opacity: 0; } .row-check:hover .rc-repeat { opacity: 1; } }
+.modal .chips.arp-chips, .modal .chips.tag-filter { flex-wrap: wrap; overflow: visible; margin: 0; }
+.modal .chips .chip { flex: none; }
