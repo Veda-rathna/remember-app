@@ -383,16 +383,6 @@ select option { background: #151518; }
 .stat-strip:focus-visible { outline-offset: -2px; }
 [role=dialog]:focus { outline: none; }
 .bell.on { color: var(--ink); background: var(--panel-2); }
-@media (max-width: 899px) {
-  .period .seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-  .period .seg::-webkit-scrollbar { display: none; }
-  .period .seg-btn { flex: none; }
-}
-/* phones: the five period buttons share the row instead of running off the edge */
-@media (max-width: 520px) {
-  .period .seg { gap: 4px; width: 100%; }
-  .period .seg-btn { flex: 1 1 auto; min-width: 0; padding: 6px 6px; font-size: 13px; }
-}
 .focus-line .linklike { min-height: 32px; }
 
 /* =========================== Form controls carried over from the old theme =========================== */
@@ -415,7 +405,8 @@ select option { background: #151518; }
 .fld:hover { border-color: rgba(255, 255, 255, .22); }
 .fld:focus-within { border-color: rgba(255, 255, 255, .45); }
 .fld.bad { border-color: #ff8a8a; animation: fld-shake .3s; }
-.fld.off { opacity: .5; }
+.fld.off { opacity: 1; color: var(--faint); border-style: dashed; }
+.fld.off input { color: var(--faint); }
 .fld input { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 42px; padding: 0 4px 0 12px; border: none !important; background: none !important; box-shadow: none !important; outline: none; font-variant-numeric: tabular-nums; }
 .fld input[readonly] { cursor: pointer; }
 .fld input::placeholder { color: var(--faint); }
@@ -528,7 +519,8 @@ select option { background: #151518; }
 .watch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .watch-left { color: var(--muted, #8a8a93); font-size: 13px; white-space: nowrap; }
 .pace-tag { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--warn); }
-.budget-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.budget-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: 12px; }
+.budget-tools .sub-title { margin: 0; }
 .suggest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .suggest-row { display: grid; gap: 6px; }
 .budget-hint { margin: 4px 0 8px; }
@@ -587,15 +579,19 @@ select option { background: #151518; }
   .tabbar .tb.tb-more { display: flex; }
   .tabbar .tb { font-size: 12px; }
 }
-.more-sheet .more-item { min-height: 64px; }
-.more-sheet .more-item.on { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }
-.more-sheet .more-item.on b .line-icon { color: var(--accent); }
+.more-sheet .more-item { min-height: var(--row-min); width: 100%; flex-direction: row; align-items: center; text-align: left; }
+.more-sheet .more-item > .line-icon { flex: none; color: var(--muted); }
+.more-sheet .sb-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.more-sheet .sb-t b { font-size: 15px; font-weight: 500; }
+.more-sheet .sb-t span { padding: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-sheet .more-item.on { background: var(--panel-2); }
+.more-sheet .more-item.on > .line-icon { color: var(--ink); }
 
 /* Home: the month numbers sit in a two-column grid on phones instead of a strip cut off at the edge */
 @media (max-width: 599px) {
   .stat-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; overflow: visible; }
   .stat-strip .ss { min-width: 0; }
-  .stat-strip .ss-ring { grid-column: 1 / -1; }
+  .stat-strip .ss-ring { grid-column: auto; }
 }
 
 /* Rows with an amount: the amount stays on the same line, at the right, like on wide screens */

@@ -106,3 +106,54 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .bar-track.pair > span { height: 8px; }
 .bar-track.pair .prev { height: 4px; background: var(--line-2); }
 .bar-val small { font-weight: 500; margin-left: 4px; }
+
+/* ---- Add sheet: header, scrolling body, sticky footer (fits 390x500) ---- */
+.sheet.add-sheet { padding: 0; gap: 0; overflow: hidden; }
+.add-sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-3) var(--sp-2) var(--sp-4); flex: none; }
+.add-sheet .sheet-head h2 { margin: 0; }
+.add-sheet .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-1); }
+.add-sheet .modal-foot { flex: none; display: flex; background: var(--panel-2); }
+.add-sheet .modal-foot .btn { flex: 1; }
+@media (min-width: 600px) { .add-sheet .modal-foot .btn { flex: none; } }
+.sheet-list { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); }
+@media (min-width: 600px) { .sheet-list { grid-template-columns: 1fr 1fr; } }
+.sheet-list .sheet-btn { flex-direction: row; align-items: center; min-height: 56px; width: 100%; text-align: left; }
+.sheet-list .sheet-btn > .line-icon { flex: none; color: var(--muted); }
+.sheet-list .sb-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sheet-list .sb-t b { font-size: 15px; font-weight: 500; display: block; }
+.sheet-list .sb-t span { display: block; padding: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 359px) { .sheet-list .sb-t span { display: none; } }
+
+/* ---- Home ---- */
+.home-head .home-summary-link { display: inline-flex; margin-top: var(--sp-2); color: var(--ink); font-weight: 500; }
+.week-card { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-3); }
+.week-card .section-title { margin: 0 0 var(--sp-1); }
+.week-card .inb-home { border: none; margin: 0; padding: var(--sp-2) 0; min-height: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.home-more-title { margin: var(--sp-5) 0 var(--sp-2); }
+.home-more-btn { width: 100%; margin-top: var(--sp-3); }
+.home-list { display: flex; flex-direction: column; gap: 2px; }
+.home-li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: var(--row-min); padding: var(--sp-2) 0; text-align: left; color: var(--ink); background: none; border: none; border-bottom: 1px solid var(--line); width: 100%; cursor: pointer; }
+.home-li:last-child { border-bottom: none; }
+.hl-date { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; color: var(--muted); }
+.hl-date b { font-size: 18px; font-weight: 600; color: var(--ink); }
+.hl-date small { font-size: 12px; color: var(--muted); }
+.st-overdue .hl-date b { color: var(--bad); }
+.hl-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.hl-main b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-main span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-details { grid-column: 1 / -1; text-align: left; font-size: 13px; color: var(--muted); min-height: 40px; }
+.date-art b { font-size: 24px; }
+.pick .more-btn { margin-right: -4px; }
+
+/* ---- Settings ---- */
+.account-who .muted { font-size: 15px; overflow-wrap: anywhere; }
+.setting-text small, .setting-row .hint, .field .hint { font-size: 13px; }
+.account-actions .btn, .setting-row .btn.sm { min-height: var(--h-md); }
+@media (hover: none) { .setting-row .btn.sm, .toolbar .btn.sm { min-height: 40px; } }
+
+/* ---- Assets ---- */
+.asset-card { padding: var(--card-pad); }
+.asset-card .asset-foot { display: flex; align-items: center; gap: var(--sp-2); }
+.head-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.sheet-btn > .sb-t { padding-left: 0; }
+.inb-text { flex: 1; min-width: 0; }

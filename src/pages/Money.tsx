@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { MoreMenu, Popover } from '../popover'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -155,14 +156,10 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
             const r = parseEntry(t, today(), state)
             if (r.kind === 'expense') set({ amount: r.amount, date: r.date, ...(r.categoryId ? { categoryId: r.categoryId } : {}), note: r.note || undefined })
           })} />
-          <span className="muted small">Or say it, e.g. "Petrol 500"</span>
+          <span className="muted mic-hint">Or say it, e.g. "Petrol 500"</span>
         </div>
       )}
-      <div className="cat-pick">
-        {state.categories.map((c) => (
-          <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>
-        ))}
-      </div>
+      <CatChips value={e.categoryId} onChange={(v) => set({ categoryId: v })} />
       {hint && (hint.over
         ? <p className="small neg budget-hint">This puts {catName} {money(-hint.after, cur)} over budget</p>
         : <p className="small muted budget-hint">{hint.name} budget: {money(hint.left, cur)} left, {hint.daysLeft} {hint.daysLeft === 1 ? 'day' : 'days'} to go</p>)}
@@ -171,6 +168,36 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
         <Field label="Note"><input value={e.note ?? ''} onChange={(x) => set({ note: x.target.value || undefined })} placeholder="e.g. Vegetables" /></Field>
       </div>
     </Modal>
+  )
+}
+
+/** The 5 most used categories as chips, the rest behind a "More..." chip. */
+function CatChips({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+  const { state } = useApp()
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const top = useMemo(() => {
+    const n: Record<string, number> = {}
+    for (const x of state.manualExpenses) if (x.categoryId) n[x.categoryId] = (n[x.categoryId] ?? 0) + 1
+    const order = state.categories.map((c, i) => ({ c, i, n: n[c.id] ?? 0 })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 5).map((x) => x.c)
+    const sel = state.categories.find((c) => c.id === value)
+    return sel && !order.includes(sel) ? [...order.slice(0, 4), sel] : order
+  }, [state.categories, state.manualExpenses, value])
+  const rest = state.categories.filter((c) => !top.includes(c))
+  return (
+    <div className="cat-pick" role="group" aria-label="Category">
+      {top.map((c) => (
+        <button key={c.id} type="button" className={value === c.id ? 'cat-chip on' : 'cat-chip'} aria-pressed={value === c.id} style={{ ['--c' as string]: c.color }} onClick={() => onChange(c.id)}>{c.name}</button>
+      ))}
+      {rest.length > 0 && <button ref={btn} type="button" className="cat-chip cat-more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>More…</button>}
+      {open && (
+        <Popover anchor={btn} label="All categories" focusInside onClose={(r) => { setOpen(false); if (r) btn.current?.focus() }}>
+          <div className="menu" role="menu" data-cols="1">
+            {rest.map((c) => <button key={c.id} type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onChange(c.id) }}><span className="dot" style={{ background: c.color }} /><span className="menu-l">{c.name}</span></button>)}
+          </div>
+        </Popover>
+      )}
+    </div>
   )
 }
 
@@ -284,22 +311,23 @@ const VIEWS: [View, string][] = [['overview', 'Overview'], ['expenses', 'Expense
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
     <div className="period">
-      <div className="seg">
-        {(['week', 'month', 'quarter', 'year', 'custom'] as BudgetPeriod[]).map((p) => (
-          <button key={p} aria-pressed={period === p} className={period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => { setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</button>
-        ))}
+      <div className="period-row">
+        <Select className="period-sel" aria-label="Period" value={period} onChange={(e) => { const p = e.target.value as BudgetPeriod; setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>
+          {(['week', 'month', 'quarter', 'year', 'custom'] as BudgetPeriod[]).map((p) => <option key={p} value={p}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</option>)}
+        </Select>
+        {period !== 'custom' && (
+          <span className="period-nav">
+            <button className="icon-btn" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={18} /></button>
+            <b className="period-range">{nice(range.from, true)} – {nice(range.to, true)}</b>
+            <button className="icon-btn" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={18} /></button>
+          </span>
+        )}
       </div>
-      {period === 'custom' ? (
-        <span className="period-nav">
+      {period === 'custom' && (
+        <span className="period-nav period-custom">
           <DateInput label="From" value={range.from} max={range.to} onChange={(v) => v && setRange({ ...range, from: v })} />
           <span>to</span>
           <DateInput label="To" value={range.to} min={range.from} onChange={(v) => v && setRange({ ...range, to: v })} />
-        </span>
-      ) : (
-        <span className="period-nav">
-          <button className="btn ghost sm" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={16} /></button>
-          <b>{nice(range.from, true)} – {nice(range.to, true)}</b>
-          <button className="btn ghost sm" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={16} /></button>
         </span>
       )}
     </div>
@@ -389,7 +417,7 @@ export default function Money() {
           <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n"><AnimatedNumber value={totalIn} format={fmtM} /></span></div>
           <div className="card stat enter tint-bad" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
           <div className="card stat enter tint-brand" style={stagger(2)}><span className="stat-label">{saved >= 0 ? 'Saved' : 'Overspent'}</span><span className={`stat-n ${saved < 0 ? 'neg' : ''}`}><AnimatedNumber value={Math.abs(saved)} format={fmtM} /></span></div>
-          <div className="card stat enter ring-stat" style={stagger(3)}><Ring pct={Math.max(0, rate)} size={64} stroke={7} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'}><b>{Math.round(rate * 100)}%</b></Ring><span className="stat-label">Savings rate</span></div>
+          <div className="card stat enter ring-stat" style={stagger(3)}><span className="stat-label">Savings rate</span><span className="ring-line"><Ring pct={Math.max(0, rate)} size={40} stroke={5} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'} /><span className={`stat-n ${rate < 0 ? 'neg' : ''}`}>{Math.round(rate * 100)}%</span></span></div>
         </div>
         <div className="two-col">
           <div className="card enter" style={stagger(4)}>
@@ -449,7 +477,7 @@ export default function Money() {
       {view === 'budgets' && (state.budgets.length === 0
         ? <Empty place="money-budgets" action={{ onClick: add }}><p><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></p></Empty>
         : <>
-          <div className="budget-tools"><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
+          <div className="section-row budget-tools"><h2 className="sub-title">Budgets</h2><button className="btn ghost sm" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
           <div className="budget-grid">{sortedBudgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>
         </>)}
 
@@ -537,7 +565,10 @@ export default function Money() {
                   {s.status === 'trial' ? <Pill status={st} text="Trial" /> : s.status === 'cancelled' ? <Pill status="none" text="Cancelled" /> : <Pill status={st} />}
                   <span className="row-actions">
                     {s.status === 'active' && <button className="btn primary sm" onClick={() => { update((d) => { const i = d.subscriptions.findIndex((x) => x.id === s.id); d.subscriptions[i] = renewSub(d.subscriptions[i], ref) }); toast('Payment recorded, next renewal moved') }}>Paid</button>}
-                    {s.status !== 'cancelled' && <button className="btn ghost sm" onClick={() => { update((d) => { const x = d.subscriptions.find((y) => y.id === s.id)!; x.status = 'cancelled'; x.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel</button>}
+                    <MoreMenu label={`More for ${s.name}`} items={[
+                      { label: 'Edit', icon: 'review', onClick: () => setEdit({ sub: s }) },
+                      { label: 'Mark cancelled', icon: 'close', danger: true, hidden: s.status === 'cancelled', onClick: () => { update((d) => { const x = d.subscriptions.find((y) => y.id === s.id)!; x.status = 'cancelled'; x.cancelledAt = ref }); toast('Marked cancelled') } },
+                    ]} />
                   </span>
                 </li>
               )

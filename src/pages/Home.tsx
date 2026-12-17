@@ -3,7 +3,9 @@ import { notifyDone } from '../lib/blocking'
 import type React from 'react'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { allItems, completeTask, monthlyEquivalent, needsAttention, renewSub, undoComplete, upcomingObligations, type Item } from '../lib/engine'
-import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, money, stagger, useApp } from '../ui'
+import { AnimatedNumber, Empty, LineIcon, type LineName, Pill, Progress, Ring, money, stagger, useApp, useMedia } from '../ui'
+import { MoreMenu } from '../popover'
+import { workload } from '../lib/workload'
 import { budgetInfo, incomeIn, paceOver, periodRange, receiveIncome, spentIn } from '../lib/finance'
 import { scheduleHealth, type Health } from '../lib/schedule'
 import { Modal } from '../ui'
@@ -98,6 +100,8 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
   const [service, setService] = useState(false)
   const ref = today()
   const cur = state.settings.currency
+  const noHover = useMedia('(hover: none)')
+  const noSnooze = item.kind === 'warranty' || item.kind === 'budget'
 
   const pushed = item.kind === 'task' ? (state.tasks.find((y) => y.id === item.id)?.pushes?.length ?? 0) : 0
   const isFollow = item.key.startsWith('waiting:')
@@ -176,10 +180,20 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
         <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' && !isFollow ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
         {crit && <span className="crit-why">{crit.reasons[0]}</span>}
       </button>
-      <span className="pick-acts">
-        {item.kind !== 'warranty' && item.kind !== 'budget' && <PickSnooze onSnooze={snooze} />}
-        <button className="icon-btn" onClick={done} aria-label={`${doneLabel}: ${item.title}`} title={doneLabel}><LineIcon name={item.kind === 'maintenance' ? 'wrench' : item.kind === 'budget' ? 'chevRight' : 'check'} size={18} /></button>
-      </span>
+      {noHover ? (
+        <MoreMenu label={`Actions for ${item.title}`} items={[
+          { label: 'Snooze until tomorrow', icon: 'clock', onClick: () => snooze(addDays(ref, 1)), hidden: noSnooze },
+          { label: 'Snooze 3 days', icon: 'clock', onClick: () => snooze(addDays(ref, 3)), hidden: noSnooze },
+          { label: 'Snooze 1 week', icon: 'clock', onClick: () => snooze(addDays(ref, 7)), hidden: noSnooze },
+          { label: 'Edit', icon: 'review', onClick: openItem },
+          { label: doneLabel, icon: item.kind === 'maintenance' ? 'wrench' : item.kind === 'budget' ? 'chevRight' : 'check', onClick: done },
+        ]} />
+      ) : (
+        <span className="pick-acts">
+          {!noSnooze && <PickSnooze onSnooze={snooze} />}
+          <button className="icon-btn" onClick={done} aria-label={`${doneLabel}: ${item.title}`} title={doneLabel}><LineIcon name={item.kind === 'maintenance' ? 'wrench' : item.kind === 'budget' ? 'chevRight' : 'check'} size={18} /></button>
+        </span>
+      )}
       {service && <Suspense fallback={null}><RecordServiceModal scheduleId={item.id} onClose={() => setService(false)} /></Suspense>}
     </div>
   )
@@ -210,7 +224,7 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
 
 /* ---------- Shelves ---------- */
 
-function Shelf({ title, count, action, children, grid, rows, empty }: { title: string; count?: number; action?: React.ReactNode; children?: React.ReactNode; grid?: boolean; rows?: number; empty?: React.ReactNode }) {
+function Shelf({ title, count, action, children, grid, rows, empty, list }: { list?: boolean; title: string; count?: number; action?: React.ReactNode; children?: React.ReactNode; grid?: boolean; rows?: number; empty?: React.ReactNode }) {
   const track = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState({ start: true, end: false })
   const measure = () => {
@@ -231,7 +245,7 @@ function Shelf({ title, count, action, children, grid, rows, empty }: { title: s
           </>}
         </span>
       </div>
-      {empty ? <div className="shelf-empty">{empty}</div> : <div className={grid ? 'shelf-track picks' : 'shelf-track'} ref={track} onScroll={measure}
+      {empty ? <div className="shelf-empty">{empty}</div> : list ? <div className="home-list">{children}</div> : <div className={grid ? 'shelf-track picks' : 'shelf-track'} ref={track} onScroll={measure}
         style={grid ? { ['--rows' as string]: rows, ['--rows-sm' as string]: Math.min(4, Math.max(1, Array.isArray(children) ? children.length : 1)) } : undefined}>{children}</div>}
     </section>
   )
@@ -275,22 +289,102 @@ export default function Home() {
   const [nudgeGone, setNudgeGone] = useState(() => { try { return !!localStorage.getItem('bal-nudge-' + ref) } catch { return false } })
   const [nudgeAdd, setNudgeAdd] = useState(false)
 
+  const narrow = useMedia('(max-width: 899px)')
+  const phone = useMedia('(max-width: 599px)')
+  const [more, setMore] = useState(() => { try { return localStorage.getItem('home-more') === '1' } catch { return false } })
+  const toggleMore = () => { const n = !more; setMore(n); try { localStorage.setItem('home-more', n ? '1' : '0') } catch { /* private mode */ } }
+  const wl = useMemo(() => { const n = new Date(); return workload(state, ref, 7, n.getHours() * 60 + n.getMinutes()) }, [state, ref])
+  const inbox = inboxCount(state.tasks)
+
+  const sections: React.ReactNode[] = [
+    activeGoals.length > 0 && (
+      <section key="goals" className="shelf enter" style={stagger(2)}>
+        <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="linklike shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
+        {activeGoals.slice(0, 3).map(({ g, p }) => (
+          <button key={g.id} className="goal-shelf-row linklike" onClick={() => go('track', g.id)}>
+            <span className="watch-name"><span className="goal-chip"><i style={{ background: g.color }} />{g.name}</span></span>
+            <span className="watch-left">{Math.round(p.overall * 100)}%</span>
+            <Progress pct={p.overall} />
+          </button>
+        ))}
+      </section>
+    ),
+    watch.length > 0 && (
+      <section key="watch" className="shelf enter watch-shelf" style={stagger(2)}>
+        <div className="shelf-head"><h2 className="shelf-title">Budgets to watch</h2></div>
+        {watch.map(({ b, info }) => (
+          <button key={b.id} className="watch-row linklike" onClick={() => go('money', 'budgets')}>
+            <span className="watch-name">{b.name}</span>
+            <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'warn'} />
+            <span className={info.left < 0 ? 'watch-left neg' : 'watch-left'}>{info.left >= 0 ? `${fmtM(info.left)} left` : `${fmtM(-info.left)} over`}</span>
+          </button>
+        ))}
+      </section>
+    ),
+    later.length > 0 && (
+      <Shelf key="later" title="Due this week" count={later.length} list={phone}>
+        {later.map((i) => <ItemCard key={i.key} item={i} list={phone} />)}
+      </Shelf>
+    ),
+    plans.length > 0 && (
+      <Shelf key="plans" title="Active plans" count={plans.length} action={<button className="linklike shelf-link" onClick={() => go('tasks', 'plans')}>Manage</button>}>
+        {plans.map(({ p, done, total }) => (
+          <button key={p.id} className={`tile plan-tile ${p.paused ? 'paused' : ''}`} onClick={() => go('tasks', 'plans')}>
+            <span className="tile-art"><Ring pct={total ? done / total : 0} size={64} stroke={5} tone="light"><b>{total ? Math.round((done / total) * 100) : 0}%</b></Ring></span>
+            <b className="tile-title">{p.name}</b>
+            <span className="tile-sub">{p.paused ? 'Paused' : `${done} of ${total} done`}</span>
+          </button>
+        ))}
+      </Shelf>
+    ),
+    bills.length > 0 && (
+      <Shelf key="bills" title="Bills coming up" count={bills.length} list={phone} action={<button className="linklike shelf-link" onClick={() => go('money', 'bills')}>All bills</button>}>
+        {bills.map((b, k) => phone ? (
+          <button key={b.label + b.date + k} className="home-li" onClick={() => go('money', 'bills')}>
+            <span className="hl-date"><b>{dayNum(b.date)}</b><small>{dayName(b.date)}</small></span>
+            <span className="hl-main"><b>{b.label}</b><span>{fmtM(b.amount)} · {relative(b.date, ref)}</span></span>
+          </button>
+        ) : (
+          <button key={b.label + b.date + k} className="tile bill-tile" onClick={() => go('money', 'bills')}>
+            <span className="tile-art date-art"><b>{dayNum(b.date)}</b><small>{dayName(b.date)}</small></span>
+            <b className="tile-title">{b.label}</b>
+            <span className="tile-sub">{fmtM(b.amount)} · {relative(b.date, ref)}</span>
+          </button>
+        ))}
+      </Shelf>
+    ),
+    (state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard key="health" />,
+  ].filter(Boolean)
+  const collapsed = narrow && sections.length > 2 && !more
+
   return (
     <div className="page home">
       <section className="home-head enter">
         <div className="hh-text">
           <span className="kicker">{nice(ref, true)}</span>
           <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
-          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'} <button className="linklike home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button></p>
+          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
+          <button className="btn ghost sm home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button>
         </div>
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
-      <Suspense fallback={null}><WorkloadMeter /></Suspense>
-      {inboxCount(state.tasks) > 0 && (
-        <section className="inb-home enter" aria-label="Inbox">
-          <span><b>Inbox:</b> {inboxCount(state.tasks)} to sort</span>
-          <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
+
+      <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}
+        empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}>
+        {todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
+      </Shelf>
+
+      {(wl.plannedMin > 0 || inbox > 0) && (
+        <section className="card week-card enter" style={stagger(1)} aria-label="This week">
+          <h2 className="section-title">This week</h2>
+          <Suspense fallback={null}><WorkloadMeter asRow /></Suspense>
+          {inbox > 0 && (
+            <div className="row inb-home" aria-label="Inbox">
+              <span className="inb-text"><b>Inbox:</b> {inbox} to sort</span>
+              <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
+            </div>
+          )}
         </section>
       )}
 
@@ -307,96 +401,43 @@ export default function Home() {
         <div className="ss"><span>Income this month</span><b><AnimatedNumber value={inc} format={fmtM} /></b></div>
         <div className="ss"><span>Spent this month</span><b><AnimatedNumber value={out} format={fmtM} /></b></div>
         <div className="ss"><span>{inc - out >= 0 ? 'Left' : 'Over'}</span><b><AnimatedNumber value={Math.abs(inc - out)} format={fmtM} /></b></div>
-        <div className="ss"><span>Renewals, 30 days</span><b><AnimatedNumber value={renewals} format={fmtM} /></b></div>
-        <div className="ss"><span>Subscriptions / month</span><b><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></b></div>
+        {!phone && <div className="ss"><span>Renewals, 30 days</span><b><AnimatedNumber value={renewals} format={fmtM} /></b></div>}
+        {!phone && <div className="ss"><span>Subscriptions / month</span><b><AnimatedNumber value={Math.round(monthly)} format={fmtM} /></b></div>}
         {ob && overall && (
           <button className="ss ss-ring linklike" onClick={() => go('money', overall.id)} aria-label="Open monthly budget">
             <Ring pct={ob.pct} size={40} stroke={4} tone={ob.pct > 1 ? 'over' : 'light'} />
             <span className="ss-ring-text"><span>{Math.round(ob.pct * 100)}% of budget</span><b>{ob.left >= 0 ? `${fmtM(Math.round(ob.perDay))}/day left` : 'Over budget'}</b></span>
           </button>
         )}
+        {phone && renewals + monthly > 0 && <button className="linklike ss-details" onClick={() => go('money', 'bills')}>Renewals and subscriptions: details</button>}
       </div>
 
-      {activeGoals.length > 0 && (
-        <section className="shelf enter" style={stagger(2)}>
-          <div className="shelf-head"><h2 className="shelf-title">Goals</h2><span className="shelf-tools"><button className="linklike shelf-link" onClick={() => go('track', 'goals')}>See all</button></span></div>
-          {activeGoals.slice(0, 3).map(({ g, p }) => (
-            <button key={g.id} className="goal-shelf-row linklike" onClick={() => go('track', g.id)}>
-              <span className="watch-name"><span className="goal-chip"><i style={{ background: g.color }} />{g.name}</span></span>
-              <span className="watch-left">{Math.round(p.overall * 100)}%</span>
-              <Progress pct={p.overall} />
-            </button>
-          ))}
-        </section>
-      )}
-
-      {watch.length > 0 && (
-        <section className="shelf enter watch-shelf" style={stagger(2)}>
-          <div className="shelf-head"><h2 className="shelf-title">Budgets to watch</h2></div>
-          {watch.map(({ b, info }) => (
-            <button key={b.id} className="watch-row linklike" onClick={() => go('money', 'budgets')}>
-              <span className="watch-name">{b.name}</span>
-              <Progress pct={info.pct} tone={info.state === 'over' ? 'over' : 'warn'} />
-              <span className={info.left < 0 ? 'watch-left neg' : 'watch-left'}>{info.left >= 0 ? `${fmtM(info.left)} left` : `${fmtM(-info.left)} over`}</span>
-            </button>
-          ))}
-        </section>
-      )}
-
-      <>
-          <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}
-            empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}>
-            {todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
-          </Shelf>
-
-          {later.length > 0 && (
-            <Shelf title="Due this week" count={later.length}>
-              {later.map((i) => <ItemCard key={i.key} item={i} />)}
-            </Shelf>
-          )}
-
-          {plans.length > 0 && (
-            <Shelf title="Active plans" count={plans.length} action={<button className="linklike shelf-link" onClick={() => go('tasks', 'plans')}>Manage</button>}>
-              {plans.map(({ p, done, total }) => (
-                <button key={p.id} className={`tile plan-tile ${p.paused ? 'paused' : ''}`} onClick={() => go('tasks', 'plans')}>
-                  <span className="tile-art"><Ring pct={total ? done / total : 0} size={64} stroke={5} tone="light"><b>{total ? Math.round((done / total) * 100) : 0}%</b></Ring></span>
-                  <b className="tile-title">{p.name}</b>
-                  <span className="tile-sub">{p.paused ? 'Paused' : `${done} of ${total} done`}</span>
-                </button>
-              ))}
-            </Shelf>
-          )}
-
-          {bills.length > 0 && (
-            <Shelf title="Bills coming up" count={bills.length} action={<button className="linklike shelf-link" onClick={() => go('money', 'bills')}>All bills</button>}>
-              {bills.map((b, k) => (
-                <button key={b.label + b.date + k} className="tile bill-tile" onClick={() => go('money', 'bills')}>
-                  <span className="tile-art date-art"><b>{dayNum(b.date)}</b><small>{dayName(b.date)}</small></span>
-                  <b className="tile-title">{b.label}</b>
-                  <span className="tile-sub">{fmtM(b.amount)} · {relative(b.date, ref)}</span>
-                </button>
-              ))}
-            </Shelf>
-          )}
-
-          {(state.plans.length > 0 || state.tasks.some((t) => t.dueTime && t.status === 'active')) && <HealthCard />}
-      </>
+      {narrow && sections.length > 2 && <h2 className="shelf-title home-more-title">More for today</h2>}
+      {collapsed ? sections.slice(0, 2) : sections}
+      {narrow && sections.length > 2 && <button className="btn home-more-btn" onClick={toggleMore} aria-expanded={more}>{more ? 'Show less' : 'Show more'}</button>}
     </div>
   )
 }
 
-function ItemCard({ item }: { item: Item }) {
+function ItemCard({ item, list }: { item: Item; list?: boolean }) {
   const { state, go } = useApp()
   const ref = today()
   const target = item.kind === 'task' ? 'tasks' : item.kind === 'subscription' || item.kind === 'income' || item.kind === 'budget' ? 'money' : 'assets'
   const focusId = item.kind === 'maintenance' ? state.schedules.find((s) => s.id === item.id)?.assetId : item.id
   const t = item.kind === 'task' ? state.tasks.find((x) => x.id === item.id) : undefined
   const inBuffer = !!t && bufferState(t, ref) === 'buffer'
+  const sub = <>{inBuffer ? <span className="warn-text">Buffer used · </span> : null}{item.detail}{item.amount !== undefined ? ` · ${money(item.amount, state.settings.currency)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</>
+  if (list) return (
+    <button className={`home-li st-${item.status}`} onClick={() => go(target, focusId)}>
+      <span className="hl-date">{item.date ? <><b>{dayNum(item.date)}</b><small>{dayName(item.date)}</small></> : <LineIcon name={KIND_ICON[item.kind]} size={20} />}</span>
+      <span className="hl-main"><b>{item.title}</b><span>{sub}</span></span>
+    </button>
+  )
   return (
     <button className={`tile item-tile st-${item.status}`} onClick={() => go(target, focusId)}>
       <span className="tile-art date-art">{item.date ? <><b>{dayNum(item.date)}</b><small>{dayName(item.date)}</small></> : <LineIcon name={KIND_ICON[item.kind]} size={22} />}</span>
       <b className="tile-title">{item.title}</b>
-      <span className="tile-sub">{inBuffer ? <span className="warn-text">Buffer used · </span> : null}{item.detail}{item.amount !== undefined ? ` · ${money(item.amount, state.settings.currency)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}</span>
+      <span className="tile-sub">{sub}</span>
     </button>
   )
 }

@@ -7,6 +7,7 @@ import type { Renewal, RenewalKind } from '../lib/types'
 import { Empty, Field, LineIcon, Modal, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import { OffsetsInput } from '../ui'
+import { MoreMenu } from '../popover'
 import { Attachments } from './TaskExtras'
 
 export function RenewalForm({ renewal, presetAssetId, onClose }: { renewal?: Renewal; presetAssetId?: string; onClose: () => void }) {
@@ -112,7 +113,6 @@ export function RenewDialog({ renewal, onClose }: { renewal: Renewal; onClose: (
 
 function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: boolean; onRenew: () => void; onEdit: () => void }) {
   const { state, update } = useApp()
-  const [menu, setMenu] = useState(false)
   const el = useRef<HTMLLIElement>(null)
   useEffect(() => { if (hl) el.current?.scrollIntoView({ block: 'center' }) }, [hl])
   const ref = today()
@@ -129,17 +129,11 @@ function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: 
       </button>
       <span className="row-actions ren-actions">
         <button className="btn primary sm" onClick={onRenew}>Renew</button>
-        <button className="btn ghost sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>More</button>
-        {menu && (
-          <span className="ren-menu" role="menu">
-            <button role="menuitem" className="btn ghost sm" onClick={() => { setMenu(false); onEdit() }}>Edit</button>
-            <button role="menuitem" className="btn ghost sm" onClick={() => { setMenu(false); update((d) => { const x = d.renewals.find((y) => y.id === r.id)!; x.notRenewing = x.notRenewing ? undefined : true }) }}>{r.notRenewing ? 'Renewing again' : 'Not renewing'}</button>
-            <button role="menuitem" className="btn danger ghost sm" onClick={async () => {
-              setMenu(false)
-              if (await ask({ title: `Delete ${r.title}?`, body: 'Its renewal history is deleted too.', ok: 'Delete', danger: true })) update((d) => { d.renewals = d.renewals.filter((x) => x.id !== r.id) })
-            }}>Delete</button>
-          </span>
-        )}
+        <MoreMenu label={`More for ${r.title}`} items={[
+          { label: 'Edit', icon: 'review', onClick: onEdit },
+          { label: r.notRenewing ? 'Renewing again' : 'Not renewing', icon: 'repeat', onClick: () => update((d) => { const x = d.renewals.find((y) => y.id === r.id)!; x.notRenewing = x.notRenewing ? undefined : true }) },
+          { label: 'Delete', icon: 'close', danger: true, onClick: async () => { if (await ask({ title: `Delete ${r.title}?`, body: 'Its renewal history is deleted too.', ok: 'Delete', danger: true })) update((d) => { d.renewals = d.renewals.filter((x) => x.id !== r.id) }) } },
+        ]} />
       </span>
     </li>
   )

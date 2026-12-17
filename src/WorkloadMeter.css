@@ -7,3 +7,5 @@
 .wl-over .wl-fill { background: var(--warn); }
 .wl .btn { min-height: 44px; }
 .wl { margin-block: 12px; }
+.wl.wl-row { border: none; margin: 0; padding: var(--sp-2) 0; border-radius: 0; background: none; }
+.wl.wl-row .btn { min-height: var(--h-sm); }

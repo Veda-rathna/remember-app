@@ -4,6 +4,7 @@ import { nice, relative, today } from '../lib/dates'
 import { completeTask, renewSub, uid } from '../lib/engine'
 import { bills, goalInfo, monthReport, reportMonths } from '../lib/bills'
 import type { SavingsGoal } from '../lib/types'
+import { MoreMenu } from '../popover'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
 import { AmountInput, DateInput, Select } from '../inputs'
 import './MoneyMore.css'
@@ -220,7 +221,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                     {i.late && <small className="warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</small>}
                   </span>
                 </button>
-                <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><button className="btn ghost sm" onClick={() => setDep({ g, out: true })}>Take out</button></div>
+                <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><MoreMenu label={`More for ${g.name}`} items={[{ label: 'Take out', icon: 'minus', onClick: () => setDep({ g, out: true }) }]} /></div>
               </div>
             )
           })}

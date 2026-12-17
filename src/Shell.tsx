@@ -121,14 +121,15 @@ function MoreSheet({ tab, items, onPick, onClose }: { tab: Tab; items: typeof TA
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className="sheet more-sheet" role="dialog" aria-modal="true" aria-label="More pages" ref={ref} tabIndex={-1}>
-          <h2>More</h2>
-          {items.map((t, i) => (
-            <button key={t.id} className={tab === t.id ? 'sheet-btn more-item on enter' : 'sheet-btn more-item enter'} style={{ ['--i' as string]: i }} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onPick(t.id)}>
-              <b><LineIcon name={t.icon} size={18} /> {t.label}</b><span>{MORE_HINT[t.id]}</span>
-            </button>
-          ))}
-          <button className="btn ghost" onClick={onClose}>Close</button>
+        <div className="sheet more-sheet add-sheet" role="dialog" aria-modal="true" aria-label="More pages" ref={ref} tabIndex={-1}>
+          <div className="sheet-head"><h2>More</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button></div>
+          <div className="sheet-scroll">
+            {items.map((t, i) => (
+              <button key={t.id} className={tab === t.id ? 'sheet-btn more-item on enter' : 'sheet-btn more-item enter'} style={{ ['--i' as string]: i }} aria-current={tab === t.id ? 'page' : undefined} onClick={() => onPick(t.id)}>
+                <LineIcon name={t.icon} size={20} /><span className="sb-t"><b>{t.label}</b><span>{MORE_HINT[t.id]}</span></span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </Layer>

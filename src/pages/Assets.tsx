@@ -5,6 +5,7 @@ import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
 import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
 import { SubNav } from '../subnav'
+import { MoreMenu } from '../popover'
 import { TaskForm } from './Tasks'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import Renewals, { AssetRenewals } from './Renewals'
@@ -235,12 +236,14 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
         <div className="head-actions">
           {asset.meterUnit && <button className="btn primary" onClick={() => setModal('reading')}>Log reading</button>}
           <button className="btn ghost" onClick={() => setModal('task')}><LineIcon name="plus" size={16} /> Task</button>
-          <button className="btn ghost" onClick={() => setModal('edit')}>Edit</button>
-          <button className="btn danger ghost" onClick={async () => {
-            if (!(await ask({ title: `Delete ${asset.name}?`, body: 'Its schedules and service history are deleted too. Linked tasks are kept.', ok: 'Delete', danger: true }))) return
-            update((d) => { d.assets = d.assets.filter((a) => a.id !== asset.id); d.schedules = d.schedules.filter((s) => s.assetId !== asset.id); d.tasks.forEach((t) => { if (t.assetId === asset.id) t.assetId = undefined }) })
-            toast('Asset deleted'); onBack()
-          }}>Delete</button>
+          <MoreMenu label={`More for ${asset.name}`} items={[
+            { label: 'Edit', icon: 'review', onClick: () => setModal('edit') },
+            { label: 'Delete', icon: 'close', danger: true, onClick: async () => {
+              if (!(await ask({ title: `Delete ${asset.name}?`, body: 'Its schedules and service history are deleted too. Linked tasks are kept.', ok: 'Delete', danger: true }))) return
+              update((d) => { d.assets = d.assets.filter((a) => a.id !== asset.id); d.schedules = d.schedules.filter((s) => s.assetId !== asset.id); d.tasks.forEach((t) => { if (t.assetId === asset.id) t.assetId = undefined }) })
+              toast('Asset deleted'); onBack()
+            } },
+          ]} />
         </div>
       </div>
 
@@ -352,7 +355,7 @@ export default function Assets() {
                 <div className="asset-foot">
                   {worst && <Pill status={worst.m.status} />}
                   <span className="spacer" />
-                  {a.meterUnit && <button className="btn ghost sm" onClick={() => setReading(a)}>Log reading</button>}
+                  {a.meterUnit && <MoreMenu label={`More for ${a.name}`} items={[{ label: 'Log reading', icon: 'timer', onClick: () => setReading(a) }]} />}
                 </div>
               </div>
             )

@@ -8,6 +8,7 @@ import {
 } from '../lib/ledger'
 import type { ExpenseGroup, GroupExpense, MoneyPerson, PersonEntry, PersonEntryKind } from '../lib/types'
 import { AmountInput, DateInput } from '../inputs'
+import { MoreMenu } from '../popover'
 import { AnimatedNumber, CategorySelect, Empty, Field, LineIcon, Modal, ask, money, stagger, useApp } from '../ui'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -177,10 +178,12 @@ function PersonDetail({ person, onClose }: { person: MoneyPerson; onClose: () =>
       </div>
       <div className="owed-actions">
         {b !== 0 && <button className="btn primary" onClick={settle}>{b > 0 ? 'Paid back in full' : 'I paid it all back'}</button>}
-        {b > 0 && <button className="btn ghost" onClick={() => setEntry({ kind: 'repaid' })}>Got some back</button>}
-        {b < 0 && <button className="btn ghost" onClick={() => setEntry({ kind: 'paid' })}>Paid some back</button>}
-        <button className="btn ghost" onClick={() => setEntry({ kind: 'lent' })}>Gave more</button>
-        <button className="btn ghost" onClick={() => setEntry({ kind: 'borrowed' })}>Borrowed</button>
+        <MoreMenu label="More ways to record" items={[
+          { label: 'Got some back', icon: 'down', hidden: !(b > 0), onClick: () => setEntry({ kind: 'repaid' }) },
+          { label: 'Paid some back', icon: 'up', hidden: !(b < 0), onClick: () => setEntry({ kind: 'paid' }) },
+          { label: 'Gave more', icon: 'plus', onClick: () => setEntry({ kind: 'lent' }) },
+          { label: 'Borrowed', icon: 'minus', onClick: () => setEntry({ kind: 'borrowed' }) },
+        ]} />
       </div>
       <h3 className="sub-title">History</h3>
       {list.length === 0 ? <p className="muted">No entries yet.</p> : (

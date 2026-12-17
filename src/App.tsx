@@ -392,19 +392,21 @@ function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; fo
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
-        <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
-          <h2>Add new</h2>
-          <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
-          <div className="sheet-grid">
-            <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
-            <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>
+        <div className="sheet add-sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
+          <div className="sheet-head"><h2>Add new</h2><button className="icon-btn" onClick={() => setAdd(null)} aria-label="Close"><LineIcon name="close" size={20} /></button></div>
+          <div className="sheet-scroll">
+            <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
+            <div className="sheet-list">
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><LineIcon name="receipt" size={20} /><span className="sb-t"><b>Expense</b><span>Groceries, fuel, shopping</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><LineIcon name="income" size={20} /><span className="sb-t"><b>Income</b><span>Salary, rent, business</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><LineIcon name="tasks" size={20} /><span className="sb-t"><b>Task or bill</b><span>Rent, bills, chores</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><LineIcon name="assets" size={20} /><span className="sb-t"><b>Asset and maintenance</b><span>Service by km or date</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><LineIcon name="money" size={20} /><span className="sb-t"><b>Subscription</b><span>Streaming, mobile, gym</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><LineIcon name="scroll" size={20} /><span className="sb-t"><b>Import schedule (CSV / Excel)</b><span>CSV or Excel study plan</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 6 }} onClick={() => setAdd('template')}><LineIcon name="copy" size={20} /><span className="sb-t"><b>Task from template</b><span>Month-end bills, packing</span></span></button>
+            </div>
           </div>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b><LineIcon name="tasks" size={18} /> Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><LineIcon name="assets" size={18} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><LineIcon name="money" size={18} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><LineIcon name="scroll" size={18} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 6 }} onClick={() => setAdd('template')}><b><LineIcon name="copy" size={18} /> Task from template</b><span>Month-end bills, trip packing, or one you saved</span></button>
-          <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
+          <div className="modal-foot"><button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button></div>
         </div>
       </div>
     </Layer>
