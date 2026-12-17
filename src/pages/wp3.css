@@ -35,7 +35,8 @@
 .row-link > .line-icon { color: var(--muted); flex: none; }
 .row-link:hover > span:first-child { color: var(--ink); }
 .mini-budget .progress-ok > span { background: color-mix(in srgb, var(--ink) 45%, transparent); }
-.linklike.hit, li .linklike, .row .linklike { min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; }
+.linklike.hit, li .linklike:not(.row-main), .row .linklike:not(.row-main) { min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; }
+.row-main.linklike { min-height: 40px; align-items: stretch; justify-content: center; }
 
 /* Home */
 .meter { --m: var(--ink) !important; }
