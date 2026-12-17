@@ -403,7 +403,7 @@ export default function Money() {
   usePageAdd(addLabel, add)
 
   return (
-    <div className="page">
+    <div className={view === 'overview' || view === 'report' ? 'page' : 'page narrow'}>
       <div className="toolbar sticky-tools">
         <SubNav items={VIEWS} value={view} label="Money sections" show={{ phone: 3, tablet: 5, wide: 7 }}
           onChange={(v) => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }} />
@@ -437,9 +437,9 @@ export default function Money() {
           </div>
           <div className="card enter" style={stagger(5)}>
             <h2 className="sub-title">Where the money went</h2>
-            {byCat.length ? <div className="bars">{byCat.map((r, k) => (
-              <div key={r.label} className="bar-row enter" style={stagger(k)}>
-                <span className="bar-label"><span className="dot" style={{ background: r.color }} /> {r.label}</span>
+            {byCat.length ? <div className="bars bars-neutral">{byCat.map((r, k) => (
+              <div key={r.label} className={`bar-row enter${k === 0 ? ' top' : ''}`} style={stagger(k)}>
+                <span className="bar-label">{r.label}</span>
                 <Progress pct={r.value / maxCat} tone="cat" />
                 <span className="bar-val">{fmtM(r.value)}</span>
               </div>

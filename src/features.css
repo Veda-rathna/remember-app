@@ -157,3 +157,34 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .head-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .sheet-btn > .sb-t { padding-left: 0; }
 .inb-text { flex: 1; min-width: 0; }
+
+/* Round 2: narrow pages (settings, tasks, money lists) */
+.page.narrow { max-width: 720px; margin-inline: auto; }
+
+/* Round 2: Home header is one line, summary is a text link */
+.home-head .hh-line { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.home-head .hh-line .home-summary-link { display: inline; min-height: 0; margin: 0; padding: 0; font-size: 13px; font-weight: 500; color: var(--accent); background: none; border: 0; }
+.shelf-tools .muted-link { color: var(--muted); }
+.pick-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; }
+
+/* Round 2: neutral category bars, accent for the biggest only */
+.bars-neutral .progress > span, .bars-neutral .bar-track .cur { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.bars-neutral .bar-row.top .progress > span, .bars-neutral .bar-row.top .bar-track .cur { background: var(--accent); }
+.bars-neutral .bar-label .dot { display: none; }
+.page .card.stat .stat-label { font-size: 13px; }
+.page .card.stat .stat-n { font-size: 24px; }
+.hint.bills-hint { font-size: 13px; margin: 0 0 var(--sp-3); }
+
+/* Round 2: settings */
+.page .card .check { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.page .ara-row { max-width: 560px; }
+.page .ara-row .btn.sm, .page .ara-row .icon-btn { min-height: 40px; min-width: 40px; }
+.setting-text small, .small { font-size: 13px; }
+.account-actions { display: inline-flex; gap: 8px; }
+
+/* Round 2: assets and renewals use plain rows; red only for overdue text */
+.asset-card::before, .row.ren-row::before { background: transparent !important; }
+.row.ren-row.row-overdue .row-icon { background: none; color: var(--muted); }
+.due-bad { color: var(--bad); }
+@media (hover: hover) { .notif-row .more-btn { visibility: hidden; } .notif-row:hover .more-btn, .notif-row:focus-within .more-btn { visibility: visible; } }
+.notif-row .row-title { font-size: 15px; }

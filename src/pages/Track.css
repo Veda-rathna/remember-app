@@ -61,7 +61,7 @@
 .focus-card .ring-label small { color: var(--muted); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .focus-card .ring-label .focus-clock { font-family: var(--cond); font-weight: 500; font-size: 56px; letter-spacing: 0; font-variant-numeric: tabular-nums; line-height: 1; }
 .rounds { display: flex; gap: 8px; }
-.rounds i { width: 22px; height: 4px; background: var(--line-2); }
+.rounds i { width: 22px; height: 4px; background: color-mix(in srgb, var(--muted) 40%, transparent); }
 .rounds i.on { background: var(--brand); box-shadow: none; }
 .focus-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .btn.big { min-height: 54px; padding: 0 28px; font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }

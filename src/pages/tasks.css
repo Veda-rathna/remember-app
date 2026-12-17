@@ -36,3 +36,18 @@
 @media (hover: none) { .row-check:hover { border-color: var(--line-2); color: var(--muted); } .row-check:hover .rc-tick { opacity: 0; } .row-check:hover .rc-repeat { opacity: 1; } }
 .modal .chips.arp-chips, .modal .chips.tag-filter { flex-wrap: wrap; overflow: visible; margin: 0; }
 .modal .chips .chip { flex: none; }
+
+/* Round 2: one title line, one meta line, status carried by colour of the due text */
+.task-row { min-height: 52px; }
+.task-row .row-title { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.task-row .row-sub { font-size: var(--fs-meta, 13px); color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-row .due-bad { color: var(--bad); }
+.crit-mark { color: var(--accent); font-weight: 700; margin-left: 2px; }
+.task-row::before { background: transparent; }
+.task-row.row-overdue::before { background: var(--bad); }
+.task-row > .row-pill { display: none; }
+@media (min-width: 900px) { .task-row > .row-pill { display: inline-flex; } }
+@media (max-width: 599px) {
+  .task-row { min-height: 56px; }
+  .task-row .row-title { -webkit-line-clamp: 1; line-clamp: 1; }
+}

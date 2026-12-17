@@ -75,7 +75,7 @@ export function Settings() {
     update((d) => { d.settings.lastBackup = today(); d.settings.lastExport = today() })
   }
   return (
-    <section className="page">
+    <section className="page narrow">
       <h2 className="section-title">Account</h2>
       <div className="card account-card">
         <div className="account-who">
@@ -85,8 +85,8 @@ export function Settings() {
           <span className="muted">Last synced {agoText(lastSynced, now)}</span>
         </div>
         <span className="account-actions">
-          <button className="btn ghost" disabled={syncing || sync === 'loading'} onClick={syncNow}>{syncing ? 'Syncing…' : 'Sync now'}</button>
-          <button className="btn ghost" onClick={signOut}>Sign out</button>
+          <button className="btn ghost sm" disabled={syncing || sync === 'loading'} onClick={syncNow}>{syncing ? 'Syncing…' : 'Sync now'}</button>
+          <button className="btn ghost sm" onClick={signOut}>Sign out</button>
         </span>
       </div>
 
@@ -128,7 +128,7 @@ export function Settings() {
 
       <h3 className="sub-title">Backup</h3>
       <div className="card">
-        <p>Your data is saved in your account and available on any device you sign in to. You can also download a copy{state.settings.lastBackup ? ` (last: ${nice(state.settings.lastBackup, true)})` : ''}.</p>
+        <p className="muted">Your data is saved in your account. You can also download a copy{state.settings.lastBackup ? ` (last: ${nice(state.settings.lastBackup, true)})` : ''}.</p>
         <div className="toolbar">
           <button className="btn primary" onClick={exportJson}>Download backup</button>
           <button className="btn ghost" onClick={() => setExp('excel')}>Download Excel</button>
@@ -146,7 +146,7 @@ export function Settings() {
           <span className="spacer" />
           <button className="btn danger ghost" onClick={async () => { if (await ask({ title: 'Erase all data?', body: 'Everything in your account is erased, on every device. This cannot be undone. Download a backup first if you may need it.', ok: 'Erase everything', danger: true })) { replace(emptyState()); toast('All data erased') } }}>Erase all data</button>
         </div>
-        <p className="muted">Excel and PDF files are made on this device. To restore later, use Download backup (JSON).</p>
+        <p className="muted small">To restore later, use the JSON backup.</p>
         <Field label="Remind me to back up">
           <Select value={String(state.settings.backupEvery ?? 30)} onChange={(e) => update((d) => { d.settings.backupEvery = Number(e.target.value) })}>
             <option value="14">Every 2 weeks</option>
@@ -168,7 +168,7 @@ export function NotificationsPage() {
   const { state, update } = useApp()
   const unread = visibleNotifications(state.notifications, new Date().toISOString()).filter((n) => !n.read).length
   return (
-    <div className="page">
+    <div className="page narrow">
       {unread > 0 && <div className="toolbar notif-tools"><span className="notif-count">{unread} unread</span><span className="spacer" />
         <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button>
       </div>}

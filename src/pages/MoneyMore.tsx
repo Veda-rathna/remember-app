@@ -39,7 +39,7 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
         <div className="card stat enter" style={stagger(2)}><span className="stat-label">Due in 7 days</span><span className="stat-n"><AnimatedNumber value={week.reduce((n, b) => n + b.amount, 0)} format={(n) => money(n, cur)} /></span><small className="muted">{week.length} bill{week.length === 1 ? '' : 's'}</small></div>
         <div className="card stat enter" style={stagger(3)}><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><small className="muted">need you to pay</small></div>
       </div>
-      <p className="hint">Turn on Autopay for bills your bank or card pays automatically: they are recorded as paid on their date and you only get a heads-up. Add a bill as a task with an amount (e.g. "EB bill", ₹1,200, every 2 months), or as a subscription.</p>
+      <p className="hint bills-hint">Autopay bills are recorded as paid on their date.</p>
       {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'sub' })) }} /> : (
         <ul className="list">
           {list.map((b, k) => {
@@ -111,10 +111,10 @@ export function ReportView() {
       <div className="two-col">
         <div className="card enter" style={stagger(5)}>
           <h3 className="sub-title">By category <small className="muted">vs last month</small></h3>
-          {r.byCat.length === 0 ? <p className="muted small">No spending recorded this month.</p> : <div className="bars">{r.byCat.map((c) => (
-            <div key={c.id} className="bar-row">
-              <span className="bar-label"><span className="dot" style={{ background: c.color }} />{c.name}</span>
-              <span className="bar-track pair"><span style={{ width: `${(c.amount / maxCat) * 100}%`, background: c.color }} /><span className="prev" style={{ width: `${(c.prev / maxCat) * 100}%` }} /></span>
+          {r.byCat.length === 0 ? <p className="muted small">No spending recorded this month.</p> : <div className="bars bars-neutral">{r.byCat.map((c, k) => (
+            <div key={c.id} className={`bar-row${k === 0 ? ' top' : ''}`}>
+              <span className="bar-label">{c.name}</span>
+              <span className="bar-track pair"><span className="cur" style={{ width: `${(c.amount / maxCat) * 100}%` }} /><span className="prev" style={{ width: `${(c.prev / maxCat) * 100}%` }} /></span>
               <span className="bar-val">{fm(c.amount)}<small className={c.amount <= c.prev ? 'up' : 'down'}>{c.prev ? ` ${pct(c.amount, c.prev) > 0 ? '+' : ''}${pct(c.amount, c.prev)}%` : ' new'}</small></span>
             </div>
           ))}</div>}

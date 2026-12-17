@@ -176,9 +176,9 @@ export function ItemRow({ item, i = 0, compact, first }: { item: Item; i?: numbe
     <div className={`pick st-${item.status}${first ? ' pick-first' : ''}`}>
       <span className="pick-art" aria-hidden><LineIcon name={item.kind === 'task' ? 'tasks' : KIND_ICON[item.kind]} size={18} /></span>
       <button className="pick-main linklike" onClick={openItem}>
-        <span className="pick-title">{item.title}{item.priority === 'urgent' || item.priority === 'high' ? <span className="prio"> !</span> : null}{crit && <> <CritMark /></>}</span>
+        <span className="pick-title">{item.title}{(item.priority === 'urgent' || item.priority === 'high') && !crit ? <span className="prio"> !</span> : null}{crit && <CritMark />}</span>
         <span className="pick-sub">{inBuffer ? <span className="warn-text">Buffer used</span> : item.status === 'overdue' ? <span className="neg">Overdue</span> : item.kind === 'task' && !isFollow ? 'Task' : item.detail}{item.amount !== undefined ? ` · ${money(item.amount, cur)}` : ''}{item.date ? ` · ${relative(item.date, ref)}` : ''}{pushed >= 2 ? <span className="psh-label"> · Pushed {pushed} times</span> : null}</span>
-        {crit && <span className="crit-why">{crit.reasons[0]}</span>}
+        {crit && crit.reasons[0] !== 'High' && <span className="crit-why">{crit.reasons[0]}</span>}
       </button>
       {noHover ? (
         <MoreMenu label={`Actions for ${item.title}`} items={[
@@ -361,30 +361,22 @@ export default function Home() {
     <div className="page home">
       <section className="home-head enter">
         <div className="hh-text">
-          <span className="kicker">{nice(ref, true)}</span>
           <h2>{hello}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
-          <p className="muted">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}</p>
-          <button className="btn ghost sm home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button>
+          <p className="muted hh-line">{overdue ? `${overdue} thing${overdue > 1 ? 's' : ''} overdue, ${week} due this week.` : week ? `${week} thing${week > 1 ? 's' : ''} due this week. You're on track.` : 'Nothing urgent. Enjoy your day.'}{' '}<button className="linklike home-summary-link" onClick={() => open?.({ kind: 'today' })}>Today's summary</button></p>
         </div>
       </section>
 
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
 
-      <Shelf title="Today" count={todayList.length} grid rows={rows} action={<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button>}
+      <Shelf title="Today" count={todayList.length} grid rows={rows} action={<>{inbox > 0 && <button className="linklike shelf-link muted-link" onClick={() => go('tasks', 'inbox')}>{inbox} to sort</button>}<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button></>}
         empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}>
-        {todayList.map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
+        {(phone ? todayList.slice(0, 4) : todayList).map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
       </Shelf>
 
-      {(wl.plannedMin > 0 || inbox > 0) && (
+      {wl.plannedMin > 0 && (
         <section className="card week-card enter" style={stagger(1)} aria-label="This week">
           <h2 className="section-title">This week</h2>
           <Suspense fallback={null}><WorkloadMeter asRow /></Suspense>
-          {inbox > 0 && (
-            <div className="row inb-home" aria-label="Inbox">
-              <span className="inb-text"><b>Inbox:</b> {inbox} to sort</span>
-              <button className="btn ghost sm" onClick={() => go('tasks', 'inbox')}>Sort now</button>
-            </div>
-          )}
         </section>
       )}
 

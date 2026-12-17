@@ -72,10 +72,10 @@ export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose:
   )
 }
 
-function Heat({ habits, refDate }: { habits: Habit[]; refDate: string }) {
-  const cols = useMemo(() => heatmap(habits, refDate, 18), [habits, refDate])
+function Heat({ habits, refDate, weeks }: { habits: Habit[]; refDate: string; weeks: number }) {
+  const cols = useMemo(() => heatmap(habits, refDate, weeks), [habits, refDate, weeks])
   return (
-    <div className="heat" role="img" aria-label="Habit heatmap for the last 18 weeks">
+    <div className="heat" role="img" aria-label={`Habit heatmap for the last ${weeks} weeks`}>
       <div className="heat-days">{['M', '', 'W', '', 'F', '', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
       {cols.map((c, w) => (
         <div key={w} className="heat-col">
@@ -119,6 +119,7 @@ function WeekStrip({ h, week, tap }: { h: Habit; week: string[]; tap: (h: Habit,
 }
 
 function Habits() {
+  const heatWeeks = useMedia('(min-width: 600px)') ? 18 : 12
   const { state, update, focus } = useApp()
   const ref = today()
   const [edit, setEdit] = useState<Habit | null | undefined>()
@@ -170,12 +171,12 @@ function Habits() {
       )}
       {habits.length > 0 && (
         <div className="card enter heat-card">
-          <div className="toolbar"><h3 className="sub-title">Last 18 weeks</h3><span className="spacer" />
+          <div className="toolbar"><h3 className="sub-title">Last {heatWeeks} weeks</h3><span className="spacer" />
             <Select value={pick ?? ''} onChange={(e) => setPick(e.target.value || undefined)} aria-label="Habit">
               <option value="">All habits</option>{habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </Select>
           </div>
-          <Heat habits={heatFor} refDate={ref} />
+          <Heat habits={heatFor} refDate={ref} weeks={heatWeeks} />
           <div className="heat-legend"><span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}<span>More</span>
             {pick && (() => { const h = habits.find((x) => x.id === pick); if (!h) return null; const s = streak(h, ref); return <span className="spacer-left">Current streak <b>{s.current}</b> · best <b>{s.best}</b></span> })()}
           </div>
@@ -334,7 +335,7 @@ export default function Track() {
   const { focus, state } = useApp()
   const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals' | 'balance' | 'insights'>(focus === 'insights' ? 'insights' : focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
-    <div className="page">
+    <div className="page narrow">
       <div className="toolbar">
         <SubNav label="Track sections" value={view} onChange={setView} show={{ phone: 3, tablet: 6, wide: 6 }}
           items={[['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance'], ['insights', 'Insights']] as const} />

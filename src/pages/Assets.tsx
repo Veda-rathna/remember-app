@@ -331,10 +331,10 @@ export default function Assets() {
       <SubNav label="Assets sections" value={tab} onChange={setTab} items={[['assets', 'Assets'], ['renewals', 'Renewals']] as const} />
     </div>
   )
-  if (tab === 'renewals') return <div className="page">{tabs}<div className="fade-in"><Renewals hlId={focus} /></div></div>
+  if (tab === 'renewals') return <div className="page narrow">{tabs}<div className="fade-in"><Renewals hlId={focus} /></div></div>
 
   return (
-    <div className="page">
+    <div className="page narrow">
       {tabs}
       {state.assets.length === 0 ? (
         <Empty place="assets" action={{ onClick: () => setAdding(true) }} />

@@ -121,11 +121,11 @@ function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: 
   const cls = r.notRenewing ? 'none' : rs.state === 'expired' ? 'overdue' : rs.state === 'soon' ? 'soon' : 'ok'
   const sub = [kind.label, r.provider, (() => { const n = diffDays(ref, r.expires); const d = nice(r.expires, true); const rel = n >= 14 && n < 60 ? `in ${n} days` : n < 14 ? relative(r.expires, ref) : ''; return `${n < 0 ? 'expired' : 'expires'} ${d}${rel ? ` (${rel})` : ''}` })()].filter(Boolean).join(' · ')
   return (
-    <li ref={el} className={`row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
+    <li ref={el} className={`row ren-row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
       <span className="row-icon" aria-hidden><LineIcon name={kind.icon} size={20} /></span>
       <button className="row-main linklike" onClick={onEdit}>
         <span className="row-title">{r.title}{r.cost ? <span className="muted"> {money(r.cost, state.settings.currency)}</span> : null}</span>
-        <span className="row-sub">{sub}</span>
+        <span className={`row-sub${cls === 'overdue' ? ' due-bad' : ''}`}>{sub}</span>
       </button>
       <span className="row-actions ren-actions">
         <button className="btn primary sm" onClick={onRenew}>Renew</button>

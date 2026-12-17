@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react'
-import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
+import { nice, relative, today, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
-import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
+import { clashesForTask, describeClash, nextFreeSlot, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
+import { CategorySelect, Empty, Field, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
 import { MoreMenu } from '../popover'
 import './tasks.css'
 import { SubNav } from '../subnav'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import TaskBlockers from './TaskBlockers'
-import { AreaDot, AreaSelect } from '../AreaBits'
+import { AreaSelect } from '../AreaBits'
 import { blockerLine, dropBlocker, notifyDone } from '../lib/blocking'
 import { openBlockers } from '../lib/taskflow'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
-import { GoalChip, GoalField } from '../goalBits'
+import { GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
 import { TaskSteps, CardSteps } from '../TaskSteps'
 import { InboxTools } from './Inbox'
@@ -236,8 +236,10 @@ export default function Tasks() {
   const askDone = async (t: Task) => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }
   const crit = tab === 'active' ? new Map(criticalTasks(state, ref).map((c) => [c.task.id, c.reasons[0]])) : new Map<string, string>()
 
+  const areaLabel = (t: Task) => (t.areaId ? areaChips.find((a) => a.id === t.areaId)?.name : undefined) ?? state.categories.find((c) => c.id === t.categoryId)?.name ?? ''
+
   return (
-    <div className="page">
+    <div className="page narrow">
       {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
         <SubNav label="Task lists" value={tab} onChange={setTab} show={{ phone: 3, tablet: 4, wide: 7 }}
@@ -315,25 +317,14 @@ export default function Tasks() {
                   ? <button className="row-check" aria-label={`Mark ${t.title} done`} onClick={() => askDone(t)}>{t.recurrence ? <span className="rc-repeat"><LineIcon name="repeat" size={16} /></span> : null}<span className="rc-tick"><LineIcon name="check" size={18} /></span></button>
                   : <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>}
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
-                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio" aria-label="High priority"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id) === "High" ? undefined : crit.get(t.id)} /></>}</span>
+                  <span className="row-title">{t.title}{(t.priority === 'urgent' || t.priority === 'high') && !crit.has(t.id) ? <span className="prio" aria-label="High priority"> !</span> : null}{crit.has(t.id) && <CritMark reason={crit.get(t.id) === "High" ? undefined : crit.get(t.id)} />}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} sep />{t.areaId && t.areaId !== t.categoryId && <AreaDot id={t.areaId} sep />}
-                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
-                    {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
-                    {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
-                    {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
-                    {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
-                    {t.history.length ? ` · done ${t.history.length}×` : ''}
-                    {pushCount(t) >= 2 ? <span className="psh-label"> · Pushed {pushCount(t)} times</span> : null}
-                    {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
-                    {t.source === 'google' ? ' · Google' : ''}
-                    {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
-                    {t.goalId ? <> · <GoalChip id={t.goalId} /></> : null}
-                    {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
+                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? <span className={st === 'overdue' ? 'due-bad' : ''}>{st === 'overdue' ? 'Overdue · ' : ''}{st === 'overdue' ? relative(t.dueDate, ref) : `${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''}${st === 'due' ? ' · today' : ''}`}</span> : 'No date'}
+                    {areaLabel(t) ? ` · ${areaLabel(t)}` : ''}
                     {openBlockers(t, state.tasks).length > 0 && <span className="blk-line">{blockerLine(t, state.tasks)}</span>}
                   </span>
                 </button>
-                <span className="row-pill">{isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}</span>
+                <span className="row-pill">{isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : st === 'overdue' ? <Pill status={st} /> : null}</span>
                 {tab !== 'inbox' && <MoreMenu className="row-more" label={`More actions for ${t.title}`} items={[
                   { label: 'Skip to next', icon: 'skip', hidden: !(t.status === 'active' && t.recurrence), onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') } },
                   { label: t.waiting ? 'Got it' : 'Waiting for…', icon: 'clock', hidden: !canWait(t), onClick: () => (t.waiting ? gotIt(t) : setWaitFor(t)) },
