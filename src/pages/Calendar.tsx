@@ -106,7 +106,7 @@ export default function CalendarPage() {
   const desk1200 = useWide(1200)
   const compactMonth = phone || (coarse && !desk1200)
 
-  const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? '3day' : 'week')
+  const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? 'day' : 'week')
   const [cursor, setCursor] = useState(ref)
   const [full, setFull] = useLocal('remember.cal.full', false)
   const [hidden, setHidden] = useLocal<string[]>('remember.cal.hidden', [])
@@ -283,9 +283,8 @@ export default function CalendarPage() {
   const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
 
   const goToday = () => { setCursor(ref); setSelDay(ref) }
-  const todayBtn = phone && !roomy
-    ? <button className="btn ghost sm icon-only calx-today" aria-label="Today" title="Today" onClick={goToday}><LineIcon name="calendar" size={18} /></button>
-    : <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
+  // under 400px the Today button goes away: tapping the date title jumps to today
+  const todayBtn = phone && !roomy ? null : <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
   const openSearch = () => { setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
   const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
   const closeSearch = () => { setQuery(''); setSearchOpen(false) }
@@ -296,7 +295,7 @@ export default function CalendarPage() {
   ) : <button className="btn ghost sm icon-only" aria-label="Search events" title="Search events (/)" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>
   const viewTabs = (
     <div className="calx-views" role="tablist" aria-label="Calendar view">
-      {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3 d' : l}</button>)}
+      {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => { setView(v); setQuery('') }}>{l}</button>)}
     </div>
   )
   const filters = <CalFilters hidden={hidden} setHidden={setHidden} showDone={showDone} setShowDone={setShowDone} />
@@ -311,7 +310,8 @@ export default function CalendarPage() {
     onPickDay={pickDay} onOpen={setDetail} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
   else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} />
   else if (view === 'agenda') body = <Agenda days={range.days} byDay={byDay} refDate={ref} onOpen={setDetail} onMore={() => setCursor(addDays(cursor, 30))} />
-  else body = <TimeGrid overview={phone && range.days.length === 7} days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
+  else if (phone && view === 'week') body = <PhoneWeek days={range.days} byDay={byDay} refDate={ref} selDay={selDay} setSelDay={setSelDay} onPickDay={pickDay} onOpen={setDetail} onNew={(d) => openNew({ dueDate: d })} />
+  else body = <TimeGrid phone={phone} days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
     onPickDay={pickDay} onOpen={setDetail} onEventDown={startEventDrag} onCreateDown={startCreate} onAllDayDown={(e, ev) => startEventDrag(e, ev)} />
 
   return (
@@ -326,7 +326,9 @@ export default function CalendarPage() {
               {!phone && todayBtn}
               <button className="btn ghost sm icon-only" aria-label="Next" onClick={() => setCursor(stepView(view, cursor, 1))}><LineIcon name="chevRight" size={18} /></button>
             </div>
-            <h2 className="calx-title">{query.trim() ? 'Search' : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>
+            <h2 className="calx-title">{query.trim() ? 'Search' : phone
+              ? <button type="button" className="calx-title-btn" title="Go to today" onClick={goToday}>{title(view, cursor, range.days, phone)}</button>
+              : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>
             {!phone && <span className="spacer" />}
           </>}
           {!phone && viewTabs}
@@ -383,8 +385,8 @@ export default function CalendarPage() {
 /* =====================================================================
    Time grid: Day, 3 Days, Week
    ===================================================================== */
-function TimeGrid({ overview = false, days, byDay, refDate, nowMin, full, setFull, grid, drag, onPickDay, onOpen, onEventDown, onCreateDown, onAllDayDown }: {
-  overview?: boolean; days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; nowMin: number; full: boolean; setFull: (v: boolean) => void
+function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, grid, drag, onPickDay, onOpen, onEventDown, onCreateDown, onAllDayDown }: {
+  phone?: boolean; days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; nowMin: number; full: boolean; setFull: (v: boolean) => void
   grid: React.MutableRefObject<{ lo: number; ppm: number } | null>; drag: Drag | null
   onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void
   onEventDown: (e: RPointerEvent, ev: CalEvent, resize?: boolean) => void; onCreateDown: (e: RPointerEvent, d: string) => void; onAllDayDown: (e: RPointerEvent, ev: CalEvent) => void
@@ -404,10 +406,11 @@ function TimeGrid({ overview = false, days, byDay, refDate, nowMin, full, setFul
   const allDay = (d: string) => (byDay.get(d) ?? []).filter((e) => !isTimed(e))
   const maxAD = Math.max(0, ...days.map((d) => allDay(d).length))
   const adRows = Math.min(maxAD, days.length > 3 ? 2 : 3)
+  const cap = phone && days.length > 1 ? 2 : Infinity
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
   return (
-    <div className={`tg ${overview ? 'tg-overview' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
+    <div className={`tg ${phone ? 'tg-phone' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
       <div className="tg-head">
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
@@ -424,12 +427,8 @@ function TimeGrid({ overview = false, days, byDay, refDate, nowMin, full, setFul
             const extra = list.length - adRows
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
-                {overview
-                  ? <button className="tg-addots" aria-label={`Open ${wdName(d)} ${nice(d)}, ${list.length} all day`} onClick={() => onPickDay(d)}>{list.slice(0, 3).map((ev) => <span key={ev.key} className="mv-dot" style={{ ['--c' as string]: ev.color } as CSSProperties} />)}</button>
-                  : <>
-                    {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                    {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
-                  </>}
+                {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
+                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
               </div>
             )
           })}
@@ -446,31 +445,34 @@ function TimeGrid({ overview = false, days, byDay, refDate, nowMin, full, setFul
               const isDropCol = drag?.moved && drag.target?.date === d && drag.target.min !== undefined && drag.mode !== 'chip' && drag.timed
               const chipDrop = drag?.moved && drag.mode === 'chip' && drag.target?.date === d && drag.target.min !== undefined
               const createHere = drag && drag.mode === 'create' && drag.colDate === d && drag.target
-              if (overview) return (
-                <button key={d} type="button" className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} aria-label={`Open ${wdName(d)} ${nice(d)}`} onClick={() => onPickDay(d)}>
-                  {placed.map(({ ev }) => (
-                    <span key={ev.key} className={`ev ${ev.done ? 'done' : ''} ev-${ev.status}`} aria-hidden="true"
-                      style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(6, (ev.end! - ev.start!) * ppm - 2), ['--c' as string]: ev.color } as CSSProperties} />
-                  ))}
-                  {d === refDate && nowMin >= lo * 60 && nowMin <= hi * 60 && <span className="now-line" style={{ top: (nowMin - lo * 60) * ppm }} />}
-                </button>
-              )
+              // phone 3 days: at most two events side by side, the rest behind a "+n" that opens the day
+              const shown = placed.filter((p) => p.col < cap)
+              const more: { start: number; end: number; n: number }[] = []
+              for (const { ev } of placed.filter((p) => p.col >= cap).sort((a, b) => a.ev.start! - b.ev.start!)) {
+                const last = more[more.length - 1]
+                if (last && ev.start! < last.end) { last.n++; last.end = Math.max(last.end, ev.end!) } else more.push({ start: ev.start!, end: ev.end!, n: 1 })
+              }
               return (
                 <div key={d} className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} data-date={d} data-tg="1" onPointerDown={(e) => onCreateDown(e, d)}>
-                  {placed.map(({ ev, col, cols }) => {
+                  {shown.map(({ ev, col, cols: n }) => {
                     const dragging = drag?.moved && (drag.taskId ?? drag.habitId) === ev.refId && (drag.fromDate === ev.date || !!drag.habitId)
                     const h = (ev.end! - ev.start!) * ppm
+                    const cols = Math.min(n, cap)
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 34 ? 'short' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
-                        style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(16, h - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${!phone && h < 34 ? 'short' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
+                        style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(phone ? 40 : 16, h - 2), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
                         <b>{ev.recurring && <LineIcon name="repeat" size={11} />}{ev.title}</b>
-                        {h >= 34 && <span>{labelTime(ev.start!)} – {labelTime(ev.end!)}</span>}
+                        {h >= 40 && <span>{labelTime(ev.start!)} – {labelTime(ev.end!)}</span>}
                         {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
                   })}
+                  {more.map((m) => (
+                    <button key={m.start} type="button" data-ev className="ev-more" style={{ top: (m.start - lo * 60) * ppm }} aria-label={`${m.n} more on ${wdName(d)} ${nice(d)}, open the day`}
+                      onPointerDown={(e) => e.stopPropagation()} onClick={() => onPickDay(d)}>+{m.n}</button>
+                  ))}
                   {(isDropCol || chipDrop || createHere || (drag?.mode === 'resize' && drag.colDate === d)) && drag?.target && (
                     <div className="ev preview" style={{ top: (drag.target.min! - lo * 60) * ppm, height: Math.max(16, drag.dur * ppm - 2), ['--c' as string]: drag.color } as CSSProperties}>
                       <b>{drag.mode === 'create' ? 'New event' : drag.label}</b><span>{labelTime(drag.target.min!)} – {labelTime(drag.target.min! + drag.dur)}</span>
@@ -510,8 +512,9 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const month = cursor.slice(0, 7)
   const rows = 6
   const cellH = size.h ? (size.h - 26) / rows : 90
-  // at most 3 items a day keeps the month readable; the rest sit behind "+N more"
-  const fit = Math.min(3, Math.max(0, Math.floor((cellH - 28) / 20)))
+  // 22px slots under the day number (32px); when the list does not fit, the last slot is "+N more",
+  // so nothing ever spills past the cell. At most 5 slots keeps big screens calm.
+  const fit = Math.min(5, Math.max(0, Math.floor((cellH - 32) / 22)))
   // tablets: up to 2 text lines in a cell when there is room, phones: dots only
   const lines = phone ? 0 : Math.min(2, Math.max(0, Math.floor((cellH - 34) / 16)))
   const sel = byDay.get(selDay) ?? []
@@ -562,6 +565,39 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
           {sel.length ? <ul className="ag-list">{sel.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul> : <p className="muted small">Nothing planned. Tap Add to plan something.</p>}
         </div>
       )}
+    </div>
+  )
+}
+
+/* =====================================================================
+   Week on phones: a 7-day strip on top, the chosen day's list below
+   ===================================================================== */
+function PhoneWeek({ days, byDay, refDate, selDay, setSelDay, onPickDay, onOpen, onNew }: {
+  days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; selDay: string; setSelDay: (d: string) => void
+  onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void; onNew: (d: string) => void
+}) {
+  const sel = days.includes(selDay) ? selDay : days.includes(refDate) ? refDate : days[0]
+  const list = byDay.get(sel) ?? []
+  return (
+    <div className="pw">
+      <div className="pw-strip" role="group" aria-label="Days of this week">
+        {days.map((d) => {
+          const n = byDay.get(d) ?? []
+          return (
+            <button key={d} type="button" className={`pw-day ${d === refDate ? 'today' : ''} ${d === sel ? 'sel' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} aria-pressed={d === sel}
+              aria-label={`${wdName(d)} ${nice(d, true)}, ${n.length ? `${n.length} ${n.length === 1 ? 'event' : 'events'}` : 'nothing planned'}`}
+              onClick={() => (d === sel ? onPickDay(d) : setSelDay(d))}>
+              <span className="pw-wd">{wdName(d)}</span>
+              <b className="pw-num">{Number(d.slice(8))}</b>
+              <span className="mv-dots">{n.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="mv-day pw-list">
+        <div className="mv-day-head"><b>{nice(sel, true)}</b><span className="spacer" /><button className="btn ghost sm" onClick={() => onNew(sel)}><IconText name="plus" size={16}>Add</IconText></button><button className="btn ghost sm" onClick={() => onPickDay(sel)}>Day view</button></div>
+        {list.length ? <ul className="ag-list">{list.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul> : <p className="muted small">Nothing planned. Tap Add to plan something.</p>}
+      </div>
     </div>
   )
 }
