@@ -11,7 +11,8 @@ import { createPortal } from 'react-dom'
 import { TIPS } from '../tips'
 import { withDragPush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
-import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask, appZoom } from '../ui'
+import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, useMedia, touchOnly, type LineName, ask, appZoom } from '../ui'
+import { MoreMenu } from '../popover'
 import { TaskForm } from './Tasks'
 import { WorkloadMeter } from '../WorkloadMeter'
 import { visibleAreas } from '../lib/areas'
@@ -63,7 +64,7 @@ function title(view: CalView, cursor: string, days: string[], short = false) {
   if (view === 'year') return String(y)
   if (view === 'month') return `${short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]} ${y}`
   if (view === 'day') return short ? `${wdName(cursor)} ${nice(cursor)}` : `${wdName(cursor)}, ${nice(cursor, true)}`
-  if (view === 'agenda') return `From ${nice(cursor)}`
+  if (view === 'agenda') return short ? nice(cursor) : `From ${nice(cursor)}`
   const a = days[0], b = days[days.length - 1]
   if (!a || !b) return ''
   return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${nice(b, !short)}` : `${nice(a)} – ${nice(b, !short)}`
@@ -98,8 +99,12 @@ export default function CalendarPage() {
   const now = useNow()
   const ref = today(now)
   const nowMin = now.getHours() * 60 + now.getMinutes()
-  const wide = useWide(1360)
+  const wide = useWide(1500)
   const phone = !useWide(700)
+  const roomy = useWide(400)
+  const coarse = useMedia('(pointer: coarse)')
+  const desk1200 = useWide(1200)
+  const compactMonth = phone || (coarse && !desk1200)
 
   const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? '3day' : 'week')
   const [cursor, setCursor] = useState(ref)
@@ -109,6 +114,7 @@ export default function CalendarPage() {
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [drawer, setDrawer] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
   const [form, setForm] = useState<null | { task?: Task; preset?: Partial<Task> }>(null)
   const [detail, setDetail] = useState<CalEvent | null>(null)
@@ -276,7 +282,11 @@ export default function CalendarPage() {
   const pickDay = (d: string) => { setCursor(d); setSelDay(d); setView('day') }
   const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
 
-  const todayBtn = <button className="btn ghost sm" onClick={() => { setCursor(ref); setSelDay(ref) }}>Today</button>
+  const goToday = () => { setCursor(ref); setSelDay(ref) }
+  const todayBtn = phone && !roomy
+    ? <button className="btn ghost sm icon-only calx-today" aria-label="Today" title="Today" onClick={goToday}><LineIcon name="calendar" size={18} /></button>
+    : <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
+  const openSearch = () => { setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
   const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
   const closeSearch = () => { setQuery(''); setSearchOpen(false) }
   const search = searchOpen || query ? (
@@ -286,7 +296,7 @@ export default function CalendarPage() {
   ) : <button className="btn ghost sm icon-only" aria-label="Search events" title="Search events (/)" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>
   const viewTabs = (
     <div className="calx-views" role="tablist" aria-label="Calendar view">
-      {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3D' : l}</button>)}
+      {views.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => { setView(v); setQuery('') }}>{phone && v === '3day' ? '3 d' : l}</button>)}
     </div>
   )
   const filters = <CalFilters hidden={hidden} setHidden={setHidden} showDone={showDone} setShowDone={setShowDone} />
@@ -297,11 +307,11 @@ export default function CalendarPage() {
 
   let body: ReactNode
   if (query.trim()) body = <SearchResults query={query} refDate={ref} visible={visible} onOpen={setDetail} />
-  else if (view === 'month') body = <MonthView days={range.days} cursor={cursor} refDate={ref} byDay={byDay} phone={phone} selDay={selDay} setSelDay={setSelDay}
+  else if (view === 'month') body = <MonthView days={range.days} cursor={cursor} refDate={ref} byDay={byDay} phone={phone} compact={compactMonth} selDay={selDay} setSelDay={setSelDay}
     onPickDay={pickDay} onOpen={setDetail} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
   else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} />
   else if (view === 'agenda') body = <Agenda days={range.days} byDay={byDay} refDate={ref} onOpen={setDetail} onMore={() => setCursor(addDays(cursor, 30))} />
-  else body = <TimeGrid days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
+  else body = <TimeGrid overview={phone && range.days.length === 7} days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
     onPickDay={pickDay} onOpen={setDetail} onEventDown={startEventDrag} onCreateDown={startCreate} onAllDayDown={(e, ev) => startEventDrag(e, ev)} />
 
   return (
@@ -309,7 +319,7 @@ export default function CalendarPage() {
       {phone && <h1 className="sr-only">Calendar</h1>}
       {wide && <aside className="calx-side">{side}<WorkloadMeter /></aside>}
       <section className="calx-main">
-        <div className="calx-bar">
+        <div className={`calx-bar ${phone ? 'calx-bar-phone' : ''}`}>
           {!(phone && searchOpen) && <>
             <div className="calx-nav">
               <button className="btn ghost sm icon-only" aria-label="Previous" onClick={() => setCursor(stepView(view, cursor, -1))}><LineIcon name="chevLeft" size={18} /></button>
@@ -317,22 +327,21 @@ export default function CalendarPage() {
               <button className="btn ghost sm icon-only" aria-label="Next" onClick={() => setCursor(stepView(view, cursor, 1))}><LineIcon name="chevRight" size={18} /></button>
             </div>
             <h2 className="calx-title">{query.trim() ? 'Search' : title(view, cursor, range.days, phone)}{view === 'week' && !query.trim() && <small>W{isoWeek(range.from)}</small>}</h2>
-            <span className="spacer" />
+            {!phone && <span className="spacer" />}
           </>}
           {!phone && viewTabs}
           {(!phone || searchOpen) && search}
           {!phone && <Popover label="Show or hide calendars" icon="filter" badge={hidden.length + (showDone ? 1 : 0)}>{filters}</Popover>}
-          {phone && !searchOpen && todayBtn}
           {!phone && !wide && panelBtn}
-          <button className="btn primary sm calx-new" aria-label="New event" title="New event (n)" onClick={() => setQuickOpen(true)}><LineIcon name="plus" size={18} />{!phone && <span>New</span>}</button>
+          {phone && !searchOpen && todayBtn}
+          {phone && !searchOpen && <MoreMenu label="More calendar options" className="calx-more" items={[
+            { label: 'Search events', icon: 'search', onClick: openSearch },
+            { label: 'Tasks and calendars', icon: 'panel', onClick: () => setDrawer(true) },
+            { label: 'Show or hide calendars', icon: 'filter', onClick: () => { setDrawer(true); setFiltersOpen(true) } },
+          ]} />}
+          <button className={`btn primary sm calx-new ${phone ? 'icon-only' : ''}`} aria-label="New event" title="New event (n)" onClick={() => setQuickOpen(true)}><LineIcon name="plus" size={18} />{!phone && <span>New</span>}</button>
         </div>
-        {phone && (
-          <div className="calx-row2">
-            {viewTabs}
-            {!searchOpen && <button className="btn ghost sm icon-only" aria-label="Search events" onClick={() => setSearchOpen(true)}><LineIcon name="search" size={18} /></button>}
-            {panelBtn}
-          </div>
-        )}
+        {phone && <div className="calx-row2">{viewTabs}</div>}
         {events.length === 0 && !query.trim() && (
           <p className="calx-note"><span><b>{TIPS.calendar.title}.</b> {TIPS.calendar.text} <span className="muted">For example: {TIPS.calendar.example}.</span></span><button className="btn ghost sm" onClick={() => setQuickOpen(true)}>{TIPS.calendar.actionLabel}</button></p>
         )}
@@ -345,21 +354,21 @@ export default function CalendarPage() {
         </div>
       )}
       {drawer && createPortal(
-        <Sheet label="Tasks and calendars" className="sheet calx-drawer" onClose={() => setDrawer(false)}>
-          <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => setDrawer(false)}><LineIcon name="close" size={20} /></button></div>
+        <Sheet label="Tasks and calendars" className="sheet calx-drawer" onClose={() => { setDrawer(false); setFiltersOpen(false) }}>
+          <div className="drawer-head"><h2>Tasks & calendars</h2><button className="icon-btn" aria-label="Close" onClick={() => { setDrawer(false); setFiltersOpen(false) }}><LineIcon name="close" size={20} /></button></div>
           {side}
-          {(phone || !wide) && <details className="cals"><summary>Calendars</summary>{filters}</details>}
+          {(phone || !wide) && <details className="cals" open={filtersOpen} onToggle={(e) => setFiltersOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>Calendars</summary>{filters}</details>}
         </Sheet>, document.body
       )}
       {quickOpen && createPortal(
-        <Sheet label="New event" className="sheet" focusFirst onClose={() => setQuickOpen(false)}>
-          <h2>New event</h2>
-          <QuickAddInput autoFocus onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
-          <div className="qa-foot">
-            <button className="btn ghost sm" onClick={() => { setQuickOpen(false); openNew({ dueDate: view === 'day' ? cursor : ref }) }}>Full form</button>
-            <button className="btn ghost sm" onClick={() => { setQuickOpen(false); window.dispatchEvent(new CustomEvent('remember:add', { detail: 'menu' })) }}>Expense, bill or asset</button>
-            <span className="spacer" />
-            <button className="btn ghost sm" onClick={() => setQuickOpen(false)}>Cancel</button>
+        <Sheet label="New event" className="sheet qa-sheet" focusFirst onClose={() => setQuickOpen(false)}>
+          <div className="modal-head"><h2>New event</h2><button className="icon-btn" aria-label="Close" onClick={() => setQuickOpen(false)}><LineIcon name="close" size={20} /></button></div>
+          <div className="modal-body">
+            <QuickAddInput autoFocus={!touchOnly()} onAdd={() => setQuickOpen(false)} onMore={(q) => { setQuickOpen(false); openNew(q) }} />
+          </div>
+          <div className="modal-foot qa-foot">
+            <button className="btn ghost lg" onClick={() => { setQuickOpen(false); openNew({ dueDate: view === 'day' ? cursor : ref }) }}>Full form</button>
+            <button className="btn ghost lg" onClick={() => { setQuickOpen(false); window.dispatchEvent(new CustomEvent('remember:add', { detail: 'menu' })) }}>Expense, bill or asset</button>
           </div>
         </Sheet>, document.body
       )}
@@ -374,8 +383,8 @@ export default function CalendarPage() {
 /* =====================================================================
    Time grid: Day, 3 Days, Week
    ===================================================================== */
-function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onPickDay, onOpen, onEventDown, onCreateDown, onAllDayDown }: {
-  days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; nowMin: number; full: boolean; setFull: (v: boolean) => void
+function TimeGrid({ overview = false, days, byDay, refDate, nowMin, full, setFull, grid, drag, onPickDay, onOpen, onEventDown, onCreateDown, onAllDayDown }: {
+  overview?: boolean; days: string[]; byDay: Map<string, CalEvent[]>; refDate: string; nowMin: number; full: boolean; setFull: (v: boolean) => void
   grid: React.MutableRefObject<{ lo: number; ppm: number } | null>; drag: Drag | null
   onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void
   onEventDown: (e: RPointerEvent, ev: CalEvent, resize?: boolean) => void; onCreateDown: (e: RPointerEvent, d: string) => void; onAllDayDown: (e: RPointerEvent, ev: CalEvent) => void
@@ -398,11 +407,11 @@ function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onP
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
   return (
-    <div className={`tg ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
+    <div className={`tg ${overview ? 'tg-overview' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
       <div className="tg-head">
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
-          <button key={d} className={`tg-day ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} onClick={() => onPickDay(d)}>
+          <button key={d} className={`tg-day ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} onClick={() => onPickDay(d)} aria-label={`Open ${wdName(d)} ${nice(d)}`}>
             <span>{wdName(d)}</span><b>{Number(d.slice(8))}</b>
           </button>
         ))}
@@ -415,8 +424,12 @@ function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onP
             const extra = list.length - adRows
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
-                {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
+                {overview
+                  ? <button className="tg-addots" aria-label={`Open ${wdName(d)} ${nice(d)}, ${list.length} all day`} onClick={() => onPickDay(d)}>{list.slice(0, 3).map((ev) => <span key={ev.key} className="mv-dot" style={{ ['--c' as string]: ev.color } as CSSProperties} />)}</button>
+                  : <>
+                    {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
+                    {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
+                  </>}
               </div>
             )
           })}
@@ -433,6 +446,15 @@ function TimeGrid({ days, byDay, refDate, nowMin, full, setFull, grid, drag, onP
               const isDropCol = drag?.moved && drag.target?.date === d && drag.target.min !== undefined && drag.mode !== 'chip' && drag.timed
               const chipDrop = drag?.moved && drag.mode === 'chip' && drag.target?.date === d && drag.target.min !== undefined
               const createHere = drag && drag.mode === 'create' && drag.colDate === d && drag.target
+              if (overview) return (
+                <button key={d} type="button" className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} aria-label={`Open ${wdName(d)} ${nice(d)}`} onClick={() => onPickDay(d)}>
+                  {placed.map(({ ev }) => (
+                    <span key={ev.key} className={`ev ${ev.done ? 'done' : ''} ev-${ev.status}`} aria-hidden="true"
+                      style={{ top: (ev.start! - lo * 60) * ppm, height: Math.max(6, (ev.end! - ev.start!) * ppm - 2), ['--c' as string]: ev.color } as CSSProperties} />
+                  ))}
+                  {d === refDate && nowMin >= lo * 60 && nowMin <= hi * 60 && <span className="now-line" style={{ top: (nowMin - lo * 60) * ppm }} />}
+                </button>
+              )
               return (
                 <div key={d} className={`tg-col ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} data-date={d} data-tg="1" onPointerDown={(e) => onCreateDown(e, d)}>
                   {placed.map(({ ev, col, cols }) => {
@@ -480,8 +502,8 @@ function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEv
 /* =====================================================================
    Month
    ===================================================================== */
-function MonthView({ days, cursor, refDate, byDay, phone, selDay, setSelDay, onPickDay, onOpen, onNew, onChipDown, dropDate }: {
-  days: string[]; cursor: string; refDate: string; byDay: Map<string, CalEvent[]>; phone: boolean; selDay: string; setSelDay: (d: string) => void
+function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSelDay, onPickDay, onOpen, onNew, onChipDown, dropDate }: {
+  days: string[]; cursor: string; refDate: string; byDay: Map<string, CalEvent[]>; phone: boolean; compact: boolean; selDay: string; setSelDay: (d: string) => void
   onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void; onNew: (d: string) => void; onChipDown: (e: RPointerEvent, ev: CalEvent) => void; dropDate?: string
 }) {
   const [ref, size] = useSize<HTMLDivElement>()
@@ -490,35 +512,51 @@ function MonthView({ days, cursor, refDate, byDay, phone, selDay, setSelDay, onP
   const cellH = size.h ? (size.h - 26) / rows : 90
   // at most 3 items a day keeps the month readable; the rest sit behind "+N more"
   const fit = Math.min(3, Math.max(0, Math.floor((cellH - 28) / 20)))
+  // tablets: up to 2 text lines in a cell when there is room, phones: dots only
+  const lines = phone ? 0 : Math.min(2, Math.max(0, Math.floor((cellH - 34) / 16)))
   const sel = byDay.get(selDay) ?? []
   return (
-    <div className={`mv ${phone ? 'mv-phone' : ''}`}>
+    <div className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''}`}>
       <div className="mv-grid" ref={ref}>
         <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
           <div className="mv-row" key={r}>
             {days.slice(r * 7, r * 7 + 7).map((d) => {
               const list = byDay.get(d) ?? []
+              const cls = `mv-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === refDate ? 'today' : ''} ${compact && d === selDay ? 'sel' : ''} ${dropDate === d ? 'drop' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`
+              if (compact) {
+                const shown = lines ? (list.length > lines ? lines - 1 : lines) : 0
+                return (
+                  <button key={d} type="button" data-date={d} className={cls} aria-pressed={d === selDay}
+                    aria-label={`${nice(d, true)}, ${list.length ? `${list.length} ${list.length === 1 ? 'event' : 'events'}` : 'nothing planned'}`}
+                    onClick={() => (d === selDay ? onPickDay(d) : setSelDay(d))}>
+                    <span className="mv-num">{Number(d.slice(8))}</span>
+                    {lines ? (
+                      <span className="mv-lines">
+                        {list.slice(0, shown).map((ev) => <span key={ev.key} className={`mv-line ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}>{ev.title}</span>)}
+                        {list.length > shown && <span className="mv-plus">+{list.length - shown}</span>}
+                      </span>
+                    ) : (
+                      <span className="mv-dots">{list.slice(0, 2).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}</span>
+                    )}
+                  </button>
+                )
+              }
               const show = list.length > fit ? Math.max(0, fit - 1) : fit
               return (
-                <div key={d} data-date={d} className={`mv-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === refDate ? 'today' : ''} ${phone && d === selDay ? 'sel' : ''} ${dropDate === d ? 'drop' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`}
-                  onClick={() => (phone ? setSelDay(d) : undefined)} onDoubleClick={() => !phone && onNew(d)}>
-                  <button className="mv-num" onClick={(e) => { e.stopPropagation(); phone && d !== selDay ? setSelDay(d) : onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
-                  {phone ? (
-                    <span className="mv-bars">{list.slice(0, 4).map((ev) => <i key={ev.key} style={{ background: ev.color }} className={ev.done ? 'done' : ''} />)}</span>
-                  ) : (
-                    <div className="mv-list">
-                      {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
-                      {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>+{list.length - show} more</button>}
-                    </div>
-                  )}
+                <div key={d} data-date={d} className={cls} onDoubleClick={() => onNew(d)}>
+                  <button className="mv-num" onClick={(e) => { e.stopPropagation(); onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
+                  <div className="mv-list">
+                    {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
+                    {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>+{list.length - show} more</button>}
+                  </div>
                 </div>
               )
             })}
           </div>
         ))}
       </div>
-      {phone && (
+      {compact && (
         <div className="mv-day">
           <div className="mv-day-head"><b>{nice(selDay, true)}</b><span className="spacer" /><button className="btn ghost sm" onClick={() => onNew(selDay)}><IconText name="plus" size={16}>Add</IconText></button><button className="btn ghost sm" onClick={() => onPickDay(selDay)}>Day view</button></div>
           {sel.length ? <ul className="ag-list">{sel.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul> : <p className="muted small">Nothing planned. Tap Add to plan something.</p>}
