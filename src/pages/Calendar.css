@@ -581,3 +581,35 @@
 .mv-day-head { background: inherit; background: var(--panel, var(--bg)); }
 .ev, .chip-ev:not(.compact) { border-left-color: color-mix(in srgb, var(--c) 35%, var(--line-2)); }
 .ev.ev-overdue, .chip-ev.ev-overdue:not(.compact) { border-left-color: var(--bad); }
+
+/* =====================================================================
+   Round 5: fade only text that overflows, roomier month, small-phone fits
+   ===================================================================== */
+.ev b { flex: 1 1 auto; min-width: 0; }
+.ev.short b, .tg-tight .ev.short b { -webkit-mask-image: none; mask-image: none; }
+.ev.short b.clip, .tg-tight .ev.short b.clip { -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent); mask-image: linear-gradient(90deg, #000 80%, transparent); }
+.ev.short .ev-t { flex: none; padding-left: 6px; font-size: 12px; text-overflow: clip; }
+.mv-line { -webkit-mask-image: none; mask-image: none; }
+.mv-line.clip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+/* desktop month: roomier slots, 18px chips, clip + overflow-only fade instead of an ellipsis */
+.mv:not(.mv-compact) .mv-cell { padding: 2px 4px 2px; gap: 1px; }
+.mv:not(.mv-compact) .mv-num { min-height: 22px; line-height: 22px; padding-top: 0; padding-bottom: 0; }
+.mv:not(.mv-compact) .mv-list { gap: 1px; }
+.mv-list .chip-ev.compact { height: 18px; min-height: 18px; line-height: 18px; font-size: 13px; }
+.mv-list .more-link { min-height: 18px; line-height: 18px; }
+.chip-ev.compact span { text-overflow: clip; }
+.chip-ev.compact span.clip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+/* up to 3 lines in taller 2-line blocks */
+.tg-tight .ev.tall:not(.short) b { -webkit-line-clamp: 3; line-clamp: 3; }
+/* now label: no AM/PM, never clipped */
+.tg-hours .tg-now { right: 2px; font-size: 11px; white-space: nowrap; padding: 0 1px; }
+/* small phones: shorter month rows so the day list fits under the grid */
+@media (max-width: 360px) {
+  .mv-phone .mv-grid { grid-template-rows: 22px repeat(6, 36px); }
+  .mv-phone .mv-row, .mv-phone .mv-cell { min-height: 36px; height: 36px; }
+  .mv-phone .mv-num { width: 24px; height: 24px; min-height: 24px; min-width: 24px; font-size: 13px; }
+  .mv-phone .mv-dots { gap: 3px; min-height: 4px; }
+  .mv-phone .mv-dot { width: 4px; height: 4px; }
+  .mv-phone .mv-cell { padding: 2px 1px 1px; gap: 0; }
+}
+@media (max-width: 360px) { .mv-phone .mv-day-head { min-height: 32px; } .mv-phone .mv-day .ag-row { padding-top: 6px; padding-bottom: 6px; } }

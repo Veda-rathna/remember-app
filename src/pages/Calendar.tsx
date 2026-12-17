@@ -39,6 +39,11 @@ function useNow() {
   useEffect(() => { const h = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(h) }, [])
   return now
 }
+/** Marks text that really overflows its box, so only that text fades (see .clip in Calendar.css). */
+function markClips(root: HTMLElement | null) {
+  root?.querySelectorAll<HTMLElement>('.ev.short b, .mv-line, .chip-ev span').forEach((n) => n.classList.toggle('clip', n.scrollWidth > n.clientWidth + 1))
+}
+
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -434,6 +439,8 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   onEventDown: (e: RPointerEvent, ev: CalEvent, resize?: boolean) => void; onCreateDown: (e: RPointerEvent, d: string) => void; onAllDayDown: (e: RPointerEvent, ev: CalEvent) => void
 }) {
   const [scrollRef, size] = useSize<HTMLDivElement>()
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => markClips(rootRef.current))
   const coarse = useMedia('(pointer: coarse)')
   const dayEvents = days.flatMap((d) => byDay.get(d) ?? [])
   const [lo, hi] = hourRange(dayEvents, full)
@@ -453,13 +460,14 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   const colW = size.w ? (size.w - (phone ? 40 : 52)) / days.length : 200
   const cap = colW < 120 ? 1 : 2
   const week = days.length > 3
-  const minH = coarse || phone ? 40 : 16
+  const minH = Math.min(coarse || phone ? 40 : 16, Math.max(12, 60 * ppm - 2))
+  const sparse = 60 * ppm < 26
   const tight = colW < 140
   const showNow = days.includes(refDate) && nowMin >= lo * 60 && nowMin <= hi * 60
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
   return (
-    <div className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''} ${size.w && tight ? 'tg-tight' : ''}`} style={style}>
+    <div ref={rootRef} className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''} ${size.w && tight ? 'tg-tight' : ''}`} style={style}>
       <div className="tg-head">
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
@@ -486,8 +494,8 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
       <div className={`tg-scroll ${totalH > size.h + 2 ? 'scrolls' : ''}`} ref={scrollRef}>
         <div className="tg-body" style={{ height: totalH }}>
           <div className="tg-hours">
-            {Array.from({ length: hi - lo }, (_, i) => lo + i).map((h) => <span key={h} style={{ top: (h - lo) * 60 * ppm }}>{h === lo || (showNow && Math.abs(h * 60 - nowMin) * ppm < 16) ? '' : labelHour(h)}</span>)}
-            {showNow && <span className="tg-now" style={{ top: (nowMin - lo * 60) * ppm }}>{labelTime(nowMin)}</span>}
+            {Array.from({ length: hi - lo }, (_, i) => lo + i).map((h) => <span key={h} style={{ top: (h - lo) * 60 * ppm }}>{h === lo || (sparse && (h - lo) % 2 === 1) || (showNow && Math.abs(h * 60 - nowMin) * ppm < 12) ? '' : labelHour(h)}</span>)}
+            {showNow && <span className="tg-now" style={{ top: (nowMin - lo * 60) * ppm }}>{labelTime(nowMin).replace(/\s?[AP]M$/i, '')}</span>}
           </div>
           <div className="tg-cols">
             {days.map((d) => {
@@ -501,12 +509,13 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                     const dragging = drag?.moved && (drag.taskId ?? drag.habitId) === ev.refId && (drag.fromDate === ev.date || !!drag.habitId)
                     const h = Math.max(minH, (ev.end! - ev.start!) * ppm - 2)
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${extra ? 'has-more' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
-                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${h >= 48 ? 'tall' : ''} ${extra ? 'has-more' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
+                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
                         <b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
-                        {(tight ? h >= 52 : h >= 40) && <span>{tight ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
+                        {h < 36 && days.length === 1 && <span className="ev-t">{labelTime(ev.start!)}</span>}
+                        {(tight ? h >= 72 : h >= 40) && <span>{tight ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
                         {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
@@ -578,16 +587,18 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void; onNew: (d: string) => void; onChipDown: (e: RPointerEvent, ev: CalEvent) => void; dropDate?: string
 }) {
   const [ref, size] = useSize<HTMLDivElement>()
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => markClips(rootRef.current))
   const month = cursor.slice(0, 7)
   const rows = 6
   const cellH = size.h ? (size.h - 26) / rows : 90
-  // 21px slots under the day number (30px): at most 2 chips (3 in cells 110px and taller), then "+n more",
-  // and never more than fits, so nothing spills past the cell.
-  const maxChips = cellH >= 110 ? 3 : 2
-  const slots = Math.max(0, Math.floor((cellH - 30) / 21))
+  // 19px slots (18px chip + 1px gap) under the 24px day-number row: up to 4 chips in cells 105px and taller
+  // (3 in 85px+, else 2), then "+n more", and never more than fits, so nothing spills past the cell.
+  const maxChips = cellH >= 105 ? 4 : cellH >= 85 ? 3 : 2
+  const slots = Math.max(0, Math.floor((cellH - 26) / 19))
   const fitFor = (n: number) => (n <= Math.min(maxChips, slots) ? n : Math.max(0, Math.min(maxChips, slots - 1)))
   // tablets: up to 2 text lines (17px) in a cell when there is room, phones: dots only
-  const lines = phone ? 0 : Math.min(3, Math.max(0, Math.floor((cellH - 30) / 17)))
+  const lines = phone ? 0 : Math.min(3, Math.max(0, Math.floor((cellH - 28) / 17)))
   const fitLines = (n: number) => (n <= Math.min(2, lines) ? n : Math.max(0, Math.min(2, lines - 1)))
   const sel = byDay.get(selDay) ?? []
   // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
@@ -596,7 +607,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const cellW = size.w / 7
   const moreLabel = (n: number) => (cellW && cellW < 90 ? `+${n}` : `+${n} more`)
   return (
-    <div className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
+    <div ref={rootRef} className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
       <div className="mv-grid" ref={ref}>
         <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
