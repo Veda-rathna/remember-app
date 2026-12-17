@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import { TIPS } from '../tips'
 import { withDragPush } from '../lib/pushes'
 import { offerAfterPush } from '../PushOffer'
-import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask } from '../ui'
+import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, type LineName, ask, appZoom } from '../ui'
 import { TaskForm } from './Tasks'
 import { WorkloadMeter } from '../WorkloadMeter'
 import { visibleAreas } from '../lib/areas'
@@ -168,7 +168,7 @@ export default function CalendarPage() {
     const date = el.dataset.date!
     if (el.dataset.tg && grid.current) {
       const r = el.getBoundingClientRect()
-      const raw = grid.current.lo * 60 + (y - r.top) / grid.current.ppm - dr.grab
+      const raw = grid.current.lo * 60 + (y - r.top) / (grid.current.ppm * appZoom()) - dr.grab
       return { date, min: clamp(snap(raw), 0, 24 * 60 - SNAP) }
     }
     return { date, min: dr.timed && dr.mode !== 'chip' ? undefined : undefined }
@@ -184,7 +184,7 @@ export default function CalendarPage() {
         const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
         if (col) {
           const r = col.getBoundingClientRect()
-          const end = snap(grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm)
+          const end = snap(grid.current.lo * 60 + (e.clientY - r.top) / (grid.current.ppm * appZoom()))
           next.dur = clamp(end - dr.anchorMin!, SNAP, 24 * 60 - dr.anchorMin!)
           next.target = { date: dr.colDate, min: dr.anchorMin }
         }
@@ -192,7 +192,7 @@ export default function CalendarPage() {
         const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
         if (col) {
           const r = col.getBoundingClientRect()
-          const m = clamp(snap(grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm), 0, 24 * 60)
+          const m = clamp(snap(grid.current.lo * 60 + (e.clientY - r.top) / (grid.current.ppm * appZoom())), 0, 24 * 60)
           const a = Math.min(m, dr.anchorMin!), b = Math.max(m, dr.anchorMin!)
           next.target = { date: dr.colDate, min: a }
           next.dur = Math.max(SNAP, b - a)
@@ -238,7 +238,7 @@ export default function CalendarPage() {
     let grab = 0
     if (isTimed(ev) && grid.current && !resize) {
       const col = (e.currentTarget as HTMLElement).closest<HTMLElement>('.tg-col')
-      if (col) grab = clamp(grid.current.lo * 60 + (e.clientY - col.getBoundingClientRect().top) / grid.current.ppm - ev.start!, 0, ev.end! - ev.start!)
+      if (col) grab = clamp(grid.current.lo * 60 + (e.clientY - col.getBoundingClientRect().top) / (grid.current.ppm * appZoom()) - ev.start!, 0, ev.end! - ev.start!)
     }
     begin(e, { mode: resize ? 'resize' : 'move', taskId: t?.id, habitId: hb?.id, fromDate: ev.date, dur: (ev.end ?? 0) - (ev.start ?? 0) || 60, grab: snap(grab), label: ev.title, color: ev.color,
       anchorMin: ev.start, colDate: ev.date, timed: isTimed(ev) })
@@ -251,7 +251,7 @@ export default function CalendarPage() {
   const startCreate = (e: RPointerEvent, date: string) => {
     if (!grid.current || (e.target as HTMLElement).closest('[data-ev]')) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const m = clamp(Math.floor((grid.current.lo * 60 + (e.clientY - r.top) / grid.current.ppm) / SNAP) * SNAP, 0, 24 * 60 - SNAP)
+    const m = clamp(Math.floor((grid.current.lo * 60 + (e.clientY - r.top) / (grid.current.ppm * appZoom())) / SNAP) * SNAP, 0, 24 * 60 - SNAP)
     begin(e, { mode: 'create', dur: SNAP, grab: 0, label: 'New', color: KIND_COLOR.task, anchorMin: m, colDate: date, target: { date, min: m }, timed: true })
   }
 
@@ -340,7 +340,7 @@ export default function CalendarPage() {
       </section>
 
       {drag?.moved && (drag.mode === 'chip' || drag.target?.min === undefined || !drag.timed) && drag.mode !== 'resize' && drag.mode !== 'create' && (
-        <div className="drag-ghost" style={{ left: drag.x + 12, top: drag.y + 8, ['--c' as string]: drag.color } as CSSProperties}>
+        <div className="drag-ghost" style={{ left: drag.x / appZoom() + 12, top: drag.y / appZoom() + 8, ['--c' as string]: drag.color } as CSSProperties}>
           {drag.label}{drag.target && <small>{nice(drag.target.date)}{drag.target.min !== undefined ? ` · ${labelTime(drag.target.min)}` : ''}</small>}
         </div>
       )}

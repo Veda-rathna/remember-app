@@ -4,6 +4,7 @@ import { checkReading, dailyUsage, latestReading, maintInfo, uid } from '../lib/
 import { TEMPLATES } from '../lib/store'
 import type { Asset, AssetType, MeterUnit, Schedule } from '../lib/types'
 import { CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
+import { SubNav } from '../subnav'
 import { TaskForm } from './Tasks'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import Renewals, { AssetRenewals } from './Renewals'
@@ -324,11 +325,7 @@ export default function Assets() {
 
   const tabs = (
     <div className="toolbar">
-      <div className="tabs" role="tablist">
-        {([['assets', 'Assets'], ['renewals', 'Renewals']] as const).map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={tab === v} className={tab === v ? 'tab on' : 'tab'} onClick={() => setTab(v)}>{l}</button>
-        ))}
-      </div>
+      <SubNav label="Assets sections" value={tab} onChange={setTab} items={[['assets', 'Assets'], ['renewals', 'Renewals']] as const} />
     </div>
   )
   if (tab === 'renewals') return <div className="page">{tabs}<div className="fade-in"><Renewals hlId={focus} /></div></div>

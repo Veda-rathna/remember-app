@@ -8,7 +8,7 @@
 .daybars { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding-top: 8px; }
 .daybars span { flex: 1; background: linear-gradient(var(--brand), rgba(var(--accent-rgb), .35)); min-height: 1px; transition: height .8s var(--ease); }
 .daybars span.zero { background: var(--line); }
-.daybar-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: var(--cond); margin-top: 4px; }
+.daybar-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--cond); margin-top: 4px; }
 .goal-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .goal { --bk: var(--gc); background: var(--brackets), var(--panel); display: grid; gap: 12px; }
 .goal .ring-val { stroke: var(--gc); }
@@ -99,7 +99,7 @@ button.owed-entry:hover { background: rgba(255, 255, 255, .04); }
 .group-detail .card > .btn.sm { margin-top: 10px; }
 .trade-filter { margin: 4px 0 10px; }
 .trade-row .row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.side-tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+.side-tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
 .side-tag.long { color: var(--ok); } .side-tag.short { color: var(--bad); } .side-tag.open { color: var(--accent); }
 .trade-pnl { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
 .trade-pnl b { font-weight: 600; }
@@ -111,7 +111,7 @@ button.owed-entry:hover { background: rgba(255, 255, 255, .04); }
 .pnl-half i { display: block; width: min(100%, 28px); min-height: 2px; }
 .pnl-half.up i { background: var(--ok); border-radius: 4px 4px 0 0; }
 .pnl-half.down i { background: var(--bad); border-radius: 0 0 4px 4px; }
-.pnl-label { text-align: center; font-size: 11px; color: var(--muted); padding-top: 4px; }
+.pnl-label { text-align: center; font-size: 12px; color: var(--muted); padding-top: 4px; }
 @media (max-width: 599px) {
   .owed-entry, .owed-entry.static { grid-template-columns: 64px 1fr auto; font-size: 13px; }
   .owed-entry.static { grid-template-columns: 64px 1fr auto auto; }

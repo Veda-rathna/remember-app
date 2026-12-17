@@ -6,7 +6,7 @@
 .nw-line { fill: none; stroke: #8c9bff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .nw-dot { fill: #8c9bff; }
 .nw-dot.now { fill: #8c9bff; stroke: #0e0e10; stroke-width: 2; }
-.nw-lbl { fill: #8a8a94; font-size: 11px; }
+.nw-lbl { fill: #8a8a94; font-size: 12px; }
 .nw-lbl.now { fill: #e8e8ec; }
 .nw-list { list-style: none; margin: 0; padding: 4px 12px; display: grid; }
 .nw-row { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid #ffffff0d; }

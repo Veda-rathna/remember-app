@@ -15,7 +15,7 @@
 /* seven tabs fit a phone */
 @media (max-width: 899px) {
   .nav { left: 6px; right: 6px; padding: 4px; }
-  .nav-btn { font-size: 10px; letter-spacing: 0; gap: 4px; min-height: 54px; padding: 6px 0; }
+  .nav-btn { font-size: 12px; letter-spacing: 0; gap: 4px; min-height: 54px; padding: 6px 0; }
   .nav-btn .line-icon { width: 21px; height: 21px; }
 }
 
@@ -25,7 +25,7 @@
 @keyframes skel { to { background-position: -200% 0; } }
 
 small.up { color: var(--ok); } small.down { color: var(--bad); }
-.stat small { font-size: 12.5px; }
+.stat small { font-size: 13px; }
 .stat-n small { font-size: 16px; color: var(--muted); }
 .grid3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 620px) { .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -83,7 +83,7 @@ small.up { color: var(--ok); } small.down { color: var(--bad); }
 .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .setting-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .setting-text { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; min-width: 0; }
-.setting-text small { font-size: 13.5px; line-height: 1.45; }
+.setting-text small { font-size: 13px; line-height: 1.45; }
 .time-toggle { display: flex; align-items: center; gap: 10px; }
 .time-toggle input[type=time] { flex: 1; }
 .time-toggle input:disabled { opacity: .4; }

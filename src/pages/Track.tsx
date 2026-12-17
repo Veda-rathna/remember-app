@@ -12,6 +12,7 @@ import { moveTask } from '../lib/taskflow'
 import { offerAfterPush } from '../PushOffer'
 import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
+import { SubNav } from '../subnav'
 import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
 import { AreaDot, AreaSelect } from '../AreaBits'
@@ -304,11 +305,8 @@ export default function Track() {
   return (
     <div className="page">
       <div className="toolbar">
-        <div className="tabs scroll-x" role="tablist">
-          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance'], ['insights', 'Insights']] as const).map(([v, l]) => (
-            <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
-          ))}
-        </div>
+        <SubNav label="Track sections" value={view} onChange={setView} show={{ phone: 3, tablet: 6, wide: 6 }}
+          items={[['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance'], ['insights', 'Insights']] as const} />
       </div>
       <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : view === 'balance' ? <Suspense fallback={null}><Balance /></Suspense> : view === 'insights' ? <Suspense fallback={null}><Insights onBalance={() => setView('balance')} /></Suspense> : <ReviewView />}</div>
     </div>

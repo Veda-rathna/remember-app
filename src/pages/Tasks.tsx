@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
 import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
+import { CatDot, CategorySelect, Empty, Field, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, ask } from '../ui'
+import { SubNav } from '../subnav'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import TaskBlockers from './TaskBlockers'
@@ -191,8 +192,6 @@ export default function Tasks() {
   const [tag, setTag] = useState<string | undefined>()
   const tags = allTags(state)
   const [tab, setTab] = useState<TaskTab>(focus === 'plans' ? 'plans' : focus === 'inbox' ? 'inbox' : 'active')
-  const tabsRef = useRef<HTMLDivElement>(null)
-  useScrollEdges(tabsRef, tab)
   const [importing, setImporting] = useState(false)
   const [fromTpl, setFromTpl] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -232,11 +231,8 @@ export default function Tasks() {
     <div className="page">
       {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
-        <div className="tabs scroll-x" role="tablist" aria-label="Task lists" ref={tabsRef}>
-          {TASK_TABS.map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}{(x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : 0) > 0 && <span className="inb-count">{x === 'inbox' ? inboxCount(state.tasks) : waitingCount(state.tasks)}</span>}</button>
-          ))}
-        </div>
+        <SubNav label="Task lists" value={tab} onChange={setTab} show={{ phone: 3, tablet: 4, wide: 7 }}
+          items={TASK_TABS.map((x) => [x, x[0].toUpperCase() + x.slice(1), x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : undefined] as const)} />
         {tab !== 'plans' && <>
           <input className="search" type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
           <CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" />

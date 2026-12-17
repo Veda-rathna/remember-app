@@ -10,7 +10,7 @@ import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, remove
 import { FocusProvider } from './focusTimer'
 import { PENDING_URL_KEY, URL_ACTIONS } from './lib/urlActions'
 import { shouldShowGuide } from './lib/guide'
-import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
+import { AppCtx, Layer, LineIcon, useDialog, useMedia, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 import { LazyQuickAdd, QuickModal } from './QuickLazy'
@@ -90,6 +90,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [modal, setModal] = useState<ShellModal | null>(start.view === 'today' ? { kind: 'today' } : null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
+  // phones: the round add button shrinks to its icon while scrolling down, and grows back on the way up
+  const [fabMini, setFabMini] = useState(false)
   // the first-run guide: shown by itself after sign-up, or on request from Settings
   const [guideAsked, setGuideAsked] = useState(false)
   const [guideHidden, setGuideHidden] = useState(false)
@@ -286,6 +288,21 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => clearTimeout(t)
   }, [ready])
 
+  useEffect(() => {
+    setFabMini(false)
+    const m = document.querySelector<HTMLElement>('.app-main')
+    if (!m) return
+    let last = m.scrollTop
+    const onScroll = () => {
+      const y = m.scrollTop
+      if (Math.abs(y - last) < 6) return
+      setFabMini(y > last && y > 64)
+      last = y
+    }
+    m.addEventListener('scroll', onScroll, { passive: true })
+    return () => m.removeEventListener('scroll', onScroll)
+  }, [ready, tab])
+
   if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush, pending)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
@@ -333,7 +350,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
           </main>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
-          {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
+          {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''} ${fabMini ? 'fab-mini' : ''}`} aria-label={addLabel} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
@@ -418,14 +435,4 @@ export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?
 }
 
 /** True on screens wide enough to keep the right panel open beside the page. */
-function useWide() {
-  const q = '(min-width: 1200px)'
-  const [wide, setWide] = useState(() => matchMedia(q).matches)
-  useEffect(() => {
-    const m = matchMedia(q)
-    const h = () => setWide(m.matches)
-    m.addEventListener('change', h)
-    return () => m.removeEventListener('change', h)
-  }, [])
-  return wide
-}
+const useWide = () => useMedia('(min-width: 1200px)')

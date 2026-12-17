@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -12,7 +12,8 @@ import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
 const NetWorthView = lazy(() => import('./NetWorth'))
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
+import { SubNav } from '../subnav'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -278,7 +279,7 @@ function SuggestBudgets({ onClose }: { onClose: () => void }) {
 /* ---------- Page ---------- */
 
 type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['networth', 'Net worth'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['expenses', 'Expenses'], ['budgets', 'Budgets'], ['bills', 'Bills'], ['subs', 'Subscriptions'], ['income', 'Income'], ['goals', 'Savings'], ['networth', 'Net worth'], ['report', 'Report'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -372,15 +373,12 @@ export default function Money() {
   const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
-  const tabsRef = useRef<HTMLDivElement>(null)
-  useScrollEdges(tabsRef, view)
 
   return (
     <div className="page">
       <div className="toolbar sticky-tools">
-        <div className="tabs scroll-x" role="tablist" aria-label="Money sections" ref={tabsRef}>
-          {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }}>{l}</button>)}
-        </div>
+        <SubNav items={VIEWS} value={view} label="Money sections" show={{ phone: 3, tablet: 5, wide: 7 }}
+          onChange={(v) => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }} />
       </div>
 
       <div key={view} className="fade-in">

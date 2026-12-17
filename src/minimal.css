@@ -68,7 +68,7 @@ button { -webkit-tap-highlight-color: transparent; }
   font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; transition: color .15s, background .15s; }
 .side-item:hover { color: var(--ink); }
 .side-item.on { background: var(--panel-2); color: var(--ink); }
-.side-item kbd { margin-left: auto; font: 500 11px var(--sans); color: var(--faint); border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 6px; }
+.side-item kbd { margin-left: auto; font: 500 12px var(--sans); color: var(--faint); border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 6px; }
 .side-group { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .side-label { display: flex; align-items: center; justify-content: space-between; margin: 24px 12px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .side-pins { display: flex; flex-direction: column; gap: 2px; }
@@ -89,7 +89,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .bell { width: 40px; height: 40px; border: none; border-radius: 999px; background: none; color: var(--muted); display: grid; place-items: center; position: relative; cursor: pointer; }
 .bell:hover { background: var(--panel-2); color: var(--ink); animation: none; }
 .badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--brand-ink);
-  font: 600 11px/18px var(--sans); letter-spacing: 0; text-align: center; }
+  font: 600 12px/18px var(--sans); letter-spacing: 0; text-align: center; }
 .sync-chip { font-size: 12px; color: var(--muted); background: var(--panel-2); border: none; border-radius: 999px; padding: 4px 10px; }
 .add-btn { margin-left: 4px; }
 /* the sidebar has Search from 900px up, so the header keeps it only on phones */
@@ -251,7 +251,6 @@ select option { background: #151518; }
 .tabs { border: none; gap: 6px; -webkit-mask: none; mask: none; padding: 0; }
 .tab { border-radius: 999px; min-height: 36px; padding: 6px 14px; font-family: var(--sans); font-weight: 500; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--muted); background: var(--panel); }
 .tab:hover { color: var(--ink); }
-.tab.on { background: var(--ink); color: #000; box-shadow: none; }
 .seg-btn, .cat-chip { border-radius: 999px; border: 1px solid var(--line-2); min-height: 36px; }
 .seg-btn:hover { border-color: rgba(255, 255, 255, .3); }
 .seg-btn.on { background: rgba(255, 255, 255, .12); border-color: transparent; color: var(--ink); }
@@ -347,7 +346,7 @@ select option { background: #151518; }
   .add-btn { display: none; }
   .tabbar { display: flex; padding: 4px 2px calc(2px + env(safe-area-inset-bottom)); background: var(--bg); }
   .tb { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; justify-content: center; border: none; background: none;
-    color: var(--faint); font: 500 11px var(--sans); cursor: pointer; }
+    color: var(--faint); font: 500 12px var(--sans); cursor: pointer; }
   .tb.on { color: var(--ink); }
   .fab { display: flex; position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; height: 48px; min-width: 48px; padding: 0 18px 0 14px; justify-content: center;
     gap: 6px; border-radius: 999px; background: var(--accent); color: var(--brand-ink); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .8); border: none; font: 600 15px var(--sans); }
@@ -425,7 +424,7 @@ select option { background: #151518; }
 .fld-step:disabled { opacity: .35; cursor: default; }
 .fld-x { width: 28px; height: 28px; margin-right: 0; }
 .fld-step + .fld-step { margin-left: -2px; }
-.fld-unit { flex: none; padding: 0 6px 0 2px; color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.fld-unit { flex: none; padding: 0 6px 0 2px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .fld-unit.pre { padding: 0 0 0 12px; font-size: 15px; }
 .fld-unit.pre + input { padding-left: 6px; }
 .fld.num { width: auto; display: inline-flex; }
@@ -447,8 +446,8 @@ select option { background: #151518; }
 .fld-grab { width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--line-2); }
 .fld-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .fld-head b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fld-label { margin: 8px 0 6px; font-size: 12.5px; color: var(--muted); }
-.fld-tip { margin: 10px 0 0; font-size: 12.5px; color: var(--faint); }
+.fld-label { margin: 8px 0 6px; font-size: 13px; color: var(--muted); }
+.fld-tip { margin: 10px 0 0; font-size: 13px; color: var(--faint); }
 .fld-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .seg-2 { display: inline-flex; padding: 2px; background: #101012; border-radius: 8px; }
 .seg-2 button { min-width: 48px; min-height: 34px; padding: 0 10px; border: none; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
@@ -456,7 +455,7 @@ select option { background: #151518; }
 .tp-grid, .dp-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .dp-chips { grid-template-columns: repeat(4, 1fr); }
 .tp-grid button, .dp-chips button, .dp-grid button { min-height: 40px; padding: 0; border: none; border-radius: 8px; background: #101012; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
-.dp-chips button { padding: 0 6px; font-size: 13.5px; white-space: nowrap; }
+.dp-chips button { padding: 0 6px; font-size: 13px; white-space: nowrap; }
 .tp-grid button:hover, .dp-chips button:hover, .dp-grid button:hover:not(:disabled) { background: var(--panel-2); }
 .tp-grid button.on, .dp-chips button.on, .dp-grid button.on { background: var(--accent); color: var(--brand-ink); font-weight: 600; }
 .dp-chips.quick { margin-bottom: 10px; }
@@ -586,7 +585,7 @@ select option { background: #151518; }
 @media (max-width: 599px) {
   .tabbar .tb.tb-extra { display: none; }
   .tabbar .tb.tb-more { display: flex; }
-  .tabbar .tb { font-size: 11.5px; }
+  .tabbar .tb { font-size: 12px; }
 }
 .more-sheet .more-item { min-height: 64px; }
 .more-sheet .more-item.on { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }

@@ -5,6 +5,7 @@ import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
 import { Empty, Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
 import { ColorInput, Select } from '../inputs'
+import { MoreMenu } from '../popover'
 import { ExcelModal, PdfModal } from './ExportModals'
 import { TemplateSettings } from './Templates'
 import { AreaSettings } from '../AreaBits'
@@ -19,31 +20,38 @@ function Notifications() {
     n.snoozedUntil = new Date(Date.now() + hours * 3600e3).toISOString()
     n.read = false
   })
+  const markRead = (id: string) => update((d) => { d.notifications.find((x) => x.id === id)!.read = true })
+  const openItem = (n: (typeof list)[number]) => {
+    markRead(n.id)
+    const kind = n.ref.kind
+    const focus = kind === 'maintenance' ? state.schedules.find((s) => s.id === n.ref.id)?.assetId : n.ref.id
+    go(kind === 'backup' ? 'settings' : kind === 'task' ? 'tasks' : kind === 'subscription' || kind === 'income' || kind === 'budget' ? 'money' : 'assets', focus)
+  }
+  const shown = list.slice(0, 60)
+  const groups = [['New', shown.filter((n) => !n.read)], ['Earlier', shown.filter((n) => n.read)]] as const
+  let k = 0
   return (
     <section>
-      {list.length === 0 ? <Empty place="notifications" /> : (
-        <ul className="list">
-          {list.slice(0, 60).map((n, k) => (
-            <li key={n.id} className={`row ${n.read ? 'read' : 'unread'} enter`} style={stagger(k)}>
-              <span className="row-icon" aria-hidden><LineIcon name={n.read ? 'check' : 'bell'} size={20} /></span>
-              <button className="row-main linklike" onClick={() => {
-                update((d) => { d.notifications.find((x) => x.id === n.id)!.read = true })
-                const kind = n.ref.kind
-                const focus = kind === 'maintenance' ? state.schedules.find((s) => s.id === n.ref.id)?.assetId : n.ref.id
-                go(kind === 'backup' ? 'settings' : kind === 'task' ? 'tasks' : kind === 'subscription' || kind === 'income' || kind === 'budget' ? 'money' : 'assets', focus)
-              }}>
-                <span className="row-title">{n.title}</span>
-                <span className="row-sub">{n.body}{n.createdAt.slice(0, 10) !== today() ? ` · ${relative(n.createdAt.slice(0, 10))}` : ''}</span>
-              </button>
-              <span className="row-actions">
-                <button className="btn ghost sm" onClick={() => snooze(n.id, 1)}>1 hour</button>
-                <button className="btn ghost sm" onClick={() => snooze(n.id, 24)}>Tomorrow</button>
-                {!n.read && <button className="btn ghost sm" onClick={() => update((d) => { d.notifications.find((x) => x.id === n.id)!.read = true })}>Read</button>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {list.length === 0 ? <Empty place="notifications" /> : groups.map(([title, items]) => items.length > 0 && (
+        <div key={title} className="notif-group">
+          <h2 className="section-title">{title}</h2>
+          <ul className="list">
+            {items.map((n) => (
+              <li key={n.id} className={`row notif-row ${n.read ? 'read' : 'unread'} enter`} style={stagger(k++)} onClick={() => openItem(n)}>
+                <button type="button" className="row-main linklike">
+                  <span className="row-title">{!n.read && <><span className="notif-dot" aria-hidden="true" /><span className="sr-only">Unread: </span></>}{n.title}</span>
+                  <span className="row-sub">{n.body}{n.createdAt.slice(0, 10) !== today() ? ` · ${relative(n.createdAt.slice(0, 10))}` : ''}</span>
+                </button>
+                <MoreMenu label={`More for ${n.title}`} items={[
+                  { label: 'Snooze 1 hour', icon: 'clock', onClick: () => snooze(n.id, 1) },
+                  { label: 'Snooze until tomorrow', icon: 'calendar', onClick: () => snooze(n.id, 24) },
+                  { label: 'Mark read', icon: 'check', onClick: () => markRead(n.id), hidden: n.read },
+                ]} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }
@@ -158,10 +166,10 @@ export function Settings() {
 /** Notifications page, opened from the bell. */
 export function NotificationsPage() {
   const { state, update } = useApp()
-  const unread = visibleNotifications(state.notifications, new Date().toISOString()).some((n) => !n.read)
+  const unread = visibleNotifications(state.notifications, new Date().toISOString()).filter((n) => !n.read).length
   return (
     <div className="page">
-      {unread && <div className="toolbar"><span className="spacer" />
+      {unread > 0 && <div className="toolbar notif-tools"><span className="notif-count">{unread} unread</span><span className="spacer" />
         <button className="btn ghost sm" onClick={() => update((d) => d.notifications.forEach((n) => { n.read = true }))}>Mark all read</button>
       </div>}
       <Notifications />

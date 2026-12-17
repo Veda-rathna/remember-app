@@ -82,6 +82,26 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * by ourselves, because that pops the on-screen keyboard over the dialog before the person has
  * even seen it. The keyboard opens only when they tap a text box.
  */
+/** True while the media query matches; follows changes (rotation, window resize). */
+export function useMedia(q: string) {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const h = () => setM(mq.matches)
+    h()
+    mq.addEventListener('change', h)
+    return () => mq.removeEventListener('change', h)
+  }, [q])
+  return m
+}
+
+/** The CSS zoom on .app (1.25 / 1.5 on very large screens, see tokens.css). Pointer and
+ * getBoundingClientRect values are in screen px; divide by this to get the app's own px. */
+export const appZoom = () => {
+  const el = typeof document !== 'undefined' ? document.querySelector('.app') : null
+  return (el && parseFloat(getComputedStyle(el).zoom)) || 1
+}
+
 export const touchOnly = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
 
 export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () => void, opts: { focusFirst?: boolean } = {}) {
@@ -431,7 +451,8 @@ export function TipHost() {
         if (current !== el || !el.isConnected || !el.dataset.tip) return
         const r = el.getBoundingClientRect()
         const below = r.top < 48
-        setTip({ text: el.dataset.tip, x: Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12), y: below ? r.bottom + 8 : r.top - 8, below, id: ++seq })
+        const z = appZoom() // the tip is zoomed like the app (tokens.css), so place it in its own px
+        setTip({ text: el.dataset.tip, x: Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12) / z, y: (below ? r.bottom + 8 : r.top - 8) / z, below, id: ++seq })
       }, delay)
     }
     const hide = () => { clearTimeout(timer); current = null; setTip(null) }
@@ -482,6 +503,7 @@ const LINE_ICONS = {
   assets: <><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
   money: <><path d="M3 7h18v10H3z" /><circle cx="12" cy="12" r="2.6" /><path d="M6 10v4M18 10v4" /></>,
   more: <><path d="M4 7h16M4 12h16M4 17h10" /></>,
+  dots: <><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></>,
   receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
