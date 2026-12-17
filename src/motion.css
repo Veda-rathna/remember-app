@@ -31,12 +31,11 @@ img, svg, video { max-width: 100%; }
 .app .top h1.title-anim { animation: title-in .28s var(--ease-out) backwards; }
 
 /* ---------- press and hover feedback ---------- */
-.btn, .icon-btn, .bell, .tab, .seg-btn, .day-btn, .swatch, .arrow, .side-menu, .sp-tabs button, .tb, .fab, .sheet-btn, .sel, .color-btn, .play-btn, .chip .icon-btn {
+.btn, .icon-btn, .bell, .tab, .seg-btn, .day-btn, .swatch, .arrow, .side-menu, .sp-tabs button, .tb, .sheet-btn, .sel, .color-btn, .play-btn, .chip .icon-btn {
   transition: transform .14s var(--ease-out), background-color .16s, border-color .16s, color .16s, opacity .16s, box-shadow .16s; }
 .btn:active:not(:disabled), .icon-btn:active:not(:disabled), .bell:active, .tab:active, .seg-btn:active, .day-btn:active, .arrow:active:not(:disabled),
 .side-menu:active, .sp-tabs button:active, .sheet-btn:active, .sel:active:not(:disabled), .swatch:active, .color-btn:active { transform: scale(.96); }
 .play-btn:active { transform: scale(.92); }
-.fab:active { transform: scale(.92); }
 .row, .alert, .side-item, .side-pin, .pick, .tile-art, .card { transition: background-color .18s, color .18s, transform .2s var(--ease-out); }
 .tile:active .tile-art { transform: scale(.97); }
 

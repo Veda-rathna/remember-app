@@ -104,8 +104,8 @@ export function TabBar({ tab }: { tab: Tab }) {
             <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
           </button>
         ))}
-        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} onClick={() => setMore(true)}>
-          <LineIcon name="more" size={22} /><span>{inMore ? extra.find((t) => t.id === tab)!.label : 'More'}</span>
+        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} aria-label={inMore ? `More, ${extra.find((t) => t.id === tab)!.label} open` : 'More'} onClick={() => setMore(true)}>
+          <LineIcon name="more" size={22} /><span>More</span>
         </button>
       </nav>
       {more && <MoreSheet tab={tab} items={extra} onPick={(t) => { setMore(false); go(t) }} onClose={() => setMore(false)} />}

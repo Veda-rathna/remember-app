@@ -10,7 +10,11 @@
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
   --h-sm: 36px; --h-md: 40px; --h-lg: 48px; --icon-btn: 40px; --row-min: 56px; --card-pad: 16px;
   --chip-h: 32px; --tab-h: 36px;
+  --fs-meta: 13px; /* row meta lines */
+  --page-x: 40px; /* the page's side padding; full-bleed strips use calc(-1 * var(--page-x)) */
 }
+@media (max-width: 899px) { :root { --page-x: 16px; } }
+@media (max-width: 359px) { :root { --page-x: 12px; } }
 @media (pointer: coarse) { :root { --h-sm: 40px; --h-md: 44px; --chip-h: 40px; --tab-h: 40px; } }
 
 /* ---------- buttons ---------- */
@@ -43,12 +47,15 @@
 
 /* ---------- SubNav (src/subnav.tsx): a row of tabs that never scrolls sideways ---------- */
 .subnav { display: flex; flex-wrap: nowrap; align-items: center; overflow: visible; max-width: 100%; min-width: 0; -webkit-mask: none; mask: none; }
-.subnav .tab { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.subnav .subnav-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.subnav .inb-count { margin: 0; }
+.subnav { position: relative; flex: 1 1 auto; }
+.subnav .tab { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.subnav .inb-count { margin: 0; padding: 0; background: none; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+/* every tab is rendered once here, invisibly, so the row can measure what fits */
+.subnav-measure { position: absolute; left: 0; top: 0; display: flex; gap: inherit; visibility: hidden; pointer-events: none; white-space: nowrap; height: 0; overflow: hidden; }
 .subnav-more { flex: none; }
 .subnav-more .line-icon { flex: none; color: var(--muted); }
 @media (max-width: 359px) { .subnav .tab { padding: 0 10px; } }
+.row-sub, .pick-sub, .tile-sub, .hit-main small, .brief-meta { font-size: var(--fs-meta); }
 
 /* ---------- menus (SubNav "More" and MoreMenu) ---------- */
 .fld-pop.menu-pop { width: auto; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); padding: 0; }
@@ -106,6 +113,22 @@ input:where(:not([type=checkbox], [type=radio], [type=range])), .sel, .fld, text
 .modal, .sheet { border-radius: var(--r-lg) var(--r-lg) 0 0; }
 @media (min-width: 700px) { .modal, .sheet { border-radius: var(--r-lg); } }
 .modal-body, .sheet-scroll { padding: var(--sp-4); }
+/* head and foot never move; only the body scrolls, so fields can never sit under the buttons */
+.modal { width: min(520px, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.modal.wide { width: min(1240px, 98vw); }
+.sheet { display: flex; flex-direction: column; }
+.modal-head, .modal-foot, .sheet-head { flex: none; position: static; }
+.modal-body, .sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.modal-body > *, .sheet-scroll > * { flex-shrink: 0; }
+/* labels and hints in forms: 13px muted; field text 15px */
+.modal-body .field-label, .fld-label, .modal-body .hint, .fld-hint { font-size: var(--fs-sm); color: var(--muted); }
+.modal-body input, .modal-body textarea, .modal-body .sel { font-size: var(--fs-md); }
+/* touch targets in forms */
+.fld-step { width: 40px; height: 40px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 32px; height: 32px; position: relative; }
+.swatch::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; }
+@media (pointer: coarse) { .swatch { width: 40px; height: 40px; } }
 .modal-foot { padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom)); gap: var(--sp-2); justify-content: flex-end; }
 @media (max-width: 599px) { .modal-foot .btn { flex: 1; } }
 
@@ -130,34 +153,23 @@ input:where(:not([type=checkbox], [type=radio], [type=range])), .sel, .fld, text
 .notif-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .notif-row:hover { background: var(--panel-2); }
 
-/* ---------- phone add button (App.tsx) ---------- */
-@media (max-width: 899px) {
-  .fab { height: 48px; min-width: 48px; border-radius: var(--r-pill); font: 600 var(--fs-md) var(--sans); bottom: calc(64px + 12px + env(safe-area-inset-bottom));
-    transition: width .2s var(--ease-out), padding .2s var(--ease-out), transform .14s var(--ease-out), background-color .16s; }
-  .fab.fab-mini { width: 48px; padding: 0; }
-  .fab-mini .fab-text { display: none; }
-  .app-main { padding-bottom: calc(64px + 72px + env(safe-area-inset-bottom)); }
-  /* never two primary buttons: the round add button already does what the empty card's button does */
-  .app:has(.fab) .empty-tip .btn.primary { display: none; }
-}
-@media (min-width: 900px) { .fab, .fab.open { display: none !important; } }
+/* ---------- phone add button: a round "+" in the header (minimal.css), no floating button ---------- */
 
 /* ====================== sizes per screen width ====================== */
 /* 320-359: tight phones */
 @media (max-width: 359px) {
-  .app-main { padding-inline: 12px; }
-  .app .top { margin: 0 -12px; padding-inline: 12px; }
   .app .top h1 { font-size: 22px; }
 }
 /* 360-899: phones and small tablets keep 16px sides (minimal.css) */
-/* 1920-2399: a little wider page and 15px body */
-@media (min-width: 1920px) {
-  .app-main .page { max-width: 1320px; }
-  body { font-size: var(--fs-md); }
-}
-/* 2400+: scale the whole app instead of stretching it (dialogs and popovers too, they live outside .app) */
-@media (min-width: 2400px) and (min-height: 1300px) { :root { --z: 1.25; } }
-@media (min-width: 3200px) and (min-height: 1700px) { :root { --z: 1.5; } }
+/* one readable page width everywhere; list pages (.page.narrow) are narrower */
+.app-main .page { max-width: 1120px; margin-inline: auto; }
+.app-main .page.narrow { max-width: 880px; }
+@media (min-width: 1920px) { body { font-size: var(--fs-md); } }
+/* 1800+: scale the whole app instead of stretching it (dialogs and popovers too, they live outside .app);
+   3840 wide then lays out like 1920 */
+@media (min-width: 1800px) { :root { --z: 1.1; } }
+@media (min-width: 2400px) { :root { --z: 1.33; } }
+@media (min-width: 3200px) { :root { --z: 2; } }
 .app { zoom: var(--z, 1); height: calc(100dvh / var(--z, 1)); }
 .backdrop > * { zoom: var(--z, 1); }
 .backdrop > .modal, .backdrop > .sheet, .ask { zoom: var(--z, 1); max-height: calc((100dvh - var(--kb, 0px) - 12px) / var(--z, 1)); }

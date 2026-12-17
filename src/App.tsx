@@ -90,8 +90,6 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [modal, setModal] = useState<ShellModal | null>(start.view === 'today' ? { kind: 'today' } : null)
   const [google, setGoogle] = useState<GoogleStatus | null>(null)
   const wide = useWide()
-  // phones: the round add button shrinks to its icon while scrolling down, and grows back on the way up
-  const [fabMini, setFabMini] = useState(false)
   // the first-run guide: shown by itself after sign-up, or on request from Settings
   const [guideAsked, setGuideAsked] = useState(false)
   const [guideHidden, setGuideHidden] = useState(false)
@@ -100,7 +98,12 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     window.addEventListener('remember:guide', h)
     return () => window.removeEventListener('remember:guide', h)
   }, [])
-  const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
+  // the right panel opens by itself only where there is room for it beside the page (1700px and up)
+  const [panel, setPanelRaw] = useState(() => {
+    let s: string | null = null
+    try { s = localStorage.getItem('remember.panel') } catch { /* ignore */ }
+    return s ? s === '1' : matchMedia('(min-width: 1700px)').matches
+  })
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
   const [panelView, setPanelView] = useState<'today' | 'focus'>('today')
@@ -288,21 +291,6 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     return () => clearTimeout(t)
   }, [ready])
 
-  useEffect(() => {
-    setFabMini(false)
-    const m = document.querySelector<HTMLElement>('.app-main')
-    if (!m) return
-    let last = m.scrollTop
-    const onScroll = () => {
-      const y = m.scrollTop
-      if (Math.abs(y - last) < 6) return
-      setFabMini(y > last && y > 64)
-      last = y
-    }
-    m.addEventListener('scroll', onScroll, { passive: true })
-    return () => m.removeEventListener('scroll', onScroll)
-  }, [ready, tab])
-
   if (!ready) return <Splash error={loadError} onRetry={retry} onSignOut={() => signOut(flush, pending)} />
 
   const unread = visibleNotifications(state.notifications).filter((n) => !n.read).length
@@ -334,7 +322,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 </button>}
                 {wide && <button className={showPanel ? 'bell on' : 'bell'} aria-pressed={showPanel} aria-label="Today and focus panel" title="Today and focus panel"
                   onClick={() => (tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}><LineIcon name="sidePanel" /></button>}
-                {addLabel && <button className="btn primary sm add-btn" onClick={runAdd}><LineIcon name="plus" size={18} /> {addLabel}</button>}
+                {addLabel && <button className="btn primary sm add-btn" aria-label={addLabel} aria-haspopup={ownAdd && 'kind' in ownAdd && ownAdd.kind === 'menu' ? 'dialog' : undefined} onClick={runAdd}><LineIcon name="plus" size={18} /> <span className="add-text">{addLabel}</span></button>}
               </span>
             </header>
             {bar && (
@@ -350,7 +338,6 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
           </main>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
-          {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''} ${fabMini ? 'fab-mini' : ''}`} aria-label={addLabel} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}

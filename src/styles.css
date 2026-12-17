@@ -207,17 +207,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -.01em; }
 .empty { background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 32px 24px; text-align: center; animation: rise .5s var(--ease) backwards; }
 .empty h3 { margin-bottom: 8px; font-size: 19px; }
 
-/* ---------- FAB, sheets, modals ---------- */
-.fab { position: fixed; right: 18px; bottom: 96px; z-index: 30; display: flex; align-items: center; gap: 6px; color: #fff; border: none; border-radius: 20px;
-  padding: 0 20px; height: 56px; font-weight: 800; font-size: 16px; cursor: pointer; background: linear-gradient(135deg, var(--brand), var(--brand-2));
-  box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--brand) 80%, transparent); animation: pop .5s var(--spring) both; transition: transform .25s var(--spring); }
-.fab:hover { transform: translateY(-2px) scale(1.04); }
-.fab-plus { font-size: 26px; line-height: 1; transition: transform .35s var(--spring); }
-.fab.open { z-index: 50; }
-.fab.open .fab-plus { transform: rotate(135deg); }
-@media (min-width: 900px) { .fab { bottom: 28px; right: 28px; } }
+/* ---------- sheets, modals ---------- */
 
-.backdrop { position: fixed; inset: 0; background: rgba(10, 12, 24, .45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 40;
+.backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); z-index: 40;
   display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease both; }
 @media (min-width: 700px) { .backdrop { align-items: center; } }
 .modal, .sheet { background: var(--panel); width: 100%; max-width: 640px; max-height: 92vh; display: flex; flex-direction: column; border-radius: 26px 26px 0 0;

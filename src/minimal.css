@@ -44,7 +44,7 @@ button { -webkit-tap-highlight-color: transparent; }
   grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "nav main"; }
 .app.with-panel { grid-template-columns: auto minmax(0, 1fr) 340px; grid-template-areas: "nav main panel"; }
-.app-main { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); border-radius: var(--r-lg); padding: 0 40px 48px; max-width: none; margin: 0; }
+.app-main { grid-area: main; min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); border-radius: var(--r-lg); padding: 0 var(--page-x) 48px; max-width: none; margin: 0; }
 .app-main .page { max-width: 1240px; margin: 0 auto; }
 
 /* Sidebar */
@@ -81,7 +81,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .side-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; color: var(--faint); font-size: 13px; }
 
 /* Page header inside the main panel */
-.app .top { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -40px; padding: 20px 40px 12px;
+.app .top { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 calc(-1 * var(--page-x)); padding: 20px var(--page-x) 12px;
   background: linear-gradient(var(--surface) 75%, rgba(14, 14, 16, 0)); }
 .app .top h1 { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .app .top h1::before { content: none; }
@@ -128,7 +128,6 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* Phone tab bar (hidden on desktop) */
 .tabbar { display: none; }
-.fab { display: none; }
 
 /* ============================ Home ============================ */
 .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-top: 8px; }
@@ -163,7 +162,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* "Today" quick picks: three columns of compact rows */
 .picks { grid-template-rows: repeat(var(--rows, 4), auto); grid-auto-columns: calc(100% / 3); gap: 0; padding: 8px 0; border: 1px solid var(--line); border-radius: var(--r-lg); }
-.pick { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 12px 6px 16px; min-height: 56px; border-left: 1px solid var(--line); }
+.pick { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 12px 6px 16px; min-height: 56px; border-left: 1px solid var(--line); }
 .pick.pick-first { border-left-color: transparent; }
 .pick-art { width: 40px; height: 40px; border-radius: 6px; background: var(--panel-2); display: grid; place-items: center; color: var(--muted); }
 .st-overdue .pick-art { box-shadow: inset 2px 0 0 var(--bad); }
@@ -171,10 +170,11 @@ button { -webkit-tap-highlight-color: transparent; }
 .pick-title { font-size: 15px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-sub { font-size: 13px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-main:hover .pick-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
-.pick-acts { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding-left: 24px; opacity: 0; pointer-events: none; transition: opacity .15s;
-  background: linear-gradient(90deg, transparent, var(--surface) 24px); }
-.pick:hover .pick-acts, .pick:focus-within .pick-acts { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .pick { grid-template-columns: 40px minmax(0, 1fr) auto; } .pick-acts { position: static; transform: none; opacity: 1; pointer-events: auto; background: none; padding: 0; } }
+/* Snooze / Done sit in their own column (never over the title); on mouse screens they show on hover or focus */
+.pick-acts { position: static; display: flex; gap: 2px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
+.pick:hover .pick-acts, .pick:focus-within .pick-acts { visibility: visible; opacity: 1; }
+@media (hover: none) { .pick-acts { visibility: visible; opacity: 1; } }
+@media (hover: hover) { .pick-main { align-self: stretch; justify-content: center; min-height: 44px; } }
 .pick-acts .icon-btn { min-width: 36px; min-height: 36px; }
 .pick-snooze { position: relative; }
 .pop { position: absolute; right: 0; top: 100%; z-index: 30; display: flex; flex-direction: column; min-width: 140px; padding: 4px; background: var(--panel-3); border-radius: 8px; box-shadow: var(--shadow-lg); }
@@ -259,7 +259,7 @@ select option { background: #151518; }
 .pill-overdue { background: var(--bad-bg); color: var(--bad); }
 
 /* Modals, sheets, toast */
-.backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 60; }
+.backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 60; }
 .modal, .sheet { background: #121214; border: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: var(--shadow-lg); }
 @media (min-width: 700px) { .modal, .sheet { border-radius: 16px; } }
 .modal-head { border-bottom: 1px solid var(--line); }
@@ -340,31 +340,28 @@ select option { background: #151518; }
 @media (max-width: 899px) {
   .app { display: flex; flex-direction: column; gap: 0; padding: 0; }
   .side-nav { display: none; }
-  .app-main { flex: 1; border-radius: 0; padding: 0 16px 88px; background: var(--bg); }
-  .app .top { margin: 0 -16px; padding: 12px 16px 8px; background: linear-gradient(var(--bg) 75%, rgba(0, 0, 0, 0)); }
+  .app-main { flex: 1; border-radius: 0; padding: 0 var(--page-x) calc(72px + env(safe-area-inset-bottom)); background: var(--bg); }
+  .app .top { margin: 0 calc(-1 * var(--page-x)); padding: 12px var(--page-x) 8px; background: linear-gradient(var(--bg) 75%, rgba(0, 0, 0, 0)); }
   .app .top h1 { font-size: 22px; font-weight: 700; color: var(--ink); }
-  .add-btn { display: none; }
+  /* the page's add button: a round accent "+" in the header, after search and the bell */
+  .top .add-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; margin-left: 0; display: inline-grid; place-items: center; border-radius: 999px; }
+  .top .add-btn .add-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tabbar { display: flex; padding: 4px 2px calc(2px + env(safe-area-inset-bottom)); background: var(--bg); }
   .tb { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; justify-content: center; border: none; background: none;
     color: var(--faint); font: 500 12px var(--sans); cursor: pointer; }
   .tb.on { color: var(--ink); }
-  .fab { display: flex; position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; height: 48px; min-width: 48px; padding: 0 18px 0 14px; justify-content: center;
-    gap: 6px; border-radius: 999px; background: var(--accent); color: var(--brand-ink); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .8); border: none; font: 600 15px var(--sans); }
-  .fab-text { display: inline; white-space: nowrap; }
-  .fab-plus { font-size: 26px; font-weight: 400; }
-  .tab-calendar .fab { display: none; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
 
   .home-head { padding-top: 0; gap: 16px; }
   .home-head h2 { font-size: 26px; }
-  .stat-strip { display: flex; overflow-x: auto; gap: 24px; margin: 16px -16px 0; padding: 14px 16px; border-radius: 0; scrollbar-width: none; background: none; border-block: 1px solid var(--line); }
+  .stat-strip { display: flex; overflow-x: auto; gap: 24px; margin: 16px 0 0; padding: 14px 0; border-radius: 0; scrollbar-width: none; background: none; border-block: 1px solid var(--line); }
   .stat-strip::-webkit-scrollbar { display: none; }
   .ss { flex: none; }
   .ss-ring { grid-column: auto; }
   .home-brief { margin-top: 16px; }
   .shelf { margin-top: 28px; }
   .shelf-title { font-size: 20px; }
-  .shelf-track { grid-auto-columns: 140px; gap: 12px; margin: 0 -16px; padding: 0 16px; scroll-padding: 0 16px; }
+  .shelf-track { grid-auto-columns: 140px; gap: 12px; margin: 0 calc(-1 * var(--page-x)); padding: 0 var(--page-x); scroll-padding: 0 var(--page-x); }
   .picks { grid-template-rows: repeat(var(--rows-sm, 4), auto); grid-auto-columns: 88%; margin: 0; padding: 4px 0; }
   .pick { padding: 4px 8px 4px 12px; }
   .pick { border-left: none; }
@@ -583,7 +580,7 @@ select option { background: #151518; }
 .more-sheet .more-item > .line-icon { flex: none; color: var(--muted); }
 .more-sheet .sb-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .more-sheet .sb-t b { font-size: 15px; font-weight: 500; }
-.more-sheet .sb-t span { padding: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-sheet .sb-t span { padding: 0; font-size: 13px; color: var(--muted); white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .more-sheet .more-item.on { background: var(--panel-2); }
 .more-sheet .more-item.on > .line-icon { color: var(--ink); }
 
@@ -647,3 +644,16 @@ select option { background: #151518; }
 .shelf-empty > .empty { width: 100%; margin: 0; }
 
 
+
+/* Home "Today" picks on phones: a plain vertical list, no sideways strip with a sliver at the edge */
+@media (max-width: 599px) {
+  .shelf-track.picks { display: flex; flex-direction: column; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
+  .shelf-track.picks > * { width: auto; }
+}
+/* the ring's words wrap inside their column instead of running past the strip */
+.ss-ring-text { overflow-wrap: anywhere; }
+.ss-ring-text b, .ss-ring-text span { white-space: normal; }
+/* the header never pushes the page sideways: the title gives way to the tools (sync chip, search, bell, add) */
+.app .top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-tools { flex: none; }
+@media (max-width: 899px) { .app .top { gap: 8px; } .top-tools { gap: 4px; } }

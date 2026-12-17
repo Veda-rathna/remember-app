@@ -1,7 +1,9 @@
-// One row of section tabs that never scrolls sideways: the first few show as tabs and the
-// rest sit behind a final "More" tab that opens a menu (a bottom sheet on phones).
+// One row of section tabs that never scrolls sideways and never cuts a label short: as many tabs as
+// fit show in full, and the rest sit behind a final "More" tab that opens a menu (a bottom sheet on phones).
+// What fits is measured: every tab is rendered once in an invisible row, and the visible row
+// shows the largest number whose widths, gaps and the More tab fit the space.
 import type React from 'react'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { LineIcon, useMedia } from './ui'
 import { Popover } from './popover'
 
@@ -12,22 +14,62 @@ export interface SubNavShow { phone: number; tablet: number; wide: number }
 
 export function SubNav<T extends string>({ items, value, onChange, label, show, className = '' }: {
   items: readonly SubNavItem<T>[]; value: T; onChange: (v: T) => void; label: string
-  /** how many tabs show before "More": phones (<600), tablets (600-1199), wide (1200+) */
+  /** the most tabs that show before "More": phones (<600), tablets (600-1199), wide (1200+). Fewer show when they do not fit. */
   show?: Partial<SubNavShow>; className?: string
 }) {
   const tablet = useMedia('(min-width: 600px)')
   const wide = useMedia('(min-width: 1200px)')
   const [open, setOpen] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const all = items.length
-  let n = wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? 5) : (show?.phone ?? 3)
-  if (n >= all - 1) n = all // no "More" for a single leftover item
+  const cap = Math.min(all, wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? all) : (show?.phone ?? all))
+  const [fit, setFit] = useState(cap)
+  const key = items.map((x) => `${x[0]}:${x[1]}:${x[2] ?? ''}`).join('|')
+
+  useLayoutEffect(() => {
+    const row = rowRef.current, m = measureRef.current
+    if (!row || !m) return
+    const measure = () => {
+      const avail = row.clientWidth
+      if (!avail) return
+      // rects include CSS zoom (big screens) and clientWidth does not: measure in the row's own units
+      const scale = row.getBoundingClientRect().width / row.offsetWidth || 1
+      const kids = [...m.children] as HTMLElement[]
+      const w = (k: HTMLElement) => k.getBoundingClientRect().width / scale
+      const tabW = kids.slice(0, all).map(w)
+      const moreW = kids.slice(all).map(w)
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0
+      const activeIdx = items.findIndex((x) => x[0] === value)
+      const sum = (n: number) => tabW.slice(0, n).reduce((a, b) => a + b, 0) + Math.max(0, n - 1) * gap
+      let n = cap
+      if (n >= all - 1 && sum(all) <= avail) n = all
+      else {
+        if (n >= all) n = all - 1
+        for (; n > 0; n--) {
+          // the More tab shows "More", or the active tab's label when that one is hidden
+          const more = activeIdx >= n ? moreW[1 + activeIdx] : moreW[0]
+          if (sum(n) + gap + (more ?? 0) <= avail) break
+        }
+      }
+      setFit((f) => (f === n ? f : n))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(row)
+    void document.fonts?.ready.then(measure)
+    return () => ro.disconnect()
+  }, [key, value, cap, all]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  let n = Math.min(fit, cap)
+  if (n >= all - 1 && fit >= all) n = all // no "More" for a single leftover item
   const shown = items.slice(0, n), rest = items.slice(n)
   const activeHidden = rest.find((x) => x[0] === value)
 
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > [role=tab]')]
     const i = tabs.indexOf(document.activeElement as HTMLButtonElement)
     if (i < 0) return
     e.preventDefault()
@@ -37,7 +79,7 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
   const badge = (c: number | undefined) => (c && c > 0 ? <span className="inb-count">{c}</span> : null)
 
   return (
-    <div className={`tabs subnav ${className}`} role="tablist" aria-label={label} data-items={JSON.stringify(items.map((x) => x[0]))} onKeyDown={onKey}>
+    <div ref={rowRef} className={`tabs subnav ${className}`} role="tablist" aria-label={label} data-items={JSON.stringify(items.map((x) => x[0]))} onKeyDown={onKey}>
       {shown.map(([v, l, c]) => (
         <button key={v} type="button" role="tab" data-v={v} aria-selected={value === v} tabIndex={value === v ? 0 : -1}
           className={value === v ? 'tab on' : 'tab'} onClick={() => onChange(v)}>
@@ -51,6 +93,11 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
           <span className="subnav-l">{activeHidden ? activeHidden[1] : 'More'}</span><LineIcon name="chevDown" size={16} />
         </button>
       )}
+      <div ref={measureRef} className="subnav-measure" aria-hidden="true">
+        {items.map(([v, l, c]) => <span key={v} className={value === v ? 'tab on' : 'tab'}><span className="subnav-l">{l}</span>{badge(c)}</span>)}
+        <span className="tab subnav-more"><span className="subnav-l">More</span><LineIcon name="chevDown" size={16} /></span>
+        {items.map(([v, l]) => <span key={v} className="tab subnav-more on"><span className="subnav-l">{l}</span><LineIcon name="chevDown" size={16} /></span>)}
+      </div>
       {open && (
         <Popover anchor={moreRef} label={label} focusInside className="menu-pop" onClose={(refocus) => { setOpen(false); if (refocus) moreRef.current?.focus() }}>
           <div className="menu" role="menu" aria-label={label} data-cols="1" onClick={(e) => e.stopPropagation()}>
