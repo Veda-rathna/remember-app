@@ -348,7 +348,7 @@ export default function CalendarPage() {
   let body: ReactNode
   if (query.trim()) body = <SearchResults query={query} refDate={ref} visible={visible} onOpen={openEv} />
   else if (view === 'month') body = <MonthView days={range.days} cursor={cursor} refDate={ref} byDay={byDay} phone={phone} compact={compactMonth} selDay={selDay} setSelDay={setSelDay}
-    onPickDay={pickDay} onOpen={openEv} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
+    calW={mainW} onPickDay={pickDay} onOpen={openEv} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
   else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} />
   else if (view === 'agenda') body = <Agenda days={range.days} byDay={byDay} refDate={ref} onOpen={openEv} onMore={() => setCursor(addDays(cursor, 30))} />
   else if (phone && view === 'week') body = <PhoneWeek days={range.days} byDay={byDay} refDate={ref} selDay={selDay} setSelDay={setSelDay} onPickDay={pickDay} onOpen={openEv} onNew={(d) => openNew({ dueDate: d })} />
@@ -454,11 +454,12 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   const cap = colW < 120 ? 1 : 2
   const week = days.length > 3
   const minH = coarse || phone ? 40 : 16
+  const tight = colW < 140
   const showNow = days.includes(refDate) && nowMin >= lo * 60 && nowMin <= hi * 60
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
   return (
-    <div className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''}`} style={style}>
+    <div className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''} ${size.w && tight ? 'tg-tight' : ''}`} style={style}>
       <div className="tg-head">
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
@@ -476,7 +477,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
                 {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)}>+{extra + 1} more</button>}
+                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${extra + 1} more all-day, open the day`}>+{extra + 1}{colW < 100 ? '' : ' more'}</button>}
               </div>
             )
           })}
@@ -505,7 +506,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
                         <b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
-                        {h >= 40 && <span>{labelTime(ev.start!)} – {labelTime(ev.end!)}</span>}
+                        {(tight ? h >= 52 : h >= 40) && <span>{tight ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
                         {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
@@ -572,8 +573,8 @@ function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEv
 /* =====================================================================
    Month
    ===================================================================== */
-function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSelDay, onPickDay, onOpen, onNew, onChipDown, dropDate }: {
-  days: string[]; cursor: string; refDate: string; byDay: Map<string, CalEvent[]>; phone: boolean; compact: boolean; selDay: string; setSelDay: (d: string) => void
+function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSelDay, calW, onPickDay, onOpen, onNew, onChipDown, dropDate }: {
+  calW: number; days: string[]; cursor: string; refDate: string; byDay: Map<string, CalEvent[]>; phone: boolean; compact: boolean; selDay: string; setSelDay: (d: string) => void
   onPickDay: (d: string) => void; onOpen: (e: CalEvent) => void; onNew: (d: string) => void; onChipDown: (e: RPointerEvent, ev: CalEvent) => void; dropDate?: string
 }) {
   const [ref, size] = useSize<HTMLDivElement>()
@@ -589,8 +590,13 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const lines = phone ? 0 : Math.min(3, Math.max(0, Math.floor((cellH - 30) / 17)))
   const fitLines = (n: number) => (n <= Math.min(2, lines) ? n : Math.max(0, Math.min(2, lines - 1)))
   const sel = byDay.get(selDay) ?? []
+  // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
+  // otherwise tapping a day opens Day view
+  const showList = compact && (phone || calW >= 1100 || window.innerHeight >= 900)
+  const cellW = size.w / 7
+  const moreLabel = (n: number) => (cellW && cellW < 90 ? `+${n}` : `+${n} more`)
   return (
-    <div className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''}`}>
+    <div className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
       <div className="mv-grid" ref={ref}>
         <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
@@ -603,12 +609,12 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
                 return (
                   <button key={d} type="button" data-date={d} className={cls} aria-pressed={d === selDay}
                     aria-label={`${nice(d, true)}, ${list.length ? `${list.length} ${list.length === 1 ? 'event' : 'events'}` : 'nothing planned'}`}
-                    onClick={() => (d === selDay ? onPickDay(d) : setSelDay(d))}>
+                    onClick={() => (!showList || d === selDay ? onPickDay(d) : setSelDay(d))}>
                     <span className="mv-num">{Number(d.slice(8))}</span>
                     {lines ? (
                       <span className="mv-lines">
                         {list.slice(0, shown).map((ev) => <span key={ev.key} className={`mv-line ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}>{ev.title}</span>)}
-                        {list.length > shown && <span className="mv-plus">+{list.length - shown} more</span>}
+                        {list.length > shown && <span className="mv-plus">{moreLabel(list.length - shown)}</span>}
                       </span>
                     ) : (
                       <span className="mv-dots">{list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} />)}</span>
@@ -622,7 +628,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
                   <button className="mv-num" onClick={(e) => { e.stopPropagation(); onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
                   <div className="mv-list">
                     {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
-                    {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>+{list.length - show} more</button>}
+                    {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>{moreLabel(list.length - show)}</button>}
                   </div>
                 </div>
               )
@@ -630,7 +636,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
           </div>
         ))}
       </div>
-      {compact && (
+      {showList && (
         <div className="mv-day">
           <DayHead date={selDay} onPickDay={onPickDay} />
           {sel.length ? <ul className="ag-list">{sel.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul> : <EmptyDay date={selDay} onNew={onNew} />}

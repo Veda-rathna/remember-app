@@ -561,3 +561,23 @@
 .mv-compact:not(.mv-phone) .mv-line, .mv-compact:not(.mv-phone) .mv-plus { line-height: 17px; }
 .mv-list { gap: 1px; }
 .tp-open, .tp-open.linklike { align-items: flex-start; text-align: left; justify-content: center; padding: 0; min-width: 0; }
+
+/* =====================================================================
+   Round 4 (2026-12-17): tight columns, calm edges, month without ellipsis
+   ===================================================================== */
+.tg-tight .ev b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: clip; overflow-wrap: anywhere; font-weight: 500; }
+.tg-tight .ev b .line-icon { display: none; }
+.tg-tight .ev span { display: block; text-overflow: clip; }
+.tg-tight .ev.short { flex-direction: row; }
+.ev.short b, .tg-tight .ev.short b { display: block; white-space: nowrap; -webkit-line-clamp: 1; line-clamp: 1; text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent); mask-image: linear-gradient(90deg, #000 80%, transparent); }
+.tg-tight .chip-ev { min-height: 24px; }
+.tg-tight .chip-ev span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
+@media (pointer: coarse) { .tg-tight .chip-ev { min-height: 40px; } }
+.tg-adcell .more-link { font-size: 13px; white-space: nowrap; }
+.mv-line { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.mv-plus, .mv-list .more-link { white-space: nowrap; overflow: hidden; }
+.mv-nolist .mv-grid, .mv-compact.mv-nolist:not(.mv-phone) .mv-grid { flex: 1 1 auto; height: auto; min-height: 0; grid-template-rows: 26px repeat(6, minmax(40px, 1fr)); }
+.mv-day-head { background: inherit; background: var(--panel, var(--bg)); }
+.ev, .chip-ev:not(.compact) { border-left-color: color-mix(in srgb, var(--c) 35%, var(--line-2)); }
+.ev.ev-overdue, .chip-ev.ev-overdue:not(.compact) { border-left-color: var(--bad); }
