@@ -148,3 +148,13 @@ button.owed-entry:hover { background: rgba(255, 255, 255, .04); }
 .cat-pick .cat-chip::before { content: ''; }
 .flow-label, .legend { font-size: 12px; }
 .row-actions .more-btn { flex: none; }
+
+/* Round 5 WP-B: trading */
+.side-tag, .side-tag.long, .side-tag.short { background: var(--panel-3, var(--panel-2)); color: var(--muted); }
+.side-tag.open { background: none; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cap.wrap { white-space: normal; }
+.pnl-bars { height: 120px; }
+.pnl-bars.no-loss .pnl-col { grid-template-rows: 1fr auto; }
+.pnl-bars.no-loss .pnl-half.down { display: none; }
+.trade-row .row-title, .trade-row .row-sub, .trade-row .trade-pnl { font-size: 13px; }
+@media (min-width: 1200px) { .trade-row .row-sub { font-size: 14px; } }

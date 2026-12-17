@@ -127,7 +127,7 @@ function MonthBars({ data, cur }: { data: { month: string; pnl: number }[]; cur:
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.pnl)))
   const label = (m: string) => new Date(m + '-15').toLocaleDateString('en-IN', { month: 'short' })
   return (
-    <div className="pnl-bars" role="img" aria-label={`Profit by month: ${rows.map((r) => `${label(r.month)} ${signed(r.pnl, cur)}`).join(', ')}`}>
+    <div className={`pnl-bars${rows.some((r) => r.pnl < 0) ? '' : ' no-loss'}`} role="img" aria-label={`Profit by month: ${rows.map((r) => `${label(r.month)} ${signed(r.pnl, cur)}`).join(', ')}`}>
       {rows.map((r) => (
         <div key={r.month} className="pnl-col" title={`${new Date(r.month + '-15').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}: ${signed(r.pnl, cur)}`}>
           <span className="pnl-half up">{r.pnl > 0 && <i style={{ height: `${(r.pnl / max) * 100}%` }} />}</span>
@@ -167,28 +167,6 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
         <div className="stat"><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><span className="cap wrap">{s.wins} won, {s.losses} lost</span></div>
         <div className="stat"><span className="stat-label">Charges paid</span><span className="stat-n">{money(s.fees, cur)}</span></div>
       </div>
-      {s.closedCount > 0 && (
-        <div className="two-col">
-          <div className="card enter" style={stagger(4)}>
-            <h3 className="sub-title">Booked profit by month</h3>
-            <MonthBars data={s.byMonth} cur={cur} />
-          </div>
-          <div className="card enter" style={stagger(5)}>
-            <h3 className="sub-title">How you trade</h3>
-            <ul className="mini-list two">
-              <li><span>Average win</span><b className="up">{signed(s.avgWin, cur)}</b></li>
-              <li><span>Average loss</span><b className="down">{signed(s.avgLoss, cur)}</b></li>
-              <li><span>Best trade</span><b className={tone(s.best)}>{signed(s.best, cur)}</b></li>
-              <li><span>Worst trade</span><b className={tone(s.worst)}>{signed(s.worst, cur)}</b></li>
-              <li><span>Profit factor <span className="cap muted">(won ÷ lost)</span></span><b>{s.profitFactor === Infinity ? 'No losses' : s.profitFactor.toFixed(2)}</b></li>
-            </ul>
-            {s.bySymbol.length > 1 && <>
-              <h3 className="sub-title">By symbol</h3>
-              <ul className="mini-list two">{[...s.bySymbol.slice(0, 3), ...s.bySymbol.slice(3).slice(-2)].map((r) => <li key={r.symbol}><span>{r.symbol} <span className="cap muted">{r.trades} trade{r.trades === 1 ? '' : 's'}</span></span><b className={tone(r.pnl)}>{signed(r.pnl, cur)}</b></li>)}</ul>
-            </>}
-          </div>
-        </div>
-      )}
       <div className="seg trade-filter" role="tablist" aria-label="Show">
         {(['open', 'closed', 'all'] as Filter[]).map((f) => <button key={f} role="tab" aria-selected={filter === f} className={filter === f ? 'seg-btn on' : 'seg-btn'} onClick={() => setFilter(f)}>{f === 'open' ? `Open (${s.openCount})` : f === 'closed' ? `Closed (${s.closedCount})` : 'All'}</button>)}
       </div>
@@ -215,6 +193,28 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
             )
           })}
         </ul>
+      )}
+      {s.closedCount > 0 && (
+        <div className="two-col">
+          <div className="card enter" style={stagger(4)}>
+            <h3 className="sub-title">Booked profit by month</h3>
+            <MonthBars data={s.byMonth} cur={cur} />
+          </div>
+          <div className="card enter" style={stagger(5)}>
+            <h3 className="sub-title">How you trade</h3>
+            <ul className="mini-list two">
+              <li><span>Average win</span><b className="up">{signed(s.avgWin, cur)}</b></li>
+              <li><span>Average loss</span>{s.losses ? <b className="down">{signed(s.avgLoss, cur)}</b> : <b className="muted">—</b>}</li>
+              <li><span>Best trade</span><b className={tone(s.best)}>{signed(s.best, cur)}</b></li>
+              <li><span>Worst trade</span><b className={tone(s.worst)}>{signed(s.worst, cur)}</b></li>
+              <li><span>Profit factor <span className="cap muted">(won ÷ lost)</span></span><b>{s.profitFactor === Infinity ? 'No losses' : s.profitFactor.toFixed(2)}</b></li>
+            </ul>
+            {s.bySymbol.length > 1 && <>
+              <h3 className="sub-title">By symbol</h3>
+              <ul className="mini-list two">{[...s.bySymbol.slice(0, 3), ...s.bySymbol.slice(3).slice(-2)].map((r) => <li key={r.symbol}><span>{r.symbol} <span className="cap muted">{r.trades} trade{r.trades === 1 ? '' : 's'}</span></span><b className={tone(r.pnl)}>{signed(r.pnl, cur)}</b></li>)}</ul>
+            </>}
+          </div>
+        </div>
       )}
       <p className="hint">Prices are what you type in; Remember does not fetch live prices. Profit is after the charges you enter.</p>
       {(adding || edit) && <TradeForm trade={edit ?? undefined} onClose={() => { setAdding(false); setEdit(null) }} />}

@@ -90,3 +90,20 @@
 .heat-legend { margin-bottom: 16px; }
 @media (max-width: 599px) { .page .stat-card + .two-col, .page .stat-card { margin-top: 0; } .missed li { flex-wrap: nowrap; } .missed li > span:first-child { min-width: 0; flex: 1; } }
 details.card > summary.sub-title { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+
+/* Round 5 WP-B */
+.heat-legend, .heat-legend span { font-size: 13px; }
+.card > .toolbar:has(> .sub-title) { align-items: center; }
+.card > .toolbar > .sub-title { margin: 0; }
+.missed .row-actions { width: auto; flex: none; margin-left: auto; flex-wrap: nowrap; }
+.missed li > span:first-child b { overflow-wrap: anywhere; }
+.missed small { white-space: nowrap; }
+@media (max-width: 359px) {
+  .missed li { flex-wrap: wrap; }
+  .missed li > span:first-child { flex: 1 1 100%; }
+  .missed .row-actions { margin-left: auto; }
+}
+@media (max-width: 899px) {
+  .stk .stk-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .stk .stk-actions .btn { min-height: 40px; }
+}
