@@ -16,6 +16,7 @@ const WorkloadMeter = lazy(() => import('../WorkloadMeter').then((m) => ({ defau
 import { goalProgress } from '../lib/goals'
 import { inboxCount } from '../lib/inbox'
 import '../inbox.css'
+import './wp3.css'
 const WaitingAction = lazy(() => import('./TaskWaiting').then((m) => ({ default: m.WaitingAction })))
 import { bufferState } from '../lib/buffer'
 import { criticalTasks } from '../lib/critical'
@@ -46,7 +47,7 @@ export function HealthCard() {
   const h = open === 'day' ? day : week
   return (
     <section className="card health enter" style={stagger(5)}>
-      <div className="health-head"><h2 className="section-title">Schedule health</h2><span className="muted small">Green is calm. It turns red as things overlap or pile up.</span></div>
+      <div className="health-head"><h2 className="section-title">Schedule health</h2><span className="muted small">A thin line with a marker. It moves right as things overlap or pile up.</span></div>
       <div className="meters">
         <Meter label="Today" h={day} onOpen={() => setOpen('day')} />
         <Meter label="This week" h={week} onOpen={() => setOpen('week')} />
@@ -322,9 +323,24 @@ export default function Home() {
       </section>
     ),
     later.length > 0 && (
-      <Shelf key="later" title="Due this week" count={later.length} list={phone}>
-        {later.map((i) => <ItemCard key={i.key} item={i} list={phone} />)}
-      </Shelf>
+      phone ? (
+        <Shelf key="later" title="Due this week" count={later.length} list>
+          {later.map((i) => <ItemCard key={i.key} item={i} list />)}
+        </Shelf>
+      ) : (
+        <section key="later" className="shelf enter due-week">
+          <div className="shelf-head"><h2 className="shelf-title">Due this week<span className="shelf-count">{later.length}</span></h2>
+            <span className="shelf-tools">{later.length > 6 && <button className="linklike shelf-link" onClick={() => go('tasks')}>See all</button>}</span></div>
+          <div className="home-list">
+            {later.slice(0, 6).map((i, k, a) => (
+              <div key={i.key} className="due-group">
+                {(k === 0 || a[k - 1].date !== i.date) && <span className="due-day">{i.date ? `${dayName(i.date)} ${dayNum(i.date)}` : 'No date'}</span>}
+                <ItemCard item={i} list />
+              </div>
+            ))}
+          </div>
+        </section>
+      )
     ),
     plans.length > 0 && (
       <Shelf key="plans" title="Active plans" count={plans.length} action={<button className="linklike shelf-link" onClick={() => go('tasks', 'plans')}>Manage</button>}>

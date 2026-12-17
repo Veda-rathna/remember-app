@@ -81,3 +81,12 @@
 .date-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
 .date-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
 
+
+/* Round 3 */
+.missed .row-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.missed .row-actions .btn { min-height: 40px; }
+.btn.primary-ghost { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: transparent; }
+.heat-legend, .heat-legend span { font-size: 12px; color: var(--muted); }
+.heat-legend { margin-bottom: 16px; }
+@media (max-width: 599px) { .page .stat-card + .two-col, .page .stat-card { margin-top: 0; } .missed li { flex-wrap: nowrap; } .missed li > span:first-child { min-width: 0; flex: 1; } }
+details.card > summary.sub-title { min-height: 40px; display: flex; align-items: center; cursor: pointer; }

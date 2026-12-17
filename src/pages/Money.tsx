@@ -1,3 +1,4 @@
+import './wp3.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { MoreMenu, Popover } from '../popover'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
@@ -438,7 +439,7 @@ export default function Money() {
           <div className="card enter" style={stagger(5)}>
             <h2 className="sub-title">Where the money went</h2>
             {byCat.length ? <div className="bars bars-neutral">{byCat.map((r, k) => (
-              <div key={r.label} className={`bar-row enter${k === 0 ? ' top' : ''}`} style={stagger(k)}>
+              <div key={r.label} className={`bar-row enter${k === 0 ? ' is-top' : ''}`} style={stagger(k)}>
                 <span className="bar-label">{r.label}</span>
                 <Progress pct={r.value / maxCat} tone="cat" />
                 <span className="bar-val">{fmtM(r.value)}</span>
@@ -457,12 +458,12 @@ export default function Money() {
           </div>
           <div className="card enter" style={stagger(7)}>
             <h2 className="sub-title">Beyond spending</h2>
-            <ul className="mini-list two">
-              <li><button className="linklike" onClick={() => setView('networth')}>Net worth</button><b>{fmtM(worth)}</b></li>
-              <li><button className="linklike" onClick={() => setView('owed')}>People owe you</button><b className={totals.owedToMe ? 'up' : ''}>{fmtM(totals.owedToMe)}</b></li>
-              <li><button className="linklike" onClick={() => setView('owed')}>You owe</button><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b></li>
-              <li><button className="linklike" onClick={() => setView('goals')}>In savings goals</button><b>{fmtM(inSavings)}</b></li>
-              <li><button className="linklike" onClick={() => setView('trading')}>Trading, booked</button><b className={trading.realized > 0 ? 'up' : trading.realized < 0 ? 'down' : ''}>{trading.realized < 0 ? '−' : trading.realized > 0 ? '+' : ''}{fmtM(Math.abs(trading.realized))}</b></li>
+            <ul className="mini-list two rows-nav">
+              <li><button className="row-link" onClick={() => setView('networth')}><span>Net worth</span><b>{fmtM(worth)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('owed')}><span>People owe you</span><b >{fmtM(totals.owedToMe)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('owed')}><span>You owe</span><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('goals')}><span>In savings goals</span><b>{fmtM(inSavings)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('trading')}><span>Trading, booked</span><b>{trading.realized < 0 ? '−' : trading.realized > 0 ? '+' : ''}{fmtM(Math.abs(trading.realized))}</b><LineIcon name="chevRight" size={16} /></button></li>
             </ul>
           </div>
           <div className="card enter" style={stagger(8)}>

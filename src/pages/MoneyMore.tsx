@@ -8,6 +8,7 @@ import { MoreMenu } from '../popover'
 import { AnimatedNumber, CatDot, Empty, Field, LineIcon, Modal, Ring, money, num, stagger, useApp, ask } from '../ui'
 import { AmountInput, DateInput, Select } from '../inputs'
 import './MoneyMore.css'
+import './wp3.css'
 import { ExcelModal } from './ExportModals'
 
 /* ---------- Bills and autopay ---------- */
@@ -91,15 +92,15 @@ export function ReportView() {
           <b>{label}</b>
           <button className="btn ghost sm" aria-label="Newer month" disabled={i <= 0} onClick={() => setM(months[i - 1])}><LineIcon name="chevRight" size={18} /></button>
         </span>
-        <button className="btn ghost sm" onClick={() => setExp(true)}><LineIcon name="download" size={18} /> Export</button>
+        <button className="btn ghost icon-btn rep-export" aria-label="Export" title="Export" onClick={() => setExp(true)}><LineIcon name="download" size={20} /></button>
       </div>
       {exp && <ExcelModal initial="month" onClose={() => setExp(false)} />}
-      <div className="cards">
-        <div className="card stat tint-ok enter" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n">{fm(r.income)}</span></div>
-        <div className="card stat tint-bad enter" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n">{fm(r.spent)}</span>
-          <small className={r.spent <= r.prevSpent ? 'up' : 'down'}>{r.prevSpent ? `${pct(r.spent, r.prevSpent) > 0 ? '+' : ''}${pct(r.spent, r.prevSpent)}% vs last month` : 'No data last month'}</small></div>
-        <div className="card stat tint-brand enter" style={stagger(2)}><span className="stat-label">{r.saved >= 0 ? 'Saved' : 'Overspent'}</span><span className={`stat-n ${r.saved < 0 ? 'neg' : ''}`}>{fm(Math.abs(r.saved))}</span><small className="muted">{Math.round(r.rate * 100)}% of income</small></div>
-        <div className="card stat enter" style={stagger(3)}><span className="stat-label">3-month average</span><span className="stat-n">{fm(r.avg3)}</span><small className={r.spent <= r.avg3 ? 'up' : 'down'}>{r.avg3 ? `${r.spent <= r.avg3 ? 'Below' : 'Above'} average` : ''}</small></div>
+      <div className="stat-card enter" style={stagger(0)}>
+        <div className="stat"><span className="stat-label">Income</span><span className="stat-n">{fm(r.income)}</span></div>
+        <div className="stat"><span className="stat-label">Spent</span><span className={`stat-n${r.prevSpent && r.spent > r.prevSpent ? ' neg' : ''}`}>{fm(r.spent)}</span>
+          <span className={r.prevSpent && r.spent > r.prevSpent ? 'cap down' : 'cap'}>{r.prevSpent ? `${pct(r.spent, r.prevSpent) > 0 ? '+' : ''}${pct(r.spent, r.prevSpent)}% vs last month` : 'No data last month'}</span></div>
+        <div className="stat"><span className="stat-label">{r.saved >= 0 ? 'Saved' : 'Overspent'}</span><span className={`stat-n ${r.saved < 0 ? 'neg' : ''}`}>{fm(Math.abs(r.saved))}</span><span className="cap">{Math.round(r.rate * 100)}% of income</span></div>
+        <div className="stat"><span className="stat-label">3-month average</span><span className="stat-n">{fm(r.avg3)}</span><span className={r.avg3 && r.spent > r.avg3 ? 'cap down' : 'cap'}>{r.avg3 ? `${r.spent <= r.avg3 ? 'Below' : 'Above'} average` : ''}</span></div>
       </div>
       <div className="card enter" style={stagger(4)}>
         <h3 className="sub-title">Spending by day</h3>
@@ -110,12 +111,12 @@ export function ReportView() {
       </div>
       <div className="two-col">
         <div className="card enter" style={stagger(5)}>
-          <h3 className="sub-title">By category <small className="muted">vs last month</small></h3>
+          <h3 className="sub-title">By category <span className="muted cap">vs last month</span></h3>
           {r.byCat.length === 0 ? <p className="muted small">No spending recorded this month.</p> : <div className="bars bars-neutral">{r.byCat.map((c, k) => (
-            <div key={c.id} className={`bar-row${k === 0 ? ' top' : ''}`}>
+            <div key={c.id} className={`bar-row${k === 0 ? ' is-top' : ''}`}>
               <span className="bar-label">{c.name}</span>
               <span className="bar-track pair"><span className="cur" style={{ width: `${(c.amount / maxCat) * 100}%` }} /><span className="prev" style={{ width: `${(c.prev / maxCat) * 100}%` }} /></span>
-              <span className="bar-val">{fm(c.amount)}<small className={c.amount <= c.prev ? 'up' : 'down'}>{c.prev ? ` ${pct(c.amount, c.prev) > 0 ? '+' : ''}${pct(c.amount, c.prev)}%` : ' new'}</small></span>
+              <span className="bar-val">{fm(c.amount)}<span className={c.prev && c.amount > c.prev ? 'delta down' : 'delta'}>{c.prev ? `${pct(c.amount, c.prev) > 0 ? '+' : ''}${pct(c.amount, c.prev)}%` : 'new'}</span></span>
             </div>
           ))}</div>}
         </div>
@@ -216,9 +217,9 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                   <Ring pct={i.pct} size={84} stroke={7}><b>{Math.round(i.pct * 100)}%</b></Ring>
                   <span className="goal-text"><b className="goal-name">{g.name}</b>
                     <span className="goal-nums">{money(i.saved, cur)} <span className="muted">of {money(g.target, cur)}</span></span>
-                    <small className="muted">{i.done ? 'Reached. Well done.' : g.targetDate ? `${money(Math.ceil(i.perMonth ?? 0), cur)}/month to reach it by ${nice(g.targetDate, true)}` : i.eta ? `At this pace: ${nice(i.eta, true)}` : 'Add money to see when you will get there'}</small>
-                    {(state.goals ?? []).some((x) => x.savingsGoalId === g.id) && <small className="muted">Part of {(state.goals ?? []).find((x) => x.savingsGoalId === g.id)!.name}</small>}
-                    {i.late && <small className="warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</small>}
+                    <span className="cap muted">{i.done ? 'Reached. Well done.' : g.targetDate ? `${money(Math.ceil(i.perMonth ?? 0), cur)}/month to reach it by ${nice(g.targetDate, true)}` : i.eta ? `At this pace: ${nice(i.eta, true)}` : 'Add money to see when you will get there'}</span>
+                    {(state.goals ?? []).some((x) => x.savingsGoalId === g.id) && <span className="cap muted">Part of {(state.goals ?? []).find((x) => x.savingsGoalId === g.id)!.name}</span>}
+                    {i.late && <span className="cap warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</span>}
                   </span>
                 </button>
                 <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><MoreMenu label={`More for ${g.name}`} items={[{ label: 'Take out', icon: 'minus', onClick: () => setDep({ g, out: true }) }]} /></div>

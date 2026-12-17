@@ -1,8 +1,9 @@
+import './wp3.css'
 // Settings: push notifications and the daily brief, Google Calendar, installing the app, planning hours.
 import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
-import { Field, LineIcon, Modal, useApp, ask } from '../ui'
+import { Field, LineIcon, Modal, useApp, ask, tell } from '../ui'
 import { ratioLine } from '../lib/estimates'
 import { NumberInput, Select, TimeInput } from '../inputs'
 
@@ -38,12 +39,13 @@ export function NotifySettings() {
       <div className="card">
         <div className="setting-row">
           <span className="setting-text"><b>Alerts on this device</b>
-            <small className="muted">{push === 'on' ? 'On, even when Remember is closed.' : push === 'denied' ? 'Blocked. Allow notifications in browser settings.' : push === 'unsupported' ? (isIOS() ? 'Add to Home Screen first, then turn this on.' : 'Not supported in this browser.') : 'Off.'}</small>
+            <small className="muted">{push === 'on' ? 'On, even when Remember is closed.' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add to Home Screen first, then turn this on.' : 'Not supported in this browser.') : 'Off.'}</small>
           </span>
           {push === 'on' ? <span className="toolbar"><button className="btn ghost sm" onClick={test}>Send test</button><button className="btn ghost sm" onClick={turnOff}>Turn off</button></span>
-            : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported' || push === 'denied'} onClick={turnOn}>Turn on</button>}
+            : push === 'denied' ? <button className="btn ghost sm" onClick={() => void tell('Allow notifications', 'Open this site\'s settings in your browser (the icon beside the address), set Notifications to Allow, then come back and turn alerts on.')}>How to allow</button>
+            : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported'} onClick={turnOn}>Turn on</button>}
         </div>
-        <div className="grid3">
+        <div className="notify-grid">
           <Field label="Morning brief">
             <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
               <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>

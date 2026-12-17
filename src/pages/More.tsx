@@ -3,6 +3,7 @@ import { agoText } from '../lib/offline'
 import { addDays, nice, relative, today } from '../lib/dates'
 import { uid, visibleNotifications } from '../lib/engine'
 import { emptyState, validateImport } from '../lib/store'
+import './wp3.css'
 import { Empty, Field, LineIcon, OffsetsInput, stagger, useApp, ask, tell } from '../ui'
 import { ColorInput, Select } from '../inputs'
 import { MoreMenu } from '../popover'
@@ -80,7 +81,7 @@ export function Settings() {
       <div className="card account-card">
         <div className="account-who">
           <b>{user?.name || user?.email}</b>
-          {user?.name && <span className="muted">{user.email}</span>}
+          {user?.name && <span className="muted acct-email" title={user.email}>{user.email}</span>}
           <span className={`sync-line sync-${sync}`}>{{ saved: 'All changes saved to your account', saving: 'Saving changes…', loading: 'Loading…', offline: 'Offline: changes are kept on this device and saved when you are back online', error: 'Could not save. Retrying shortly.' }[sync ?? 'saved']}</span>
           <span className="muted">Last synced {agoText(lastSynced, now)}</span>
         </div>

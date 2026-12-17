@@ -6,6 +6,7 @@ import type { Priority, Task } from '../lib/types'
 import { CategorySelect, Empty, Field, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
 import { MoreMenu } from '../popover'
 import './tasks.css'
+import './wp3.css'
 import { SubNav } from '../subnav'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
@@ -19,6 +20,7 @@ import { allTags } from '../lib/search'
 import { GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
 import { TaskSteps, CardSteps } from '../TaskSteps'
+import { stepProgress } from '../lib/steps'
 import { InboxTools } from './Inbox'
 import { TASK_TABS, bringBack, inboxCount, listFor, waitingCount, waitingLine, type TaskTab } from '../lib/inbox'
 import TaskWaiting, { WaitingDialog, canWait, useGotIt } from './TaskWaiting'
@@ -208,6 +210,8 @@ export default function Tasks() {
   const [complete, setComplete] = useState<Task | null>(null)
   const [filtering, setFiltering] = useState(false)
   const [waitFor, setWaitFor] = useState<Task | null>(null)
+  const [stepsOpen, setStepsOpen] = useState<Set<string>>(new Set())
+  const toggleSteps = (id: string) => setStepsOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const wide = useMedia('(min-width: 900px)')
   const gotIt = useGotIt()
   const ref = today()
@@ -321,6 +325,8 @@ export default function Tasks() {
                   <span className="row-sub">
                     {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? <span className={st === 'overdue' ? 'due-bad' : ''}>{st === 'overdue' ? 'Overdue · ' : ''}{st === 'overdue' ? relative(t.dueDate, ref) : `${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''}${st === 'due' ? ' · today' : ''}`}</span> : 'No date'}
                     {areaLabel(t) ? ` · ${areaLabel(t)}` : ''}
+                    {stepProgress(t).total > 0 && <> · <span role="button" tabIndex={0} className="stp-meta" aria-expanded={stepsOpen.has(t.id)} aria-label={`${stepProgress(t).done} of ${stepProgress(t).total} steps, show or hide`}
+                      onClick={(e) => { e.stopPropagation(); toggleSteps(t.id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleSteps(t.id) } }}>{stepProgress(t).done}/{stepProgress(t).total} steps</span></>}
                     {openBlockers(t, state.tasks).length > 0 && <span className="blk-line">{blockerLine(t, state.tasks)}</span>}
                   </span>
                 </button>
@@ -333,7 +339,7 @@ export default function Tasks() {
                   { label: 'Archive', icon: 'box', hidden: t.status === 'archived', onClick: () => { update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'archived' }); toast('Archived', () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = t.status })) } },
                   { label: 'Restore', icon: 'undo', hidden: t.status !== 'archived', onClick: () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' }) },
                 ]} />}
-                <CardSteps t={t} />
+                <CardSteps t={t} open={stepsOpen.has(t.id)} />
                 {tab === 'inbox' && <InboxTools task={t} />}
               </li>
             )

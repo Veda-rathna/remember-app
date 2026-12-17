@@ -51,3 +51,8 @@
   .task-row { min-height: 56px; }
   .task-row .row-title { -webkit-line-clamp: 1; line-clamp: 1; }
 }
+
+/* Round 3: steps count lives in the meta line; its list opens inside the row */
+.task-row .stp-meta { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; padding: 12px 6px; margin: -12px -2px; }
+.task-row .stp-meta:hover { color: var(--ink); }
+.task-row > .stp-card { padding-left: 52px; }

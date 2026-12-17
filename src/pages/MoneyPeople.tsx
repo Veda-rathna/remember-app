@@ -1,3 +1,4 @@
+import './wp3.css'
 // Money between people: "Owed" (who owes you, who you owe) and "Groups" (shared trips and outings).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { nice, relative, today } from '../lib/dates'
@@ -173,8 +174,8 @@ function PersonDetail({ person, onClose }: { person: MoneyPerson; onClose: () =>
       <div className={`owed-hero ${b > 0 ? 'pos' : b < 0 ? 'neg' : ''}`}>
         <span className="owed-hero-label">{b > 0 ? 'Owes you' : b < 0 ? 'You owe' : 'Balance'}</span>
         <b className="owed-hero-n">{money(Math.abs(b), cur)}</b>
-        {person.dueDate && b !== 0 && <small className={late ? 'warn-text' : 'muted'}>{late ? 'Was due' : 'Pay back by'} {nice(person.dueDate, true)} ({relative(person.dueDate, today())})</small>}
-        {person.note && <small className="muted">{person.note}</small>}
+        {person.dueDate && b !== 0 && <span className={late ? 'warn-text' : 'muted'}>{late ? 'Was due' : 'Pay back by'} {nice(person.dueDate, true)} ({relative(person.dueDate, today())})</span>}
+        {person.note && <span className="cap muted">{person.note}</span>}
       </div>
       <div className="owed-actions">
         {b !== 0 && <button className="btn primary" onClick={settle}>{b > 0 ? 'Paid back in full' : 'I paid it all back'}</button>}
@@ -192,7 +193,7 @@ function PersonDetail({ person, onClose }: { person: MoneyPerson; onClose: () =>
             <li key={e.id}>
               <button className="linklike owed-entry" onClick={() => setEntry({ e })}>
                 <span className="oe-date">{nice(e.date, true)}</span>
-                <span className="oe-what">{ENTRY_LINE[e.kind]}{e.note ? <small className="muted"> · {e.note}</small> : null}</span>
+                <span className="oe-what">{ENTRY_LINE[e.kind]}{e.note ? <span className="cap muted"> · {e.note}</span> : null}</span>
                 <b className={ENTRY_SIGN[e.kind] > 0 ? 'oe-amt up' : 'oe-amt down'}>{ENTRY_SIGN[e.kind] > 0 ? '+' : '−'}{money(e.amount, cur)}</b>
               </button>
             </li>
@@ -399,7 +400,7 @@ function GroupExpenseForm({ group, expense, start, onClose }: { group: ExpenseGr
             </div>
           ) : (
             <Field label="Split between">
-              <div className="chip-row">{group.members.map((m) => <button key={m.id} aria-pressed={among.includes(m.id)} className={among.includes(m.id) ? 'seg-btn on' : 'seg-btn'} onClick={() => toggle(m.id)}>{memberName(group, m.id)}{each[m.id] ? <small> {money(each[m.id], cur)}</small> : null}</button>)}</div>
+              <div className="chip-row">{group.members.map((m) => <button key={m.id} aria-pressed={among.includes(m.id)} className={among.includes(m.id) ? 'seg-btn on' : 'seg-btn'} onClick={() => toggle(m.id)}>{memberName(group, m.id)}{each[m.id] ? <span className="cap"> {money(each[m.id], cur)}</span> : null}</button>)}</div>
             </Field>
           )}
         </>
@@ -475,7 +476,7 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
     <div className="group-detail">
       <div className="group-head">
         <button className="btn ghost sm" onClick={onBack} aria-label="All groups"><LineIcon name="back" size={18} /> Groups</button>
-        <h2 className="group-title">{group.name}{group.archived ? <small className="muted"> · finished</small> : null}</h2>
+        <h2 className="group-title">{group.name}{group.archived ? <span className="cap muted"> · finished</span> : null}</h2>
         <span className="spacer" />
         <button className="btn ghost sm" onClick={() => setEditing(true)}>Edit group</button>
       </div>
@@ -544,7 +545,7 @@ function GroupDetail({ group, onBack }: { group: ExpenseGroup; onBack: () => voi
           <p className="hint">+ gets money back, − still has to pay.</p>
         </div>}
         <div className="card enter" style={stagger(5)}>
-          <h3 className="sub-title">Expenses <small className="muted">{count}</small></h3>
+          <h3 className="sub-title">Expenses <span className="cap muted">{count}</span></h3>
           {days.length === 0 ? <p className="muted">Nothing added yet. Type the first one above, like "Train tickets 3200".</p> : days.map((dd) => (
             <div key={dd.date} className="gx-day">
               <h4 className="gx-date">{nice(dd.date, true)}</h4>
@@ -594,7 +595,7 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
       <button key={g.id} className={`card group-card lift enter ${g.archived ? 'done' : ''}`} style={stagger(k)} onClick={() => setOpenId(g.id)}>
         <span className="group-card-head"><LineIcon name="suitcase" size={20} /><b>{g.name}</b></span>
         <span className="muted small">{g.members.length === 1 ? 'Just you' : g.members.map((m) => (m.id === ME ? 'You' : m.name)).join(', ')}</span>
-        <span className="group-card-nums"><span><small className="muted">Spent</small> {money(groupTotal(g), cur)}</span>
+        <span className="group-card-nums"><span><span className="cap muted">Spent</span> {money(groupTotal(g), cur)}</span>
           {g.members.length === 1 ? <span className="muted">{g.expenses.length} expense{g.expenses.length === 1 ? '' : 's'}</span> : <span className={b > 0 ? 'up' : b < 0 ? 'down' : 'muted'}>{b > 0 ? `You get back ${money(b, cur)}` : b < 0 ? `You owe ${money(-b, cur)}` : 'All square'}</span>}</span>
       </button>
     )

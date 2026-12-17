@@ -1,3 +1,4 @@
+import './wp3.css'
 // Trading journal: open and closed trades, booked and on-paper profit, win rate, month by month.
 import { useMemo, useState } from 'react'
 import { nice, today } from '../lib/dates'
@@ -160,11 +161,11 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
   )
   return (
     <>
-      <div className="cards">
-        <div className={`card stat enter ${s.realized > 0 ? 'tint-ok' : s.realized < 0 ? 'tint-bad' : ''}`} style={stagger(0)}><span className="stat-label">Booked profit</span><span className={`stat-n ${s.realized < 0 ? 'neg' : ''}`}><AnimatedNumber value={s.realized} format={(n) => signed(n, cur)} /></span><small className="muted">{s.closedCount} closed trade{s.closedCount === 1 ? '' : 's'}</small></div>
-        <div className="card stat enter" style={stagger(1)}><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><small className="muted">{s.openCount} open, {money(s.openInvested, cur)} in{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</small></div>
-        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><small className="muted">{s.wins} won, {s.losses} lost</small></div>
-        <div className="card stat enter" style={stagger(3)}><span className="stat-label">Charges paid</span><span className="stat-n">{money(s.fees, cur)}</span></div>
+      <div className="stat-card enter" style={stagger(0)}>
+        <div className="stat"><span className="stat-label">Booked profit</span><span className={`stat-n ${s.realized < 0 ? 'neg' : ''}`}><AnimatedNumber value={s.realized} format={(n) => signed(n, cur)} /></span><span className="cap">{s.closedCount} closed trade{s.closedCount === 1 ? '' : 's'}</span></div>
+        <div className="stat"><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><span className="cap">{s.openCount} open, {money(s.openInvested, cur)} in{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</span></div>
+        <div className="stat"><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><span className="cap">{s.wins} won, {s.losses} lost</span></div>
+        <div className="stat"><span className="stat-label">Charges paid</span><span className="stat-n">{money(s.fees, cur)}</span></div>
       </div>
       {s.closedCount > 0 && (
         <div className="two-col">
@@ -179,11 +180,11 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
               <li><span>Average loss</span><b className="down">{signed(s.avgLoss, cur)}</b></li>
               <li><span>Best trade</span><b className={tone(s.best)}>{signed(s.best, cur)}</b></li>
               <li><span>Worst trade</span><b className={tone(s.worst)}>{signed(s.worst, cur)}</b></li>
-              <li><span>Profit factor <small className="muted">(won ÷ lost)</small></span><b>{s.profitFactor === Infinity ? 'No losses' : s.profitFactor.toFixed(2)}</b></li>
+              <li><span>Profit factor <span className="cap muted">(won ÷ lost)</span></span><b>{s.profitFactor === Infinity ? 'No losses' : s.profitFactor.toFixed(2)}</b></li>
             </ul>
             {s.bySymbol.length > 1 && <>
               <h3 className="sub-title">By symbol</h3>
-              <ul className="mini-list two">{[...s.bySymbol.slice(0, 3), ...s.bySymbol.slice(3).slice(-2)].map((r) => <li key={r.symbol}><span>{r.symbol} <small className="muted">{r.trades} trade{r.trades === 1 ? '' : 's'}</small></span><b className={tone(r.pnl)}>{signed(r.pnl, cur)}</b></li>)}</ul>
+              <ul className="mini-list two">{[...s.bySymbol.slice(0, 3), ...s.bySymbol.slice(3).slice(-2)].map((r) => <li key={r.symbol}><span>{r.symbol} <span className="cap muted">{r.trades} trade{r.trades === 1 ? '' : 's'}</span></span><b className={tone(r.pnl)}>{signed(r.pnl, cur)}</b></li>)}</ul>
             </>}
           </div>
         </div>
@@ -204,7 +205,7 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
                 </button>
                 <span className="trade-pnl">
                   <b className={tone(pnl)}>{pnl === undefined ? money(invested(t), cur) : signed(pnl, cur)}</b>
-                  <small className="muted">{pnl === undefined ? 'invested' : pctText(tradeReturn(t))}</small>
+                  <span className="cap muted">{pnl === undefined ? 'invested' : pctText(tradeReturn(t))}</span>
                 </span>
                 {open && <span className="row-actions">
                   <button className="btn ghost sm" onClick={() => setPricing(t)}>Price</button>

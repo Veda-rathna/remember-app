@@ -14,11 +14,12 @@ import { useFocus } from '../focusTimer'
 import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
 import { MoreMenu, Popover } from '../popover'
 import { SubNav } from '../subnav'
-import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
+import { DateButton, DateInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
 import { AreaDot, AreaSelect } from '../AreaBits'
 import { StuckSection } from './StuckSection'
 import './Track.css'
+import './wp3.css'
 
 const Goals = lazy(() => import('./Goals'))
 const Balance = lazy(() => import('./Balance'))
@@ -267,6 +268,8 @@ function ReviewView() {
   const note = state.reviews?.find((x) => x.id === from)?.notes ?? ''
   const delta = Math.round((r.rate - r.prevRate) * 100)
   const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
+  const compact = useMedia('(max-width: 599px)')
+  const [picking, setPicking] = useState<{ id: string; title: string } | null>(null)
   const move = (id: string, date: string) => { const cur = state.tasks.find((x) => x.id === id); if (!cur) return; const n = moveTask(cur, date, 'review'); update((d) => { const i = d.tasks.findIndex((x) => x.id === id); if (i >= 0) d.tasks[i] = n }); offerAfterPush(n, { update, go, toast }) }
   const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
@@ -279,14 +282,11 @@ function ReviewView() {
         </span>
       </div>
       {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
-      <div className="cards">
-        <div className="card stat ring-stat enter" style={stagger(0)}>
-          <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>
-          <span className="stat-label">Done of planned{r.prevRate || delta ? <small className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : ''}{delta} vs last week</small> : null}</span>
-        </div>
-        <div className="card stat enter" style={stagger(1)}><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><small className="muted">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</small></div>
-        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><small className="muted">{r.sessions} session{r.sessions === 1 ? '' : 's'}</small></div>
-        <div className="card stat enter" style={stagger(3)}><span className="stat-label">Habits</span><span className="stat-n">{r.habits.planned ? Math.round((r.habits.done / r.habits.planned) * 100) : 0}%</span><small className="muted">{r.habits.done} of {r.habits.planned} check-ins</small></div>
+      <div className="stat-card enter" style={stagger(0)}>
+        <div className="stat"><span className="stat-label">Done of planned</span><span className="stat-n">{Math.round(r.rate * 100)}%</span>{r.prevRate || delta ? <span className={delta < 0 ? 'cap down' : 'cap'}>{delta >= 0 ? '+' : ''}{delta} vs last week</span> : <span className="cap">{r.done} of {r.planned}</span>}</div>
+        <div className="stat"><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><span className="cap">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</span></div>
+        <div className="stat"><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><span className="cap">{r.sessions} session{r.sessions === 1 ? '' : 's'}</span></div>
+        <div className="stat"><span className="stat-label">Habits</span><span className="stat-n">{r.habits.planned ? Math.round((r.habits.done / r.habits.planned) * 100) : 0}%</span><span className="cap">{r.habits.done} of {r.habits.planned} check-ins</span></div>
       </div>
       <div className="two-col">
         <div className="card enter" style={stagger(4)}>
@@ -301,7 +301,7 @@ function ReviewView() {
             ))}</div>
           )}
           <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>
-          <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'up' : 'down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
+          <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'cap' : 'cap down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
         </div>
         <div className="card enter" style={stagger(5)}>
           <div className="toolbar"><h3 className="sub-title">Missed <span className="count">{r.missed.length}</span></h3><span className="spacer" />
@@ -311,16 +311,25 @@ function ReviewView() {
               <li key={m.taskId}>
                 <span><b>{m.title}</b><small>was due {nice(m.date)}</small></span>
                 <span className="row-actions">
-                  <button className="btn ghost sm" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
+                  <button className="btn sm primary-ghost" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
+                  {compact ? <MoreMenu label={`More actions for ${m.title}`} items={[
+                    { label: 'Pick date', icon: 'calendar', onClick: () => setPicking({ id: m.taskId, title: m.title }) },
+                    { label: 'Someday', icon: 'clock', onClick: () => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') } },
+                    { label: 'Done', icon: 'check', onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') } },
+                  ]} /> : <>
                   <DateButton min={ref} label={`Move ${m.title} to`} onPick={(v) => { move(m.taskId, v); toast(`Moved to ${nice(v)}`) }}>Pick date</DateButton>
                   <button className="btn ghost sm" onClick={() => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') }}>Someday</button>
-                  <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button>
+                  <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button></>}
                 </span>
               </li>
             ))}</ul>
           )}
         </div>
       </div>
+      {picking && <Modal title={`Move to a new date`} onClose={() => setPicking(null)}>
+        <p className="muted">{picking.title}</p>
+        <DateInput min={ref} label={`Move ${picking.title} to`} onChange={(v) => { if (!v) return; move(picking.id, v); toast(`Moved to ${nice(v)}`); setPicking(null) }} />
+      </Modal>}
       <StuckSection />
       <div className="card enter" style={stagger(6)}>
         <h3 className="sub-title">Notes for this week</h3>
