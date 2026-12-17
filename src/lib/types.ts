@@ -251,6 +251,19 @@ export interface IncomeSource {
   createdAt: string
 }
 
+/** Money that came in but is not earnings: a gift, a refund, cashback, money from family, an office reimbursement. Kept apart from income. */
+export type ReceivedKind = 'gift' | 'family' | 'refund' | 'cashback' | 'reimbursed' | 'other'
+export interface ReceivedMoney {
+  id: string
+  date: string
+  amount: number
+  kind: ReceivedKind
+  /** who it came from, e.g. Amma, Amazon, office */
+  from?: string
+  note?: string
+  createdAt: string
+}
+
 export interface ManualExpense {
   id: string
   date: string
@@ -483,6 +496,7 @@ export interface State {
   subscriptions: Subscription[]
   incomes: IncomeSource[]
   manualExpenses: ManualExpense[]
+  received: ReceivedMoney[]
   budgets: Budget[]
   plans: Plan[]
   habits: Habit[]

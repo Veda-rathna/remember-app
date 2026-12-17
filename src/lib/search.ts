@@ -3,8 +3,10 @@ import { nice } from './dates.js'
 import { personBalance } from './ledger.js'
 import type { State } from './types.js'
 
-export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'expense' | 'plan' | 'habit' | 'goal' | 'person' | 'group' | 'trade' | 'renewal' | 'account' | 'lifegoal'
+export type HitKind = 'task' | 'asset' | 'subscription' | 'income' | 'received' | 'expense' | 'plan' | 'habit' | 'goal' | 'person' | 'group' | 'trade' | 'renewal' | 'account' | 'lifegoal'
 export interface Hit { kind: HitKind; id: string; title: string; sub: string; tab: 'tasks' | 'assets' | 'money' | 'track'; focus: string; score: number }
+
+const RECEIVED_WORD: Record<string, string> = { gift: 'Gift', family: 'From family', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Received' }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
 
@@ -55,6 +57,7 @@ export function searchAll(st: State, query: string, limit = 40): Hit[] {
   for (const a of st.assets) add({ kind: 'asset', id: a.id, title: a.name, sub: [a.make, a.model, a.identifier].filter(Boolean).join(' ') || 'Asset', tab: 'assets', focus: a.id }, [a.make, a.model, a.identifier, a.notes].join(' '))
   for (const s of st.subscriptions) add({ kind: 'subscription', id: s.id, title: s.name, sub: `Subscription · ${s.status}`, tab: 'money', focus: s.id }, [s.notes, s.paymentLabel].join(' '))
   for (const i of st.incomes) add({ kind: 'income', id: i.id, title: i.name, sub: 'Income', tab: 'money', focus: i.id }, i.notes ?? '')
+  for (const r of st.received ?? []) add({ kind: 'received', id: r.id, title: r.from ? (r.kind === 'family' ? `From ${r.from}` : `${RECEIVED_WORD[r.kind] ?? 'Received'} from ${r.from}`) : RECEIVED_WORD[r.kind] ?? 'Received money', sub: `Received · ${nice(r.date, true)} · ${fmtAmount(r.amount, st.settings.currency)}`, tab: 'money', focus: r.id }, [r.note, r.kind, 'received'].join(' '))
   for (const e of st.manualExpenses) add({ kind: 'expense', id: e.id, title: e.note || 'Expense', sub: `Expense · ${nice(e.date, true)} · ${fmtAmount(e.amount, st.settings.currency)}`, tab: 'money', focus: e.id }, cat.get(e.categoryId ?? '') ?? '')
   for (const p of st.plans) add({ kind: 'plan', id: p.id, title: p.name, sub: 'Plan', tab: 'tasks', focus: 'plans' }, '')
   for (const r of st.renewals ?? []) add({ kind: 'renewal', id: r.id, title: r.title, sub: `Renewal · ${r.notRenewing ? 'not renewing' : `expires ${nice(r.expires, true)}`}`, tab: 'assets', focus: r.id }, [r.provider, r.number, r.notes, r.kind].join(' '))

@@ -6,8 +6,8 @@ import { today } from './lib/dates'
 import { Layer, LineIcon, type LineName, useApp, useDialog, useExitAnimation } from './ui'
 import './Search.css'
 
-const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend', renewal: 'repeat', account: 'bank', lifegoal: 'target' }
-const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Savings', person: 'Owed', group: 'Group', trade: 'Trade', renewal: 'Renewal', account: 'Account', lifegoal: 'Goal' }
+const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', received: 'gift', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend', renewal: 'repeat', account: 'bank', lifegoal: 'target' }
+const KIND: Record<HitKind, string> = { task: 'Task', asset: 'Asset', subscription: 'Subscription', income: 'Income', received: 'Received', expense: 'Expense', plan: 'Plan', habit: 'Habit', goal: 'Savings', person: 'Owed', group: 'Group', trade: 'Trade', renewal: 'Renewal', account: 'Account', lifegoal: 'Goal' }
 
 export default function Search({ onClose }: { onClose: () => void }) {
   const { state, go, open: openModal } = useApp()

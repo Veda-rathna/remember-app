@@ -53,6 +53,11 @@ export function incomeIn(st: State, r: Range) {
     .sort((a, b) => (a.date < b.date ? 1 : -1))
 }
 
+/** Received money (gifts, refunds, cashback...) in a range, newest first. Not income. */
+export function receivedIn(st: State, r: Range) {
+  return (st.received ?? []).filter((x) => inRange(x.date, r)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+}
+
 export interface BudgetInfo {
   range: Range
   /** amount plus any money carried over from last month */
