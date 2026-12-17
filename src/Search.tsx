@@ -4,6 +4,7 @@ import { allTags, searchAll, type HitKind } from './lib/search'
 import { looksLikeEntry, parseEntry, summarize } from './lib/quick'
 import { today } from './lib/dates'
 import { Layer, LineIcon, type LineName, touchOnly, useApp, useDialog, useExitAnimation } from './ui'
+import { TABS } from './Shell'
 import './Search.css'
 
 const ICON: Record<HitKind, LineName> = { task: 'tasks', asset: 'assets', subscription: 'repeat', income: 'income', expense: 'receipt', plan: 'plan', habit: 'flame', goal: 'piggy', person: 'person', group: 'suitcase', trade: 'trend', renewal: 'repeat', account: 'bank', lifegoal: 'target' }
@@ -60,6 +61,10 @@ export default function Search({ onClose }: { onClose: () => void }) {
           {!q.trim() ? (
             <div className="search-empty">
               <p className="search-hint" id="search-hint">Tasks, bills, assets, habits or #tag<span className="kbd-tip"> · Ctrl+K opens this from anywhere</span></p>
+              <div className="search-recent">
+                <span className="field-label">Go to</span>
+                {TABS.filter((t) => t.nav !== false).map((t) => <button key={t.id} type="button" className="recent-row" onClick={() => { go(t.id); onClose() }}><LineIcon name={t.icon} size={18} /><span>{t.label}</span></button>)}
+              </div>
               {recent.length > 0 && (
                 <div className="search-recent">
                   <span className="field-label">Recent</span>

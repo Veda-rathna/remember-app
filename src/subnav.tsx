@@ -21,14 +21,14 @@ export function SubNav<T extends string>({ items, value, onChange, label, show, 
 }) {
   const tablet = useMedia('(min-width: 600px)')
   const wide = useMedia('(min-width: 1200px)')
-  const rows = tablet ? 1 : 2
+  const rows = 1
   const [open, setOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const all = items.length
   // phones have two lines, so they show everything that fits (show.phone is kept for callers but no longer caps)
-  const cap = Math.min(all, wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? all) : all)
+  const cap = Math.min(all, wide ? (show?.wide ?? all) : tablet ? (show?.tablet ?? all) : (show?.phone ?? all))
   const [fit, setFit] = useState(cap)
   const key = items.map((x) => `${x[0]}:${x[1]}:${x[2] ?? ''}`).join('|')
 

@@ -32,3 +32,4 @@
 .hit-main small { color: var(--muted); font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hit-kind { flex: none; font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); color: var(--muted); }
 @media (hover: none) { .kbd-tip { display: none; } }
+@media (max-width: 699px) { .search-box { height: calc(100dvh - 24px - var(--kb, 0px)); } }

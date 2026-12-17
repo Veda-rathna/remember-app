@@ -82,9 +82,8 @@
 .subnav-more { flex: none; }
 .subnav-more .line-icon { flex: none; color: var(--muted); }
 @media (max-width: 359px) { .subnav .tab { padding: 0 10px; } }
-/* phones: up to two lines of tabs (subnav.tsx packs them the same way), 40px tall */
+/* phones: one line of tabs, 40px tall */
 @media (max-width: 599px) {
-  .subnav { flex-wrap: wrap; row-gap: 6px; }
   .subnav .tab { min-height: 40px; font-size: 14px; }
 }
 .row-sub, .pick-sub, .tile-sub, .hit-main small, .brief-meta { font-size: var(--fs-meta); }
@@ -201,10 +200,22 @@ input:where(:not([type=checkbox], [type=radio], [type=range])), .sel, .fld, text
 @media (min-width: 1920px) { body { font-size: var(--fs-md); } }
 /* big screens: scale the whole app instead of stretching it (dialogs and popovers too, they live outside .app).
    A 1080p screen at 100% stays at 1; 1440p-class screens get 1.25 and 4K gets 2, so 3840x2160 lays out like 1920x1080 */
-@media (min-width: 2400px) and (min-height: 1300px) { :root { --z: 1.25; } }
-@media (min-width: 3600px) and (min-height: 1900px) { :root { --z: 2; } }
+@media (min-width: 1800px) and (min-height: 1000px) { :root { --z: 1.125; } }
+@media (min-width: 2400px) and (min-height: 1300px) { :root { --z: 1.5; } }
+@media (min-width: 3600px) and (min-height: 1900px) { :root { --z: 2.25; } }
 .app { zoom: var(--z, 1); height: calc(100dvh / var(--z, 1)); }
 .backdrop > * { zoom: var(--z, 1); }
 .backdrop > .modal, .backdrop > .sheet, .ask { zoom: var(--z, 1); max-height: calc((100dvh - var(--kb, 0px) - 12px) / var(--z, 1)); }
 @media (min-width: 2400px) { .backdrop > .search-box { max-height: min(calc(70dvh / var(--z, 1)), 560px); } }
 .fld-pop:not(.fld-sheet), .tip { zoom: var(--z, 1); }
+
+/* ---------- round 4 shared ---------- */
+.card > :is(.sub-title, .section-title, h2, h3):first-child, .card > .section-row:first-child :is(h2, h3) { margin-top: 0; }
+.shelf-title, .section-title { margin: 24px 0 12px; }
+@media (min-width: 1440px) { :root { --fs-xs: 13px; --fs-meta: 14px; } }
+.app .app-head .add-btn { padding: 0 14px; }
+@media (max-width: 899px) {
+  .app .app-head .add-btn { padding: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .app .app-head .add-btn:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+  .app-head .add-btn .line-icon { width: 20px; height: 20px; flex: none; stroke-width: 2; }
+}

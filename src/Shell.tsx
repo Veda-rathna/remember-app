@@ -39,7 +39,7 @@ export function SideNav({ tab, onPrefetch }: { tab: Tab; onPrefetch: (t: Tab) =>
     return mine.length ? Math.round((done / mine.length) * 100) : 0
   }
   // collapsed = slim icon rail; the hamburger button toggles it and the choice is remembered
-  const [collapsed, setCollapsedRaw] = useState(() => { try { return localStorage.getItem(NAV_KEY) === 'rail' } catch { return false } })
+  const [collapsed, setCollapsedRaw] = useState(() => { try { const v = localStorage.getItem(NAV_KEY); return v ? v === 'rail' : window.innerWidth < 1200 } catch { return false } })
   const setCollapsed = (v: boolean) => { setCollapsedRaw(v); try { localStorage.setItem(NAV_KEY, v ? 'rail' : 'full') } catch { /* ignore */ } }
   const tip = (label: string) => (collapsed ? { title: label, 'aria-label': label } : {})
   return (
