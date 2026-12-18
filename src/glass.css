@@ -52,40 +52,40 @@ html, body, .app { background: var(--bg); }
   .app-main { scroll-padding-bottom: 110px; }
 }
 /* ---------- phone and tablet tab bar (picked 2026-12-18: mix of samples 2 and 3) ----------
-   At rest: a compact glass pill of icons, the current tab a white circle.
-   Right after a tab is tapped it grows to show its name (.say, set for a moment by TabBar in Shell.tsx), then shrinks back. */
+   A fixed-width glass pill of icons. One white bubble (.tb-bubble) slides, easing in and out, to the current tab.
+   Right after a tab is tapped it widens to show the tab's name (.say), then shrinks back.
+   TabBar in Shell.tsx sets each button's width and the bubble's position, so the bar itself never changes size. */
 @media (max-width: 899px) {
-  .tabbar { position: fixed; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50;
-    display: flex; gap: 6px; width: max-content; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--r-pill);
+  .tabbar { position: fixed; left: 0; right: 0; margin: 0 auto; transform: none; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50;
+    display: flex; gap: 4px; width: min(calc(100vw - 28px), 400px); max-width: none; padding: 6px; border-radius: var(--r-pill); overflow: hidden;
     background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
     border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), 0 10px 30px -10px rgba(0, 0, 0, .8); }
   .tabbar::before { content: none; }
   .tabbar .tb.tb-extra { display: none; }
-  .tabbar .tb, .tabbar .tb.tb-more { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
-    width: auto; min-width: 52px; height: 52px; min-height: 52px; margin: 0; padding: 0 15px; border: none; border-radius: var(--r-pill);
+  .tabbar .tb, .tabbar .tb.tb-more { position: relative; z-index: 1; flex: 1 1 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+    min-width: 0; height: 52px; min-height: 52px; margin: 0; padding: 0; border: none; border-radius: var(--r-pill); overflow: hidden;
     background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--muted);
-    transition: background-color .25s ease, color .25s ease, padding .35s var(--ease); }
+    transition: width .42s var(--tb-ease), color .18s ease; }
+  .tabbar.sized .tb { flex: none; }
   .tabbar .tb::before, .tabbar .tb::after { display: none; }
   .tabbar .tb .line-icon { flex: none; transform: none; }
   /* the name is in the button for screen readers, but takes no room until the tab is tapped */
   .tabbar .tb > span { display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap;
     font: 600 14px/1 var(--sans); letter-spacing: 0; color: inherit;
-    transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s ease; }
-  .tabbar .tb.on { background: var(--ink); color: var(--bg); }
-  .tabbar .tb.on > span { color: var(--bg); }
-  .tabbar .tb.say { padding: 0 18px 0 16px; }
-  .tabbar .tb.say > span { max-width: 130px; margin-left: 8px; opacity: 1; }
+    transition: max-width .42s var(--tb-ease), margin-left .42s var(--tb-ease), opacity .2s ease; }
+  /* the icon turns dark as the bubble arrives under it */
+  .tabbar .tb.on { color: var(--bg); transition: width .42s var(--tb-ease), color .2s ease .16s; }
+  .tabbar .tb.say > span { max-width: 140px; margin-left: 8px; opacity: 1; transition: max-width .42s var(--tb-ease), margin-left .42s var(--tb-ease), opacity .25s ease .15s; }
+  .tabbar .tb-bubble { position: absolute; z-index: 0; top: 6px; left: 0; width: 52px; height: 52px; border-radius: var(--r-pill);
+    background: var(--ink); box-shadow: 0 2px 10px -2px rgba(0, 0, 0, .5); pointer-events: none;
+    transition: transform .42s var(--tb-ease), width .42s var(--tb-ease); }
+  .tabbar:not(.ready) .tb, .tabbar:not(.ready) .tb > span, .tabbar:not(.ready) .tb-bubble { transition: none; }
 }
-/* the smallest phones: tighter icons, and while a name shows the other icons step in so More never falls off */
-@media (max-width: 359px) {
-  .tabbar { gap: 2px; padding: 5px; }
-  .tabbar .tb, .tabbar .tb.tb-more { min-width: 46px; padding: 0 12px; }
-  .tabbar:has(.say) .tb:not(.say) { min-width: 40px; padding: 0 9px; }
-  .tabbar .tb.say { padding: 0 14px 0 12px; }
-  .tabbar .tb.say > span { margin-left: 6px; font-size: 13px; }
-}
+:root { --tb-ease: cubic-bezier(.65, 0, .35, 1); }
+.tb-bubble { display: none; }
+@media (max-width: 899px) { .tabbar .tb-bubble { display: block; } }
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) {
-  .tabbar .tb, .tabbar .tb > span { transition: none; }
+  .tabbar .tb, .tabbar .tb > span, .tabbar .tb-bubble { transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --gc: #3a3a40; --gc-bar: #2e2e33; }
@@ -191,3 +191,40 @@ select option { background: var(--panel-2); }
   .asset-card { min-height: 120px; }
   .asset-card .asset-foot { margin-top: auto; min-height: 40px; }
 }
+
+/* ---------- clock face time picker ---------- */
+/* nothing in a picker panel is selectable text: a long press must not bring up the phone's copy bar */
+.fld-pop, .fld-pop * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.fld-pop input, .fld-pop textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.tpc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+.tpc-time { display: flex; align-items: center; gap: 4px; }
+.tpc-part { min-width: 78px; height: 64px; padding: 0 8px; border: none; border-radius: 14px; background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 40px; font-weight: 500; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background .2s, color .2s; }
+.tpc-part:hover:not(.on) { background: var(--panel-2); }
+.tpc-part.on { background: var(--ink); color: var(--bg); }
+.tpc-colon { font-size: 36px; font-weight: 500; color: var(--muted); padding: 0 2px; }
+.tpc-ampm { display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.tpc-ampm button { width: 56px; height: 32px; border: none; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.tpc-ampm button + button { border-top: 1px solid var(--line-2); }
+.tpc-ampm button:hover:not(.on) { color: var(--ink); }
+.tpc-ampm button.on { background: var(--ink); color: var(--bg); }
+.tpc-dial { position: relative; width: min(256px, 74vw); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: var(--bg);
+  touch-action: none; cursor: pointer; outline: none; }
+.tpc-dial:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
+.tpc-face { position: absolute; inset: 0; animation: tpc-in .22s ease-out backwards; }
+@keyframes tpc-in { from { opacity: 0; transform: scale(.92); } }
+.tpc-pin { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink); }
+.tpc-hand { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; height: 39%; background: var(--ink); transform-origin: 50% 100%; z-index: 1;
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1); }
+.tpc-dial.drag .tpc-hand { transition: none; }
+.tpc-knob { position: absolute; left: 50%; top: 0; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: var(--ink); }
+.tpc-knob.dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--bg); }
+.tpc-num { position: absolute; z-index: 1; width: 42px; height: 42px; margin: -21px 0 0 -21px; display: grid; place-items: center; border-radius: 50%;
+  font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; pointer-events: none; transition: color .2s; }
+.tpc-num.on { z-index: 2; color: var(--bg); font-weight: 600; }
+.tpc-tip { margin: 10px 0 0; text-align: center; font-size: 13px; color: var(--faint); }
+.fld-pop:has(.tp-clock):not(.fld-sheet) { width: 312px; }
+.fld-sheet .tp-clock .tpc-dial { width: min(280px, 76vw); }
+@media (max-width: 340px) { .tpc-part { min-width: 66px; height: 56px; font-size: 34px; } }
+@media (prefers-reduced-motion: reduce) { .tpc-face, .tpc-hand, .tpc-part, .tpc-ampm button { animation: none; transition: none; } }

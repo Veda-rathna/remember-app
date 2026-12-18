@@ -662,3 +662,10 @@ select option { background: #151518; }
 .app .app-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-tools { flex: none; }
 @media (max-width: 899px) { .app .app-head { gap: 8px; } .top-tools { gap: 4px; } }
+
+/* voice entry: while listening, the status goes on its own line under the box instead of squeezing it */
+.quick-row, .mic-row { flex-wrap: wrap; }
+.quick-row .mic-wrap, .mic-row .mic-wrap { display: contents; }
+.quick-row .mic-state, .quick-row .mic-hint, .mic-row .mic-state { order: 3; flex: 1 0 100%; display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.quick-row:has(.mic-btn.on) .quick-input { border-color: rgba(255, 255, 255, .4); }
+.quick-row > .quick-input { flex: 1 1 0; min-width: 0; width: auto; }
