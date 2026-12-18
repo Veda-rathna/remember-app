@@ -1,6 +1,6 @@
 // App shell pieces for the minimal layout: left sidebar, right "Today / Focus" panel,
 // and the bottom "now and next" bar with the focus timer controls.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmtClock, lengthMs } from './lib/focus'
 import { useFocus } from './focusTimer'
 import BriefCard from './pages/Brief'
@@ -103,12 +103,54 @@ export function TabBar({ tab }: { tab: Tab }) {
   useEffect(() => {
     if (first.current) { first.current = false; return }
     setSay(tab)
-    const t = setTimeout(() => setSay(null), 1600)
+    const t = setTimeout(() => setSay(null), 1700)
     return () => clearTimeout(t)
   }, [tab])
+  // the bar keeps one width; here each button gets its width and the white bubble slides to the current one
+  const nav = useRef<HTMLElement>(null)
+  const bubble = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = nav.current, bub = bubble.current
+    if (!el || !bub) return
+    const place = () => {
+      const btns = [...el.querySelectorAll<HTMLElement>(':scope > .tb')].filter((b) => getComputedStyle(b).display !== 'none')
+      const cs = getComputedStyle(el)
+      const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      if (inner <= 0 || !btns.length) return
+      const gap = parseFloat(cs.columnGap) || 0
+      const free = inner - gap * (btns.length - 1)
+      const n = btns.length
+      const sayI = btns.findIndex((b) => b.classList.contains('say'))
+      const widths = btns.map(() => free / n)
+      if (sayI >= 0) {
+        const label = btns[sayI].querySelector('span')
+        const want = 16 + 22 + 8 + (label?.scrollWidth ?? 0) + 18
+        const w = Math.min(Math.max(want, free / n), free - (n - 1) * 40)
+        btns.forEach((_, i) => { widths[i] = i === sayI ? w : (free - w) / (n - 1) })
+      }
+      let x = parseFloat(cs.paddingLeft)
+      const lefts = widths.map((w) => { const l = x; x += w + gap; return l })
+      btns.forEach((b, i) => { b.style.width = `${widths[i]}px` })
+      el.classList.add('sized')
+      const onI = btns.findIndex((b) => b.classList.contains('on'))
+      bub.style.opacity = onI < 0 ? '0' : '1'
+      if (onI >= 0) {
+        // at rest the bubble is a circle in the middle of its tab; while the name shows it fills the tab
+        const bw = onI === sayI ? widths[onI] : Math.min(widths[onI], 52)
+        bub.style.transform = `translateX(${lefts[onI] + (widths[onI] - bw) / 2}px)`
+        bub.style.width = `${bw}px`
+      }
+      // no sliding on the first paint, only on changes
+      if (!el.classList.contains('ready')) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('ready')))
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [tab, say, inMore])
   return (
     <>
-      <nav className="tabbar" aria-label="Main">
+      <nav ref={nav} className="tabbar" aria-label="Main">
+        <span ref={bubble} className="tb-bubble" aria-hidden />
         {TABS.filter((t) => t.nav !== false).map((t) => (
           <button key={t.id} className={`tb${tab === t.id ? ' on' : ''}${say === t.id ? ' say' : ''}${PHONE_MAIN.includes(t.id) ? '' : ' tb-extra'}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
             <LineIcon name={t.icon} size={22} /><span>{t.label}</span>

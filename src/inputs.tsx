@@ -82,6 +82,11 @@ export function TimeInput({ value, onChange, optional, disabled, label, placehol
   )
 }
 
+/**
+ * Clock face picker: a big "HH : MM" at the top (tap either part to change it),
+ * an AM / PM switch, and a round dial. Pick the hour first; the dial then turns
+ * into minutes. Drag round the dial or tap a number. Arrow keys move the hand.
+ */
 function TimePanel({ value, optional, onPick }: { value?: string; optional?: boolean; onPick: (v: string | undefined, done: boolean) => void }) {
   const cur = value ? hmToMin(value) : undefined
   const h24 = cur !== undefined ? Math.floor(cur / 60) : undefined
@@ -91,27 +96,78 @@ function TimePanel({ value, optional, onPick }: { value?: string; optional?: boo
   const make = (h: number, m: number, isPm: boolean) => `${pad((h % 12) + (isPm ? 12 : 0))}:${pad(m)}`
   // with no time yet, 7 to 11 read as morning and 12 to 6 as afternoon
   const guessPm = (h: number) => (value ? pm : h === 12 || h <= 6)
-  const minGrid = useRef<HTMLDivElement>(null)
-  // after an hour is picked, move on to the minutes (helps keyboard and screen reader users)
-  const toMinutes = () => setTimeout(() => minGrid.current?.querySelector<HTMLElement>('button.on, button')?.focus(), 0)
+  const [mode, setMode] = useState<'h' | 'm'>('h')
+  const [drag, setDrag] = useState(false)
+  const dial = useRef<HTMLDivElement>(null)
+  const moved = useRef(false)
+
+  const setHour = (h: number) => onPick(make(h, min ?? 0, guessPm(h)), false)
+  const setMin = (m: number) => onPick(make(h12 ?? 9, m, value ? pm : false), false)
+
+  /** Which hour or minute sits under the pointer. Taps snap minutes to 5, drags to 1. */
+  const pick = (x: number, y: number, fine: boolean) => {
+    const r = dial.current!.getBoundingClientRect()
+    const deg = (Math.atan2(x - (r.left + r.width / 2), (r.top + r.height / 2) - y) * 180 / Math.PI + 360) % 360
+    if (mode === 'h') setHour(Math.round(deg / 30) % 12 || 12)
+    else { const step = fine ? 1 : 5; setMin((Math.round(deg / (6 * step)) * step) % 60) }
+  }
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    moved.current = false; setDrag(true)
+    pick(e.clientX, e.clientY, false)
+  }
+  const move = (e: React.PointerEvent<HTMLDivElement>) => { if (!drag) return; moved.current = true; pick(e.clientX, e.clientY, true) }
+  const up = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag) return
+    setDrag(false)
+    if (e.type === 'pointerup' && mode === 'h') setTimeout(() => setMode('m'), 260)
+  }
+  const key = (e: React.KeyboardEvent) => {
+    const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0
+    if (d) {
+      e.preventDefault()
+      if (mode === 'h') setHour((((h12 ?? 12) % 12) + d + 12) % 12 || 12)
+      else setMin(((min ?? 0) + d * (e.shiftKey ? 1 : 5) + 60) % 60)
+    } else if (e.key === 'Enter' && mode === 'h') { e.preventDefault(); setMode('m') }
+  }
+
+  const hand = mode === 'h' ? ((h12 ?? 12) % 12) * 30 : (min ?? 0) * 6
+  const has = mode === 'h' ? h12 !== undefined : min !== undefined
+  const marks = mode === 'h' ? HOURS : MINUTES
+  // the knob shows a number when the hand sits on one, or a small dot between them
+  const onMark = mode === 'h' || (min ?? 0) % 5 === 0
+  const shown = (n: number) => (mode === 'h' ? String(n) : pad(n))
   return (
-    <div className="tp">
-      <div className="fld-head"><b>{value ? formatTime(value) : 'No time'}</b>
-        <div className="seg-2" role="group" aria-label="AM or PM">
+    <div className="tp tp-clock">
+      <div className="tpc-head">
+        <div className="tpc-time" aria-live="polite">
+          <button type="button" className={`tpc-part ${mode === 'h' ? 'on' : ''}`} aria-pressed={mode === 'h'} aria-label="Hour" onClick={() => setMode('h')}>{h12 !== undefined ? pad(h12) : '--'}</button>
+          <span className="tpc-colon" aria-hidden>:</span>
+          <button type="button" className={`tpc-part ${mode === 'm' ? 'on' : ''}`} aria-pressed={mode === 'm'} aria-label="Minute" onClick={() => setMode('m')}>{min !== undefined ? pad(min) : '--'}</button>
+        </div>
+        <div className="tpc-ampm" role="group" aria-label="AM or PM">
           <button type="button" aria-pressed={!!value && !pm} className={value && !pm ? 'on' : ''} onClick={() => onPick(make(h12 ?? 9, min ?? 0, false), false)}>AM</button>
           <button type="button" aria-pressed={!!value && pm} className={value && pm ? 'on' : ''} onClick={() => onPick(make(h12 ?? 6, min ?? 0, true), false)}>PM</button>
         </div>
       </div>
-      <div className="fld-label">Hour</div>
-      <div className="tp-grid" data-cols="6" role="group" aria-label="Hour">
-        {HOURS.map((h) => <button type="button" key={h} className={h === h12 ? 'on' : ''} data-current={h === h12 || undefined} aria-pressed={h === h12}
-          onClick={() => { onPick(make(h, min ?? 0, guessPm(h)), false); toMinutes() }}>{h}</button>)}
+      <div className={`tpc-dial ${drag ? 'drag' : ''}`} ref={dial} role="slider" tabIndex={0}
+        aria-label={mode === 'h' ? 'Hour' : 'Minute'} aria-valuemin={mode === 'h' ? 1 : 0} aria-valuemax={mode === 'h' ? 12 : 59}
+        aria-valuenow={(mode === 'h' ? h12 : min) ?? undefined} aria-valuetext={value ? formatTime(value) : 'No time'}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
+        <div className="tpc-face" key={mode}>
+          {has && <div className="tpc-hand" style={{ transform: `rotate(${hand}deg)` }}>
+            <span className={`tpc-knob ${onMark ? '' : 'dot'}`} />
+          </div>}
+          <span className="tpc-pin" />
+          {marks.map((n, i) => {
+            const a = (i * 30) * Math.PI / 180
+            const on = mode === 'h' ? n === h12 : n === min
+            return <span key={n} className={`tpc-num ${on ? 'on' : ''}`} style={{ left: `${50 + 39 * Math.sin(a)}%`, top: `${50 - 39 * Math.cos(a)}%` }}>{shown(n)}</span>
+          })}
+        </div>
       </div>
-      <div className="fld-label">Minute</div>
-      <div className="tp-grid" data-cols="6" role="group" aria-label="Minute" ref={minGrid}>
-        {MINUTES.map((m) => <button type="button" key={m} className={m === min ? 'on' : ''} aria-pressed={m === min}
-          onClick={() => onPick(make(h12 ?? 9, m, value ? pm : false), true)}>:{pad(m)}</button>)}
-      </div>
+      <div className="tpc-tip">{mode === 'h' ? 'Pick the hour' : 'Pick the minutes'}</div>
       <div className="fld-foot">
         {optional && <button type="button" className="btn ghost sm" onClick={() => onPick(undefined, true)}>No time</button>}
         <span className="spacer" />
