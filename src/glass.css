@@ -543,3 +543,25 @@ body .home-head .hh-line .home-summary-link.linklike:hover { background: var(--p
 }
 body .calx .yv-count { font-size: 13px; color: var(--faint); font-weight: 500; }
 @media (pointer: coarse) { body .calx .tg-full { height: 40px; min-height: 40px; min-width: 44px; } }
+
+/* year view: busy days in soft white to match the theme (was blue), today solid white */
+body .calx .yv-d.heat1 { background: rgba(242, 242, 243, .10); color: var(--ink); }
+body .calx .yv-d.heat2 { background: rgba(242, 242, 243, .20); color: var(--ink); }
+body .calx .yv-d.heat3 { background: rgba(242, 242, 243, .34); color: #fff; font-weight: 600; }
+body .calx .yv-d.today { background: var(--ink); color: var(--bg); box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px rgba(242, 242, 243, .5); }
+@media (pointer: coarse), (max-width: 1099px) {
+  body .calx .yv-touch .yv-d:is(.heat1, .heat2, .heat3)::after { background: rgba(242, 242, 243, .45); }
+  body .calx .yv-touch .yv-d.heat3::after { background: var(--ink); }
+  body .calx .yv-touch .yv-d.today { box-shadow: none; }
+}
+
+/* focus timer: pick any length before starting */
+body .focus-len { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+body .focus-len-step { display: flex; align-items: center; gap: 12px; }
+body .focus-len-step .icon-btn { width: 40px; height: 40px; border-radius: 999px; background: var(--gc); border: 1px solid var(--gc-rim); color: var(--ink); }
+body .focus-len-step .icon-btn:disabled { opacity: .35; }
+body .focus-len-val { min-width: 88px; text-align: center; color: var(--muted); font-size: 14px; }
+body .focus-len-val b { font-size: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 3px; }
+body .focus-len-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+body .focus-len-chips .chip { min-height: 36px; padding: 0 14px; border-radius: 999px; }
+body .focus-len-chips .chip.on { background: var(--ink); color: var(--bg); }

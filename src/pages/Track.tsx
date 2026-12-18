@@ -218,6 +218,7 @@ function FocusView() {
           <b className="focus-clock">{fmtClock(f.left)}</b>
           <small>{task ? task.title : f.timer.mode === 'focus' ? 'No task picked' : 'Stand up, stretch, drink water'}</small>
         </Ring>
+        {!f.active && <LengthPicker mode={f.timer.mode} value={Math.round(total / 60_000)} onPick={f.setLength} />}
         <span className="rounds" aria-label={`Round ${(f.timer.round % ROUNDS) + 1} of ${ROUNDS}`}>{Array.from({ length: ROUNDS }, (_, i) => <i key={i} className={i < f.timer.round % ROUNDS ? 'on' : ''} />)}</span>
         <div className="focus-btns">
           {f.timer.running
@@ -257,6 +258,24 @@ function FocusView() {
           </div>
           <p className="hint">A long break comes after every {ROUNDS} focus sessions. The timer keeps running when you switch pages; you get an alert when it ends.</p>
         </details>
+      </div>
+    </div>
+  )
+}
+
+/** Set the timer to any length before you start: quick picks plus - and + (5 min steps). */
+function LengthPicker({ mode, value, onPick }: { mode: 'focus' | 'short' | 'long'; value: number; onPick: (min: number) => void }) {
+  const picks = mode === 'focus' ? [15, 25, 45, 60] : mode === 'short' ? [3, 5, 10] : [10, 15, 20, 30]
+  const step = (d: number) => onPick(d > 0 ? Math.floor(value / 5) * 5 + 5 : Math.max(1, Math.ceil(value / 5) * 5 - 5))
+  return (
+    <div className="focus-len" role="group" aria-label="Timer length">
+      <div className="focus-len-step">
+        <button type="button" className="icon-btn" aria-label="5 minutes less" onClick={() => step(-1)} disabled={value <= 1}><LineIcon name="minus" size={18} /></button>
+        <span className="focus-len-val"><b>{value}</b> min</span>
+        <button type="button" className="icon-btn" aria-label="5 minutes more" onClick={() => step(1)} disabled={value >= 240}><LineIcon name="plus" size={18} /></button>
+      </div>
+      <div className="focus-len-chips">
+        {picks.map((m) => <button type="button" key={m} className={`chip ${m === value ? 'on' : ''}`} aria-pressed={m === value} onClick={() => onPick(m)}>{m >= 60 && m % 60 === 0 ? `${m / 60} h` : m > 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m} min`}</button>)}
       </div>
     </div>
   )

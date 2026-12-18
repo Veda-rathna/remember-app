@@ -16,6 +16,8 @@ export interface FocusApi {
   skip: () => void
   reset: () => void
   setTask: (id: string | undefined) => void
+  /** Sets the length of the current period (focus or break) in minutes; only while it has not started. */
+  setLength: (min: number) => void
 }
 const FocusCtx = createContext<FocusApi | null>(null)
 export const useFocus = () => useContext(FocusCtx)!
@@ -62,7 +64,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     skip: () => finish(pause(timer), timer.mode !== 'focus'),
     reset: () => setTimer(newTimer(s, timer.taskId)),
     setTask: (id) => setTimer({ ...timer, taskId: id }),
-  }), [timer, now, s, setTimer, finish])
+    setLength: (min) => {
+      const m = Math.max(1, Math.min(240, Math.round(min)))
+      const k = timer.mode === 'focus' ? 'focusMin' : timer.mode === 'short' ? 'shortBreakMin' : 'longBreakMin'
+      update((d) => { d.settings[k] = m })
+      setTimer({ ...pause(timer), running: false, endsAt: undefined, leftMs: m * 60_000, ranMs: 0, startedAt: undefined })
+    },
+  }), [timer, now, s, setTimer, finish, update])
 
   return <FocusCtx.Provider value={api}>{children}</FocusCtx.Provider>
 }
