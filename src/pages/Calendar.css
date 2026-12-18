@@ -436,7 +436,6 @@
 @media (max-width: 699px) {
   .calx-row2 .calx-views .seg { min-height: 40px; }
 }
-@media (max-width: 399px) { .calx-today { display: none; } }
 
 
 /* =====================================================================

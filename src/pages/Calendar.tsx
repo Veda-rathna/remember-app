@@ -23,6 +23,7 @@ import './Calendar.css'
 const WD_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const dow = (d: string) => { const [y, m, dd] = parse(d); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay() }
+const WD_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const wdName = (d: string) => WD_SHORT[(dow(d) + 6) % 7]
 const SNAP = 15
 const snap = (n: number) => Math.round(n / SNAP) * SNAP
@@ -162,7 +163,6 @@ export default function CalendarPage() {
   // tablets: the event search lives inside the filter menu, so only one magnifier shows in the header
   const foldSearch = !phone && !useWide(900)
   const [popOpen, setPopOpen] = useState(false)
-  const roomy = useWide(400)
   const coarse = useMedia('(pointer: coarse)')
   const desk1200 = useWide(1200)
   const compactMonth = phone || (coarse && !desk1200)
@@ -374,9 +374,15 @@ export default function CalendarPage() {
   const openEv = (e: CalEvent) => (isHabitGroup(e) ? pickDay(e.date) : setDetail(e))
   const views: [CalView, string][] = [['day', 'Day'], ['3day', '3 days'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['agenda', 'List']]
 
-  const goToday = () => { setCursor(ref); setSelDay(ref) }
-  // under 400px the Today button goes away: tapping the date title jumps to today
-  const todayBtn = phone && !roomy ? null : <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
+  // Today: jump to the current day, and bring today's list (month day list, week list or List view) into sight
+  const goToday = () => {
+    setCursor(ref); setSelDay(ref)
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('.calx .mv-day, .calx .pw-list, .calx .ag-day h3.today')
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }, 60)
+  }
+  const todayBtn = <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
   const openSearch = () => { setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
   const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
   const closeSearch = () => { setQuery(''); setSearchOpen(false) }
@@ -535,7 +541,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
           <button key={d} className={`tg-day ${d === refDate ? 'today' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`} onClick={() => onPickDay(d)} aria-label={`Open ${wdName(d)} ${nice(d)}`}>
-            <span>{wdName(d)}</span><b>{Number(d.slice(8))}</b>
+            <span>{days.length === 1 ? WD_LONG[(dow(d) + 6) % 7] : wdName(d)}</span><b>{Number(d.slice(8))}</b>
           </button>
         ))}
       </div>

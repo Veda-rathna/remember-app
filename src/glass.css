@@ -288,3 +288,25 @@ body .tg-day.today span { color: var(--ink); font-weight: 600; }
 body .tg-day { gap: 2px; }
 body .tg-hours .tg-now { right: 4px; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font-family: var(--sans); font-size: 11px; font-weight: 700; line-height: 16px; }
 @media (pointer: coarse) { .tg-full { min-height: 32px; height: 32px; } }
+
+/* task rows: the round button shows a faint tick, so it reads as "tap to mark done" */
+body .row-check .rc-tick { opacity: .45; }
+body .row-check:hover .rc-tick, body .row-check:focus-visible .rc-tick { opacity: 1; }
+@media (hover: none) { body .row-check:hover .rc-tick { opacity: .45; } }
+
+/* calendar: rounded corners on every panel and block */
+body .calx .tg, body .calx .mv-grid, body .calx .pw-strip { border-radius: 16px; overflow: hidden; }
+body .calx .ev, body .calx .tg-adcell .chip, body .calx .mv-chip { border-radius: 8px; }
+body .calx .mv-cell.today, body .calx .mv-cell.sel { border-radius: 12px; }
+body .calx .yv-d { border-radius: 999px; }
+body .calx .ag-list > li, body .calx .ag-row { border-radius: 12px; }
+body .calx .calx-today { flex: none; padding: 0 14px; min-width: 0; }
+@media (max-width: 699px) {
+  body .calx .calx-bar-phone .calx-today { min-height: 36px; padding: 0 10px; font-size: 14px; }
+  body .calx .calx-bar-phone { gap: 4px; }
+  body .calx .calx-bar-phone .calx-nav { gap: 4px; }
+  body .calx .calx-title { min-width: 0; }
+}
+/* one-day view: full day name and a bit more room for it */
+body .calx .tg-single .tg-day span { font-size: 13px; font-weight: 500; }
+@media (max-width: 699px) { body .calx .yv-d { font-size: 10px; letter-spacing: -.02em; } body .calx .yv { gap: 14px 12px; } }
