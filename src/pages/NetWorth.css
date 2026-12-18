@@ -3,9 +3,9 @@
 .nw-total { font-size: 34px; font-weight: 600; letter-spacing: -0.01em; }
 .nw-chart { width: 100%; height: 180px; margin-top: 8px; display: block; }
 .nw-grid { stroke: #ffffff12; stroke-width: 1; }
-.nw-line { fill: none; stroke: #8c9bff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.nw-dot { fill: #8c9bff; }
-.nw-dot.now { fill: #8c9bff; stroke: #0e0e10; stroke-width: 2; }
+.nw-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.nw-dot { fill: var(--accent); }
+.nw-dot.now { fill: var(--accent); stroke: #0e0e10; stroke-width: 2; }
 .nw-lbl { fill: #8a8a94; font-size: 12px; }
 .nw-lbl.now { fill: #e8e8ec; }
 .nw-list { list-style: none; margin: 0; padding: 4px 12px; display: grid; }
@@ -14,5 +14,5 @@
 .nw-main { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; background: none; border: 0; color: inherit; padding: 6px 0; min-height: 44px; align-content: center; }
 .nw-main.static { cursor: default; }
 .nw-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nw-stale { color: #8c9bff; white-space: nowrap; }
+.nw-stale { color: var(--muted); white-space: nowrap; }
 @media (max-width: 600px) { .nw-chart { height: 140px; } .nw-total { font-size: 28px; } }

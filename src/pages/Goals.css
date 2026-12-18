@@ -1,13 +1,13 @@
-.goal-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
-.goal-card { border-left: 3px solid var(--gc); display: grid; gap: 12px; min-width: 0; }
-.goal-card.on { outline: 1px solid var(--gc); }
+.goal-list { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
+.goal-card { border-left: 0; display: grid; gap: 12px; min-width: 0; }
+.goal-card.on { outline: 1px solid var(--goal-c); }
 .goal-card.done { opacity: .7; }
 .goal-card-head { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 64px; min-width: 0; }
 .goal-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .goal-card-text b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .goal-bars { display: grid; gap: 10px; }
 .goal-bar { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 2px 10px; }
-.goal-bar-label { font-size: 13px; color: var(--muted); }
+.goal-bar-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .goal-bar small { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .goal-next { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .goal-next li { display: flex; align-items: center; gap: 4px; min-height: 44px; }

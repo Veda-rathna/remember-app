@@ -85,6 +85,19 @@ function collapseHabits(src: Map<string, CalEvent[]>) {
   }
   return out
 }
+/** Day, 3 days and List: a habit with the same title as a task that day shows once (the task). */
+function dropTwinHabits(src: Map<string, CalEvent[]>) {
+  const out = new Map<string, CalEvent[]>()
+  for (const [d, list] of src) {
+    const titles = new Set(list.filter((e) => e.kind === 'task').map((e) => e.title.trim().toLowerCase()))
+    out.set(d, titles.size ? list.filter((e) => e.kind !== 'habit' || !titles.has(e.title.trim().toLowerCase())) : list)
+  }
+  return out
+}
+/** "7a", "6:30p": the short time in front of a month chip. */
+const shortTime = (n: number) => labelTime(n).replace(':00', '').replace(/\s?([AP])M$/i, (_, x: string) => x.toLowerCase())
+/** "30 min", "1 h", "1 h 30" */
+const lengthLabel = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ' ' + (min % 60) : ''}`)
 const useWide = (px: number) => {
   const q = `(min-width: ${px}px)`
   const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
@@ -122,7 +135,16 @@ interface Drag {
   colDate?: string
   target?: { date: string; min?: number }
   timed: boolean
+  /** touch: true until the finger has been held still long enough; moving before that is a scroll, not a drag */
+  pending?: boolean
+  touch?: boolean
 }
+
+/** a touch must be held this long before it can drag an event or a task */
+const HOLD_MS = 380
+/** the last time anything on the page scrolled; a tap that only stops a scroll must not create an event */
+let lastScrollAt = 0
+if (typeof document !== 'undefined') document.addEventListener('scroll', () => { lastScrollAt = Date.now() }, { capture: true, passive: true })
 
 /* =====================================================================
    Page
@@ -134,8 +156,8 @@ export default function CalendarPage() {
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const mainW = useMainWidth()
   const wide1500 = useWide(1500)
-  // the calendar's own left rail only when the calendar area itself is 1500px or wider
-  const wide = mainW ? mainW >= 1500 : wide1500
+  // the calendar's own left rail (mini month, tasks to plan, workload) whenever the calendar area is 1400px or wider
+  const wide = mainW ? mainW >= 1400 : wide1500
   const phone = !useWide(700)
   // tablets: the event search lives inside the filter menu, so only one magnifier shows in the header
   const foldSearch = !phone && !useWide(900)
@@ -160,6 +182,7 @@ export default function CalendarPage() {
   const [selDay, setSelDay] = useState(ref)
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const grid = useRef<{ lo: number; ppm: number } | null>(null)
 
   const range = useMemo(() => viewRange(view, cursor), [view, cursor])
@@ -172,7 +195,7 @@ export default function CalendarPage() {
   }, [hidden, areaOf])
   const events = useMemo(() => allEvents.filter(visible), [allEvents, visible])
   const byDayAll = useMemo(() => { const m = new Map<string, CalEvent[]>(); for (const e of events) m.set(e.date, [...(m.get(e.date) ?? []), e]); return m }, [events])
-  const byDay = useMemo(() => (view === 'week' || view === 'month' ? collapseHabits(byDayAll) : byDayAll), [byDayAll, view])
+  const byDay = useMemo(() => (view === 'week' || view === 'month' ? collapseHabits(byDayAll) : dropTwinHabits(byDayAll)), [byDayAll, view])
 
   /* ---------- actions ---------- */
   const setTask = (id: string, fn: (t: Task) => Task, msg: string) => {
@@ -224,7 +247,11 @@ export default function CalendarPage() {
     const move = (e: PointerEvent) => {
       const dr = dragRef.current
       if (!dr) return
-      const moved = dr.moved || Math.hypot(e.clientX - dr.origin.x, e.clientY - dr.origin.y) > 6
+      const dist = Math.hypot(e.clientX - dr.origin.x, e.clientY - dr.origin.y)
+      // touch: a finger that moves before the hold time (or any move while creating) is scrolling the page
+      if (dr.touch && (dr.pending || dr.mode === 'create') && dist > 8) { cancel(); return }
+      if (dr.pending) return
+      const moved = dr.moved || dist > 6
       const next: Drag = { ...dr, x: e.clientX, y: e.clientY, moved }
       if (dr.mode === 'resize' && grid.current && dr.colDate) {
         const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
@@ -247,12 +274,21 @@ export default function CalendarPage() {
       dragRef.current = next
       setDrag(next)
     }
+    const cancel = () => {
+      clearTimeout(holdTimer.current)
+      dragRef.current = null
+      setDrag(null)
+    }
     const up = () => {
       const dr = dragRef.current
+      clearTimeout(holdTimer.current)
       dragRef.current = null
       setDrag(null)
       if (!dr) return
       if (dr.mode === 'create') {
+        // a tap that only stopped a scroll, or a drag on a touch screen, never creates an event
+        if (dr.touch && (dr.moved || Date.now() - lastScrollAt < 350)) return
+        if (!dr.touch && !dr.moved && Date.now() - lastScrollAt < 150) return
         const start = dr.moved ? dr.target?.min ?? dr.anchorMin! : Math.floor(dr.anchorMin! / 30) * 30
         openNew({ dueDate: dr.colDate, dueTime: fmtMin(start), durationMin: dr.moved ? dr.dur : 60 })
         return
@@ -260,18 +296,33 @@ export default function CalendarPage() {
       if (!dr.moved) return
       dropOn(dr)
     }
+    // once a touch drag has really started, stop the page from scrolling under the finger
+    const block = (e: TouchEvent) => { const dr = dragRef.current; if (dr && !dr.pending && dr.mode !== 'create' && e.cancelable) e.preventDefault() }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+    // the browser took the touch over (a scroll or a swipe): drop the gesture, never create or move anything
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', block, { passive: false })
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('touchmove', block) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!drag])
 
   const begin = (e: RPointerEvent, d: Omit<Drag, 'origin' | 'x' | 'y' | 'moved'>) => {
     if (e.button !== 0) return
-    const dr: Drag = { ...d, origin: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, moved: false }
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen'
+    const pending = touch && d.mode !== 'create'
+    const dr: Drag = { ...d, origin: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, moved: false, touch, pending }
     dragRef.current = dr
     setDrag(dr)
+    clearTimeout(holdTimer.current)
+    if (pending) holdTimer.current = setTimeout(() => {
+      const cur = dragRef.current
+      if (cur !== dr) return
+      const armed = { ...cur, pending: false }
+      dragRef.current = armed
+      setDrag(armed)
+      navigator.vibrate?.(10)
+    }, HOLD_MS)
   }
   const startEventDrag = (e: RPointerEvent, ev: CalEvent, resize = false) => {
     e.stopPropagation()
@@ -445,30 +496,41 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   const dayEvents = days.flatMap((d) => byDay.get(d) ?? [])
   const [lo, hi] = hourRange(dayEvents, full)
   // touch screens: an hour is at least 82px, so a 30-minute event is a 40px tap target (the grid scrolls inside itself)
-  const minPpm = full ? 40 / 60 : coarse ? 82 / 60 : 18 / 60
+  // mouse screens: an hour is at least 48px, so a 15-minute event still reads as a block (the grid scrolls inside itself)
+  const minPpm = full ? 40 / 60 : coarse ? 82 / 60 : 48 / 60
   const ppm = Math.max(minPpm, size.h ? (size.h - 2) / ((hi - lo) * 60) : minPpm)
   const totalH = (hi - lo) * 60 * ppm
   grid.current = { lo, ppm }
+  // on open and when the days change: the first event of the visible days (or now, if earlier) sits near the top
+  const dayKey = days.join(',')
+  const scrolledFor = useRef('')
   useEffect(() => {
     const el = scrollRef.current
-    if (el && full) el.scrollTop = Math.max(0, (Math.min(nowMin, 22 * 60) - 120 - lo * 60) * ppm)
+    if (!el || !size.h) return
+    const key = `${dayKey}|${full}|${Math.round(ppm * 1000)}`
+    if (scrolledFor.current === key) return
+    scrolledFor.current = key
+    const starts = dayEvents.filter(isTimed).map((e) => e.start!)
+    const first = starts.length ? Math.min(...starts) : 8 * 60
+    const at = days.includes(refDate) ? Math.min(first, nowMin) : first
+    el.scrollTop = Math.max(0, (Math.max(lo * 60, at - 30) - lo * 60) * ppm)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full])
+  }, [dayKey, full, size.h, ppm])
   const allDay = (d: string) => (byDay.get(d) ?? []).filter((e) => !isTimed(e))
   const maxAD = Math.max(0, ...days.map((d) => allDay(d).length))
-    // columns under 120px never split overlapping events side by side; wider ones show at most two
+  // overlapping events side by side only while each block keeps about 90px (at most three); the rest show as "+n" inside a block
   const colW = size.w ? (size.w - (phone ? 40 : 52)) / days.length : 200
-  const cap = colW < 120 ? 1 : 2
+  const cap = clamp(Math.floor(colW / 90), 1, 3)
   const week = days.length > 3
-  const minH = Math.min(coarse || phone ? 40 : 16, Math.max(12, 60 * ppm - 2))
+  const minH = Math.min(coarse || phone ? 40 : 22, Math.max(12, 60 * ppm - 2))
   const sparse = 60 * ppm < 26
   const tight = colW < 140
-  const adRows = tight && days.length > 3 ? 1 : Math.min(maxAD, days.length > 3 ? 2 : 3)
+  const adRows = tight && days.length > 3 ? 1 : Math.min(maxAD, phone || tight || days.length > 3 ? 2 : 3)
   const showNow = days.includes(refDate) && nowMin >= lo * 60 && nowMin <= hi * 60
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
   return (
-    <div ref={rootRef} className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''} ${size.w && tight ? 'tg-tight' : ''}`} style={style}>
+    <div ref={rootRef} className={`tg ${phone ? 'tg-phone' : ''} ${week ? 'tg-week' : ''} ${days.length === 1 ? 'tg-single' : ''} ${size.w && size.w / days.length < 70 ? 'tg-narrow' : ''} ${size.w && tight ? 'tg-tight' : ''} ${size.w && colW < 90 ? 'tg-slim' : ''}`} style={style}>
       <div className="tg-head">
         <div className="tg-gutter"><button className="tg-full" onClick={() => setFull(!full)} title={full ? 'Fit the day to the screen' : 'Show all 24 hours'}>{full ? 'Fit' : '24h'}</button></div>
         {days.map((d) => (
@@ -488,7 +550,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
                 {list.slice(0, nShow).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                {nMore > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${nMore} more all-day, open the day`}>+{nMore}{colW < 100 ? '' : ' more'}</button>}
+                {nMore > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${nMore} more all-day, open the day`}>+{nMore}{colW < 80 ? '' : ' more'}</button>}
               </div>
             )
           })}
@@ -502,7 +564,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
           </div>
           <div className="tg-cols">
             {days.map((d) => {
-              const { shown, more } = placeDay(byDay.get(d) ?? [], cap)
+              const shown = placeDay(byDay.get(d) ?? [], cap)
               const isDropCol = drag?.moved && drag.target?.date === d && drag.target.min !== undefined && drag.mode !== 'chip' && drag.timed
               const chipDrop = drag?.moved && drag.mode === 'chip' && drag.target?.date === d && drag.target.min !== undefined
               const createHere = drag && drag.mode === 'create' && drag.colDate === d && drag.target
@@ -511,22 +573,31 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                   {shown.map(({ ev, col, cols, extra }) => {
                     const dragging = drag?.moved && (drag.taskId ?? drag.habitId) === ev.refId && (drag.fromDate === ev.date || !!drag.habitId)
                     const h = Math.max(minH, (ev.end! - ev.start!) * ppm - 2)
+                    // narrow columns: a block under 56px gives the time line to the title, so "Team stand-up" wraps at the word
+                    // instead of being cut (its place on the grid already shows the time)
+                    // rough title lines at this block width (word wrap wastes some room, hence the 0.92)
+                    const textW = Math.max(20, ((colW - 4) / cols - 2 - (tight ? 13 : 18)) * 0.92)
+                    const needLines = Math.min(3, Math.ceil((ev.title.length * (colW < 90 ? 6.6 : 7.2)) / textW))
+                    // the time line goes first when the title would otherwise be cut
+                    const showTime = h >= 36 && !(tight && h < 56) && Math.floor((h - 23) / 16) >= needLines
+                    // one row "Title 6:30 AM" only when the title fits on it, or the block is too low for two lines
+                    const short = h < 36 && (needLines <= 1 || h < 30)
+                    // title lines that fit: 16px each above the time line, or 15px each in a block without one
+                    const lines = showTime ? clamp(Math.floor((h - 23) / 16), 1, 3) : clamp(Math.floor((h - 4) / 15), 1, 3)
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${h >= 48 ? 'tall' : ''} ${extra ? 'has-more' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
-                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * (100% - 6px) / ${cols})`, width: `calc((100% - 6px) / ${cols} - 2px)`, ['--c' as string]: ev.color } as CSSProperties}
-                        onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
-                        onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
-                        <b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
-                        {h < 36 && days.length === 1 && <span className="ev-t">{labelTime(ev.start!)}</span>}
-                        {(tight ? h >= 72 : h >= 40) && <span>{tight ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${short ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${!short && !showTime ? 'notime' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
+                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * var(--lw) / ${cols})`, width: `calc(var(--lw) / ${cols} - 2px)`, ['--c' as string]: ev.color, ['--lc' as string]: lines } as CSSProperties}
+                        onPointerDown={(e) => onEventDown(e, ev)} onClick={() => { if (drag?.moved) return; if (extra && days.length > 1) onPickDay(d); else onOpen(ev) }} role="button" tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}${extra ? `, and ${extra} more at this time` : ''}`}>
+                        <div className="ev-row"><b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
+                          {short && <span className="ev-t">{labelTime(ev.start!)}</span>}
+</div>
+                        {extra > 0 && <em className="ev-n" aria-hidden>+{extra}</em>}
+                        {showTime && <span className="ev-time">{tight || h < 48 ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
                         {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
                   })}
-                  {more.map((m) => (
-                    <button key={m.start} type="button" data-ev className="ev-more" style={{ top: (m.start - lo * 60) * ppm + 2 }} aria-label={`${m.n} more on ${wdName(d)} ${nice(d)}, open the day`}
-                      onPointerDown={(e) => e.stopPropagation()} onClick={() => onPickDay(d)}>+{m.n}</button>
-                  ))}
                   {(isDropCol || chipDrop || createHere || (drag?.mode === 'resize' && drag.colDate === d)) && drag?.target && (
                     <div className="ev preview" style={{ top: (drag.target.min! - lo * 60) * ppm, height: Math.max(16, drag.dur * ppm - 2), ['--c' as string]: drag.color } as CSSProperties}>
                       <b>{drag.mode === 'create' ? 'New event' : drag.label}</b><span>{labelTime(drag.target.min!)} – {labelTime(drag.target.min! + drag.dur)}</span>
@@ -545,29 +616,29 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
 
 /**
  * Which timed events get a block in one day column. With cap 1 (narrow columns) the longest event of each overlap
- * takes the full width and the others become one "+n" on it; with cap 2 at most two sit side by side, the rest
- * become "+n" at their start time.
+ * takes the full width; with cap 2 or 3 at most that many sit side by side. Events that do not get a block are
+ * counted on the block they overlap as "+n" (shown inside it, never as a separate button).
  */
 function placeDay(list: CalEvent[], cap: number) {
   const shown: { ev: CalEvent; col: number; cols: number; extra: number }[] = []
-  const more: { start: number; end: number; n: number }[] = []
+  const overlaps = (a: CalEvent, b: CalEvent) => a.start! < b.end! && b.start! < a.end!
   if (cap === 1) {
     const timed = list.filter(isTimed).sort((a, b) => (b.end! - b.start!) - (a.end! - a.start!) || a.start! - b.start!)
     for (const ev of timed) {
-      const host = shown.find((p) => p.ev.start! < ev.end! && ev.start! < p.ev.end!)
+      const host = shown.find((p) => overlaps(p.ev, ev))
       if (host) host.extra++
       else shown.push({ ev, col: 0, cols: 1, extra: 0 })
     }
-    for (const p of shown) if (p.extra) more.push({ start: p.ev.start!, end: p.ev.end!, n: p.extra })
-    return { shown, more }
+    return shown
   }
   const placed = layoutDay(list)
   for (const p of placed) if (p.col < cap) shown.push({ ev: p.ev, col: p.col, cols: Math.min(p.cols, cap), extra: 0 })
-  for (const { ev } of placed.filter((p) => p.col >= cap).sort((a, b) => a.ev.start! - b.ev.start!)) {
-    const last = more[more.length - 1]
-    if (last && ev.start! < last.end) { last.n++; last.end = Math.max(last.end, ev.end!) } else more.push({ start: ev.start!, end: ev.end!, n: 1 })
+  for (const { ev } of placed.filter((p) => p.col >= cap)) {
+    // the right-most block it overlaps carries the count
+    const hosts = shown.filter((p) => overlaps(p.ev, ev)).sort((a, b) => b.col - a.col || a.ev.start! - b.ev.start!)
+    if (hosts[0]) hosts[0].extra++
   }
-  return { shown, more }
+  return shown
 }
 
 /** Open tasks can be dragged anywhere; habits that are not done yet can change time and length. */
@@ -575,9 +646,9 @@ const movable = (ev: CalEvent) => (ev.kind === 'task' || ev.kind === 'habit') &&
 
 function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEvent) => void; onDown?: (e: RPointerEvent, ev: CalEvent) => void; compact?: boolean }) {
   return (
-    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${movable(ev) ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
+    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${isTimed(ev) ? 'timed' : 'allday'} ${movable(ev) ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
       onPointerDown={onDown ? (e) => onDown(e, ev) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(ev) }} title={ev.title}>
-      {isTimed(ev) && !compact && <time>{labelTime(ev.start!).replace(':00', '')}</time>}<span>{ev.title}</span>
+      {isTimed(ev) && <time>{compact ? shortTime(ev.start!) : labelTime(ev.start!).replace(':00', '')}</time>}<span>{ev.title}</span>
     </button>
   )
 }
@@ -595,20 +666,25 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const month = cursor.slice(0, 7)
   const rows = 6
   const cellH = size.h ? (size.h - 26) / rows : 90
-  // 19px slots (18px chip + 1px gap) under the 24px day-number row: up to 4 chips in cells 105px and taller
-  // (3 in 85px+, else 2), then "+n more", and never more than fits, so nothing spills past the cell.
-  const maxChips = cellH >= 105 ? 4 : cellH >= 85 ? 3 : 2
-  const slots = Math.max(0, Math.floor((cellH - 26) / 19))
-  const fitFor = (n: number) => (n <= Math.min(maxChips, slots) ? n : Math.max(0, Math.min(maxChips, slots - 1)))
+  // fixed 24px slots (22px chip + 2px gap) under the day-number row: at most 3 chips, then "+n more" in the next
+  // slot, and never more than fits, so nothing spills past the cell bottom.
+  const SLOT = 24
+  const slots = Math.max(0, Math.floor((cellH - 30) / SLOT))
+  const fitFor = (n: number) => (n <= Math.min(cap, slots) ? n : Math.max(0, Math.min(cap, slots - 1)))
   // tablets: up to 2 text lines (17px) in a cell when there is room, phones: dots only
     const sel = byDay.get(selDay) ?? []
   // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
   // otherwise tapping a day opens Day view
   const showList = compact && (phone || calW >= 1100 || window.innerHeight >= 900)
   const cellW = size.w / 7
+  const narrow = cellW > 0 && cellW < 200
+  // narrow cells show 2 chips, wide ones 3; one-off items first, then all-day, then by start time
+  const cap = narrow ? 2 : 3
+  const ordered = (list: CalEvent[]) => [...list].sort((a, b) => (Number(!!a.recurring) - Number(!!b.recurring))
+    || (Number(isTimed(a)) - Number(isTimed(b))) || ((a.start ?? -1) - (b.start ?? -1)))
   const moreLabel = (n: number) => (cellW && cellW < 90 ? `+${n}` : `+${n} more`)
   return (
-    <div ref={rootRef} className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
+    <div ref={rootRef} className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${!compact && narrow ? 'mv-narrow' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
       <div className="mv-grid" ref={ref}>
         <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
@@ -622,16 +698,17 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
                     aria-label={`${nice(d, true)}, ${list.length ? `${list.length} ${list.length === 1 ? 'event' : 'events'}` : 'nothing planned'}`}
                     onClick={() => (!showList || d === selDay ? onPickDay(d) : setSelDay(d))}>
                     <span className="mv-num">{Number(d.slice(8))}</span>
-                    <span className="mv-dots">{list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} />)}</span>
+                    <Dots list={list} />
                   </button>
                 )
               }
               const show = fitFor(list.length)
+              const shown = ordered(list).slice(0, show)
               return (
                 <div key={d} data-date={d} className={cls} onDoubleClick={() => onNew(d)}>
                   <button className="mv-num" onClick={(e) => { e.stopPropagation(); onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
                   <div className="mv-list">
-                    {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
+                    {shown.map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
                     {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>{moreLabel(list.length - show)}</button>}
                   </div>
                 </div>
@@ -647,6 +724,15 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
         </div>
       )}
     </div>
+  )
+}
+
+/** Up to three small dots in the events' own colours (the day list below says how many). */
+function Dots({ list }: { list: CalEvent[] }) {
+  return (
+    <span className="mv-dots" aria-hidden>
+      {list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''} ${ev.status === 'overdue' ? 'od' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}
+    </span>
   )
 }
 
@@ -682,7 +768,7 @@ function PhoneWeek({ days, byDay, refDate, selDay, setSelDay, onPickDay, onOpen,
               onClick={() => (d === sel ? onPickDay(d) : setSelDay(d))}>
               <span className="pw-wd">{wdName(d)}</span>
               <b className="pw-num">{Number(d.slice(8))}</b>
-              <span className="mv-dots">{n.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} />)}</span>
+              <Dots list={n} />
             </button>
           )
         })}
@@ -735,9 +821,9 @@ function AgendaRow({ ev, onOpen }: { ev: CalEvent; onOpen: (e: CalEvent) => void
   return (
     <li>
       <button className={`ag-row ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} onClick={() => onOpen(ev)}>
-        <time>{isTimed(ev) ? labelTime(ev.start!) : 'All day'}{isTimed(ev) && <small>{labelTime(ev.end!)}</small>}</time>
+        <time>{isTimed(ev) ? labelTime(ev.start!) : 'All day'}{isTimed(ev) && ev.end! > ev.start! && <small>{lengthLabel(ev.end! - ev.start!)}</small>}</time>
         <span className="ag-main"><b>{ev.recurring && <LineIcon name="repeat" size={12} />}{ev.title}</b>{ev.detail && <small>{ev.detail}</small>}</span>
-        {ev.status !== 'ok' && !ev.done && <Pill status={ev.status} />}
+        {ev.status === 'overdue' && !ev.done && <Pill status={ev.status} />}
       </button>
     </li>
   )
@@ -749,7 +835,7 @@ function Agenda({ days, byDay, refDate, onOpen, onMore }: { days: string[]; byDa
       {with_.length === 0 && <p className="muted">Nothing in the next 30 days.</p>}
       {with_.map((d) => (
         <section key={d} className="ag-day">
-          <h3 className={d === refDate ? 'today' : ''}><b>{Number(d.slice(8))}</b><span>{wdName(d)}<small>{nice(d, true).replace(/^\d+ /, '')}</small></span></h3>
+          <h3 className={d === refDate ? 'today' : ''}><b>{Number(d.slice(8))}</b><span>{wdName(d)}<small>{nice(d, true).replace(/^\d+ /, '').replace(/ \d{4}$/, '')}</small></span></h3>
           <ul className="ag-list">{byDay.get(d)!.map((ev) => <AgendaRow key={ev.key} ev={ev} onOpen={onOpen} />)}</ul>
         </section>
       ))}

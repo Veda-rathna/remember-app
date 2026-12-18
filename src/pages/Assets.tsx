@@ -19,6 +19,9 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
   const [start, setStart] = useState('')
   const [lastService, setLastService] = useState(today())
   const set = (p: Partial<Asset>) => setA((x) => ({ ...x, ...p }))
+  // optional fields sit under "More details"; it starts open when editing an asset that has any of them filled in
+  const [more, setMore] = useState(() => !!asset && !!(asset.meterUnit || asset.make || asset.model || asset.identifier || asset.purchaseDate
+    || asset.purchasePrice !== undefined || asset.currentValue !== undefined || asset.warrantyUntil || asset.noDepreciation || asset.notes))
 
   const save = () => {
     if (!a.name.trim()) return
@@ -56,10 +59,11 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
     <Modal title={asset ? 'Edit asset' : 'New asset'} onClose={onClose}
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!a.name.trim()} onClick={save}>Save</button></>}>
       {!asset && (
-        <Field label="Start from a template (adds maintenance schedules)">
+        <Field label="Template (optional)" hint="Adds maintenance schedules">
           <Select value={tpl} onChange={(e) => {
             const t = TEMPLATES.find((x) => x.id === e.target.value)
             setTpl(e.target.value)
+            if (t) setMore(true)
             if (t) set({ type: t.assetType, meterUnit: t.meterUnit, categoryId: t.assetType === 'vehicle' ? 'vehicle' : 'home', name: a.name || t.label })
           }}>
             <option value="">No template</option>
@@ -75,6 +79,11 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
           </Select>
         </Field>
         <Field label="Category"><CategorySelect value={a.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
+      </div>
+      <details className="form-more" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+      <summary>More details</summary>
+      <div className="form-more-body">
+      <div className="grid2">
         <Field label="Meter (for usage-based service)">
           <Select value={a.meterUnit ?? ''} onChange={(e) => set({ meterUnit: (e.target.value || undefined) as MeterUnit | undefined })}>
             <option value="">No meter</option><option value="km">Kilometres</option><option value="mi">Miles</option><option value="hours">Engine hours</option><option value="litres">Litres</option><option value="cycles">Cycles</option>
@@ -92,6 +101,8 @@ export function AssetForm({ asset, onClose, onSaved }: { asset?: Asset; onClose:
       </div>
       <label className="check"><input type="checkbox" checked={!!a.noDepreciation} onChange={(e) => set({ noDepreciation: e.target.checked || undefined })} /> Don't reduce value over time</label>
       <Field label="Notes"><textarea rows={2} value={a.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+      </div>
+      </details>
     </Modal>
   )
 }

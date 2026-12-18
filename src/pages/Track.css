@@ -1,7 +1,7 @@
 /* ---------- habits ---------- */
 .habit-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
 .habit { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); position: relative; }
-.habit::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--hc); opacity: .8; }
+.habit::before { content: none; }
 .habit.rest { opacity: .7; }
 .habit-check { background: none; border: none; padding: 0; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; color: var(--accent); }
 .habit-check .ring-val { stroke: var(--accent); }
@@ -30,7 +30,7 @@
 .hw.hw-lg.on { border-color: transparent; }
 .hw.hw-lg.part { border-color: var(--ink); }
 .streak { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-family: var(--cond); font-size: 20px; min-width: 46px; justify-content: flex-end; }
-.streak.hot { color: var(--warn); }
+.streak.hot { color: var(--ink); }
 .streak.hot .line-icon { filter: none; }
 @media (max-width: 380px) { .hw-sheet-row .hw.hw-lg { width: 40px; height: 44px; } }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 48px; }
@@ -122,3 +122,26 @@ details.card > summary.sub-title { min-height: 40px; display: flex; align-items:
   .wk-review .two-col { align-items: start; }
   .wk-review .cap, .wk-review small, .wk-review .hint { font-size: 14px; }
 }
+
+/* r1 WP-C */
+.habit-cap { margin: 0 0 8px; font-size: 12px; }
+.habit-check .habit-box { border-color: var(--hc, var(--line-2)); }
+.habit.done .habit-box { background: var(--hc, var(--accent)); border-color: var(--hc, var(--accent)); }
+.hw.today { border-color: var(--ink); font-weight: 700; color: var(--ink); }
+.hw-dot.today i { font-weight: 700; color: var(--ink); }
+.hw-dot.today b { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--ink); }
+.heat-cell { background: var(--panel-2); border: 0; border-radius: 3px; }
+.heat-cell.l1 { background: rgba(var(--accent-rgb), .10); } .heat-cell.l2 { background: rgba(var(--accent-rgb), .25); }
+.heat-cell.l3 { background: rgba(var(--accent-rgb), .45); } .heat-cell.l4 { background: rgba(var(--accent-rgb), .7); }
+.streak b { color: var(--ink); }
+@media (min-width: 900px) {
+  .focus-wrap { grid-template-columns: minmax(0, 1fr); max-width: 720px; margin-inline: auto; }
+}
+@media (max-width: 359px) { .focus-card { padding: 14px 12px; gap: 10px; } .focus-card .ring-label .focus-clock { font-size: 44px; } }
+
+/* habit colour row: seven 40px targets on one row, each showing a 28px dot */
+.swatches.habit-swatches { display: grid; grid-template-columns: repeat(7, 40px); gap: 6px; justify-content: start; min-height: 0; }
+.habit-swatches .swatch { width: 40px; height: 40px; min-width: 0; padding: 4px; border: 2px solid transparent; border-radius: 999px; background-clip: content-box !important; }
+.habit-swatches .swatch.on { border-color: var(--ink); box-shadow: none; }
+.habit-swatches .swatch::after { display: none; }
+@media (max-width: 359px) { .swatches.habit-swatches { grid-template-columns: repeat(7, minmax(40px, 1fr)); gap: 1px; } .habit-swatches .swatch { width: 100%; min-width: 40px; height: 40px; min-height: 40px; } }

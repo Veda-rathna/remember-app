@@ -5,7 +5,7 @@ import { uid } from '../lib/engine'
 import { isEstimated, monthlySeries, netWorth, prevMonth, type NetRow } from '../lib/networth'
 import type { Account, AccountKind, Asset } from '../lib/types'
 import { AmountInput, DateInput, Select } from '../inputs'
-import { Empty, Field, LineIcon, Modal, ask, money, useApp } from '../ui'
+import { Empty, Field, Modal, ask, money, useApp } from '../ui'
 import './NetWorth.css'
 import './wp3.css'
 
@@ -209,7 +209,6 @@ export default function NetWorthView({ adding, setAdding }: { adding: boolean; s
 
       <h2 className="sub-title">Accounts</h2>
       {accountsRows.length ? <ul className="nw-list card">{accountsRows.map(accountRow)}</ul> : <p className="muted small">No accounts yet.</p>}
-      <button className="btn ghost" onClick={() => setAdding(true)}><LineIcon name="plus" size={16} /> New account</button>
 
       {loanRows.length > 0 && <><h2 className="sub-title">Loans and cards</h2><ul className="nw-list card">{loanRows.map(accountRow)}</ul></>}
 

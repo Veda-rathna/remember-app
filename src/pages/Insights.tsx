@@ -1,5 +1,5 @@
 // A1: Insights. A look back over a week, month or year, with the change from the period before.
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { areaBalance } from '../lib/balance'
 import { today } from '../lib/dates'
 import { compare, insights, periodRange, prevRange, type PeriodKind, type TrendPoint } from '../lib/insights'
@@ -22,24 +22,37 @@ function Delta({ n, unit = '', goodUp = true }: { n: number | undefined; unit?: 
 }
 
 function Trend({ points }: { points: TrendPoint[] }) {
-  const W = 320, H = 120, L = 22, B = 18, T = 8
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(320)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const set = () => setW(Math.max(200, Math.round(el.clientWidth)))
+    set()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set)
+    ro?.observe(el)
+    return () => ro?.disconnect()
+  }, [])
+  const H = 140, L = 26, R = 10, B = 22, T = 10
   const maxDone = Math.max(1, ...points.map((p) => p.done))
-  const x = (i: number) => L + (points.length === 1 ? (W - L) / 2 : (i * (W - L - 20)) / (points.length - 1))
+  const x = (i: number) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R - 8)) / (points.length - 1)) + (points.length === 1 ? 0 : 4)
   const yD = (v: number) => T + (1 - v / maxDone) * (H - T - B)
   const yH = (v: number) => T + (1 - v) * (H - T - B)
   const line = (f: (p: TrendPoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${f(p).toFixed(1)}`).join(' ')
-  const step = Math.ceil(points.length / 6)
+  const step = Math.ceil(points.length / Math.max(2, Math.floor((W - L) / 56)))
   return (
-    <svg className="ins-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tasks done and habit rate over the period">
-      <line className="ins-grid" x1={L} x2={W} y1={yD(0)} y2={yD(0)} />
-      <line className="ins-grid" x1={L} x2={W} y1={yD(maxDone)} y2={yD(maxDone)} />
-      <text className="ins-axis" x={L - 4} y={yD(maxDone) + 3} textAnchor="end">{maxDone}</text>
-      <text className="ins-axis" x={L - 4} y={yD(0) + 3} textAnchor="end">0</text>
-      <path className="ins-l2" d={line((p) => yH(p.habitRate))} />
-      <path className="ins-l1" d={line((p) => yD(p.done))} />
-      {points.map((p, i) => <circle key={i} className="ins-dot" cx={x(i)} cy={yD(p.done)} r={2.5} />)}
-      {points.map((p, i) => i % step === 0 && <text key={i} className="ins-axis" x={x(i)} y={H - 4} textAnchor="middle">{p.label}</text>)}
-    </svg>
+    <div ref={box} className="ins-chart">
+      <svg className="ins-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tasks done and habit rate over the period">
+        <line className="ins-grid" x1={L} x2={W - R} y1={yD(0)} y2={yD(0)} />
+        <line className="ins-grid" x1={L} x2={W - R} y1={yD(maxDone)} y2={yD(maxDone)} />
+        <text className="ins-axis" x={L - 6} y={yD(maxDone) + 4} textAnchor="end">{maxDone}</text>
+        <text className="ins-axis" x={L - 6} y={yD(0) + 4} textAnchor="end">0</text>
+        <path className="ins-l2" d={line((p) => yH(p.habitRate))} />
+        <path className="ins-l1" d={line((p) => yD(p.done))} />
+        {points.map((p, i) => <circle key={i} className="ins-dot" cx={x(i)} cy={yD(p.done)} r={3} />)}
+        {points.map((p, i) => i % step === 0 && <text key={i} className="ins-axis" x={x(i)} y={H - 5} textAnchor="middle">{p.label}</text>)}
+      </svg>
+    </div>
   )
 }
 
@@ -73,7 +86,7 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
     setBusy(false)
   }
   const tile = (label: string, value: string, delta?: React.ReactNode) => (
-    <div className="card stat ins-tile"><span className="stat-label">{label}</span><span className="ins-n">{value}</span>{delta}</div>
+    <div className="stat ins-tile"><span className="stat-label">{label}</span><span className="ins-n">{value}</span>{delta}</div>
   )
   return (
     <>
@@ -92,11 +105,11 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
         <div className="rep-dl"><button className="btn ghost sm" disabled={busy} onClick={download}><LineIcon name="download" size={18} /> {busy ? 'Making PDF' : 'Download PDF'}</button></div>
       )}
 
-      <div className="ins-tiles">
+      <div className="ins-tiles stat-card">
         {tile('Tasks done', String(t.done), <Delta n={cmp ? d.done : undefined} />)}
-        {tile('On time', t.done ? pc(t.onTime / t.done) : '-', <Delta n={cmp && t.done && before.tasks.done ? d.onTimePct : undefined} unit=" pts" />)}
+        {tile('On time', t.done ? pc(t.onTime / t.done) : 'No data', <Delta n={cmp && t.done && before.tasks.done ? d.onTimePct : undefined} unit=" pts" />)}
         {tile('Postponed', String(t.postponed), <Delta n={cmp ? d.postponed : undefined} goodUp={false} />)}
-        {tile('Habit consistency', cur.habits.planned ? pc(cur.habits.rate) : '-', <Delta n={cmp && cur.habits.planned && before.habits.planned ? d.habitPct : undefined} unit=" pts" />)}
+        {tile('Habit consistency', cur.habits.planned ? pc(cur.habits.rate) : 'No data', <Delta n={cmp && cur.habits.planned && before.habits.planned ? d.habitPct : undefined} unit=" pts" />)}
         {tile('Goals reached', String(cur.goals.reached), <Delta n={cmp ? d.goalsReached : undefined} />)}
         {tile('Focus time', hours(cur.focusMin), <Delta n={cmp && (cur.focusMin || before.focusMin) ? Math.round(d.focusMin / 6) / 10 : undefined} unit=" h" />)}
       </div>

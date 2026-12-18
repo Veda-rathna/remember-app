@@ -1,0 +1,193 @@
+/* =====================================================================
+   Charcoal theme with glass controls (chosen 2026-12-18).
+   The page and its content stay plain and solid. Only the floating
+   controls are glass: round header buttons, the "type it" box, ghost
+   buttons, the selected menu item and the phone's floating tab bar.
+   Loaded last (after tokens.css).
+   ===================================================================== */
+:root {
+  --bg: #151517; --surface: #151517; --panel: #1e1e21; --panel-2: #27272b; --panel-3: #303035;
+  --accent: #f2f2f3; --accent-rgb: 242, 242, 243;
+  --brand: var(--accent); --brand-2: var(--accent); --brand-hover: #fff; --brand-ink: #111113; --brand-soft: rgba(255, 255, 255, .10);
+  /* glass */
+  --gc: rgba(110, 110, 120, .30); --gc-bar: rgba(54, 54, 60, .94); --gc-on: rgba(255, 255, 255, .14);
+  --gc-rim: rgba(255, 255, 255, .13); --gc-hi: rgba(255, 255, 255, .18); --gc-lo: rgba(0, 0, 0, .25);
+  --gc-shadow: 0 6px 20px -8px rgba(0, 0, 0, .7);
+  --gc-blur: blur(20px) saturate(160%);
+}
+html, body, .app { background: var(--bg); }
+
+/* the glass recipe */
+.app-head :is(.icon-btn, .bell, .btn:not(.primary), .side-menu), .mic-btn, .quick-input,
+.app-main :is(.btn.ghost, .btn:not(.primary):not(.linklike):not(.icon-only)):not(:is(.row, li, .pick, .tabs, .subnav, .seg, .calx-views) *),
+.side-item.on {
+  background: var(--gc); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+  border: 1px solid var(--gc-rim);
+  box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
+.app-head :is(.icon-btn, .bell, .btn:not(.primary), .side-menu), .mic-btn { border-radius: var(--r-pill); }
+.app-head .add-btn, .btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 14px -6px rgba(var(--accent-rgb), .45); }
+.quick-input { border-radius: var(--r-pill); }
+.side-item { border-radius: var(--r-pill); }
+.side-item.on { color: var(--ink); }
+
+@media (max-width: 899px) {
+  .app-col, .app .app-head { background: var(--bg); }
+  .app-head .bell, .app-head .icon-btn, .app-head .add-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .app-main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- r0 shell pass ---------- */
+:root { --fs-xs: 12.5px; }
+@media (min-width: 1440px) { :root { --fs-xs: 13px; } }
+.pill { font-size: 12px; }
+/* a disabled primary button still reads as the main action, just switched off */
+.btn.primary:disabled, .btn.primary[aria-disabled="true"] { background: var(--accent); color: var(--brand-ink); opacity: .38;
+  filter: none; box-shadow: none; border-color: transparent; cursor: not-allowed; }
+/* "..." buttons in rows: a 40px target, no glass */
+.more-btn { min-width: 40px; min-height: 40px; }
+@media (pointer: coarse) { .day-pick .day-btn { min-height: 40px; } }
+.field-label, .fld-label, label > span.field-label { font-size: 13px; }
+
+@media (max-width: 899px) {
+  .app-main { scroll-padding-bottom: 110px; }
+}
+/* ---------- phone and tablet tab bar (picked 2026-12-18: mix of samples 2 and 3) ----------
+   At rest: a compact glass pill of icons, the current tab a white circle.
+   Right after a tab is tapped it grows to show its name (.say, set for a moment by TabBar in Shell.tsx), then shrinks back. */
+@media (max-width: 899px) {
+  .tabbar { position: fixed; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50;
+    display: flex; gap: 6px; width: max-content; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--r-pill);
+    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), 0 10px 30px -10px rgba(0, 0, 0, .8); }
+  .tabbar::before { content: none; }
+  .tabbar .tb.tb-extra { display: none; }
+  .tabbar .tb, .tabbar .tb.tb-more { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+    width: auto; min-width: 52px; height: 52px; min-height: 52px; margin: 0; padding: 0 15px; border: none; border-radius: var(--r-pill);
+    background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--muted);
+    transition: background-color .25s ease, color .25s ease, padding .35s var(--ease); }
+  .tabbar .tb::before, .tabbar .tb::after { display: none; }
+  .tabbar .tb .line-icon { flex: none; transform: none; }
+  /* the name is in the button for screen readers, but takes no room until the tab is tapped */
+  .tabbar .tb > span { display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    font: 600 14px/1 var(--sans); letter-spacing: 0; color: inherit;
+    transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s ease; }
+  .tabbar .tb.on { background: var(--ink); color: var(--bg); }
+  .tabbar .tb.on > span { color: var(--bg); }
+  .tabbar .tb.say { padding: 0 18px 0 16px; }
+  .tabbar .tb.say > span { max-width: 130px; margin-left: 8px; opacity: 1; }
+}
+/* the smallest phones: tighter icons, and while a name shows the other icons step in so More never falls off */
+@media (max-width: 359px) {
+  .tabbar { gap: 2px; padding: 5px; }
+  .tabbar .tb, .tabbar .tb.tb-more { min-width: 46px; padding: 0 12px; }
+  .tabbar:has(.say) .tb:not(.say) { min-width: 40px; padding: 0 9px; }
+  .tabbar .tb.say { padding: 0 14px 0 12px; }
+  .tabbar .tb.say > span { margin-left: 6px; font-size: 13px; }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
+  .tabbar .tb, .tabbar .tb > span { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --gc: #3a3a40; --gc-bar: #2e2e33; }
+}
+
+/* ---------- r1 shell pass ---------- */
+/* B1: a soft fade behind the floating tab bar, so content scrolling under it reads as intentional */
+@media (max-width: 899px) {
+  .app-col::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(104px + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, rgba(21, 21, 23, 0) 0%, rgba(21, 21, 23, .85) 45%, var(--bg) 80%); pointer-events: none; z-index: 45; }
+  .app-main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+}
+
+/* B3: one soft grey field style everywhere (no black holes in grey cards) */
+input:where(:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file])), select, textarea, .sel, .fld {
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; min-height: 44px; }
+@media (pointer: fine) {
+  input:where(:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file])), select, .sel, .fld { min-height: 40px; }
+}
+input:where(:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file])):focus, select:focus, textarea:focus,
+.sel[aria-expanded="true"], .fld:focus-within { border-color: rgba(255, 255, 255, .35); box-shadow: none; }
+.sel:hover:not(:disabled), .fld:hover { border-color: rgba(255, 255, 255, .18); }
+/* a field inside .fld is just text: the box is the .fld */
+.fld input, .fld select { background: none !important; border: none !important; min-height: 0; border-radius: 0; }
+.fld > input, .fld > select { align-self: stretch; min-height: 40px; height: auto; }
+.fld .fld-step { background: none; }
+.fld.bad { border-color: #ff8a8a; }
+select option { background: var(--panel-2); }
+
+/* B4: calm list rows, no coloured status edges (only overdue and unread keep one) */
+.row::before { background: transparent; }
+.row-overdue::before { background: var(--bad); }
+.row.unread::before { background: var(--accent); }
+.row:hover { transform: none; }
+
+/* B5: one badge system */
+.pill, .pill-ok, .pill-none, .pill-soon, .pill-due { height: 22px; padding: 0 8px; font: 500 12px/22px var(--sans); border-radius: var(--r-pill); border: none;
+  background: var(--panel-3); color: var(--muted); display: inline-block; white-space: nowrap; animation: none; }
+.pill-overdue, .pill.bad { background: rgba(248, 113, 113, .12); color: #f87171; }
+.pill-due, .pill.warn { background: rgba(251, 191, 36, .12); color: #fbbf24; }
+.pill.ok { background: var(--panel-3); color: var(--muted); }
+
+/* B6: desktop page title lines up with the content column */
+@media (min-width: 900px) {
+  .app:not(.tab-calendar) .app-col > .app-head {
+    padding-left: max(var(--page-x), calc((100% - 1120px - var(--sb, 0px)) / 2));
+    padding-right: calc(max(var(--page-x), calc((100% - 1120px - var(--sb, 0px)) / 2)) + var(--sb, 0px)); }
+  .app:not(.tab-calendar) .app-col:has(.app-main .page.narrow) > .app-head {
+    padding-left: max(var(--page-x), calc((100% - 880px - var(--sb, 0px)) / 2));
+    padding-right: calc(max(var(--page-x), calc((100% - 880px - var(--sb, 0px)) / 2)) + var(--sb, 0px)); }
+  .app .app-head h1 { font-size: 24px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+}
+
+/* B7: one type scale, 12 / 13 / 15 / 18 / 24 */
+.tab, .subnav .tab, .sp-tabs button, .pop button, .btn.sm, .sel.sm-select, .watch-row, .sync-line, .side-item, .pin-text b { font-size: 15px; }
+.count, .shelf-count, .fp-task { font-size: 13px; }
+.side-brand, .gsync-preview h4 { font-size: 15px; }
+.fld-sheet .tp-grid button, .fld-sheet .dp-chips button, .fld-sheet .dp-grid button, .fld-sheet .sel-list button { font-size: 15px; }
+
+/* B8: inline text links get a real hit area on touch */
+@media (pointer: coarse) {
+  .more-link, .linklike, a.link { min-height: 40px; }
+  .more-link, .linklike:not(.pick-main):not(.row-main):not(.asset-card > .linklike), a.link { display: inline-flex; align-items: center; }
+}
+
+/* ---------- r3 shell pass ---------- */
+/* field buttons inside a .fld: a 40px target on touch */
+@media (pointer: coarse) {
+  .fld .fld-step, .fld .fld-btn, .fld .fld-x { width: 40px; height: 40px; min-width: 40px; min-height: 40px; margin-right: 1px; }
+}
+/* section tabs and small buttons: a 40px target at every width */
+.subnav .tab, .app-main .btn.sm { min-height: 40px; }
+.period-nav .btn.sm { min-width: 40px; }
+/* tighter dialogs */
+.modal-body { gap: 12px; }
+.modal-body .field { gap: 6px; }
+@media (max-width: 359px) { .modal-body { padding-inline: 14px; } }
+.hint, .fld-hint { font-size: 12.5px; margin-top: -2px; }
+/* optional fields folded under "More details" (a plain row, no glass) */
+.form-more { border-top: 1px solid var(--line); }
+.form-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px;
+  font: 500 14px/1.2 var(--sans); color: var(--ink); cursor: pointer; user-select: none; }
+.form-more > summary::-webkit-details-marker { display: none; }
+.form-more > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
+.form-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.form-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.form-more > .form-more-body { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+/* weekday picker: one row of seven inside one glass pill */
+.day-btn.on { background: var(--accent); color: var(--brand-ink); border-color: var(--accent); }
+.day-pick { background: var(--gc); border: 1px solid var(--gc-rim); border-radius: 999px; padding: 2px; gap: 0; }
+.day-pick .day-btn { border-color: transparent; background: transparent; aspect-ratio: auto; height: 40px; min-height: 40px; max-height: none; border-radius: 999px; }
+.day-pick .day-btn.on { background: var(--accent); color: var(--brand-ink); border-color: var(--accent); }
+@media (max-width: 399px) {
+  .day-pick { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; max-width: none; padding: 0; }
+  .day-pick .day-btn { min-width: 0; }
+}
+
+/* ---------- r3 (B): asset cards ---------- */
+.asset-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.asset-card > .linklike { min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+@media (min-width: 768px) {
+  .asset-card { min-height: 120px; }
+  .asset-card .asset-foot { margin-top: auto; min-height: 40px; }
+}

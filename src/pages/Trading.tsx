@@ -179,7 +179,8 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
               <li key={t.id} className={`row trade-row enter`} style={stagger(k)}>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.symbol} <span className="trade-side">{t.side === 'long' ? 'Buy' : 'Sell'}</span>{open && filter === 'all' && <span className="side-tag open">Open</span>}</span>
-                  <span className="row-sub">{MARKET_LABEL[t.market]} · {qtyText(t.qty)} at {money(t.entryPrice, cur)} on {nice(t.entryDate)}{open ? (t.lastPrice ? ` · now ${money(t.lastPrice, cur)}` : '') : ` · out at ${money(t.exitPrice, cur)} on ${nice(t.exitDate)}`}{t.strategy ? ` · ${t.strategy}` : ''}</span>
+                  <span className="row-sub">{qtyText(t.qty)} at {money(t.entryPrice, cur)}{open ? (t.lastPrice ? ` · now ${money(t.lastPrice, cur)}` : '') : ` · out ${money(t.exitPrice, cur)}`}</span>
+                  <span className="row-sub muted">{MARKET_LABEL[t.market]} · {nice(open ? t.entryDate : t.exitDate)}{t.strategy ? ` · ${t.strategy}` : ''}</span>
                 </button>
                 <span className="trade-pnl">
                   <b className={`pnl-n ${tone(pnl)}`}>{pnl === undefined ? money(invested(t), cur) : signed(pnl, cur)}</b>

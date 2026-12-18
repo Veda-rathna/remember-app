@@ -9,6 +9,7 @@ export const TIPS: Record<string, Tip> = {
   'tasks-active': { title: 'No tasks yet', text: 'Keep chores, bills and calls in one list, and get reminded before they are due.', example: 'Pay rent 15k on 5th every month', icon: 'tasks', actionLabel: 'New task' },
   'tasks-inbox': { title: 'Inbox is clear', text: 'Nothing to sort. Quick add without a date lands here.', example: 'Call the plumber', icon: 'tasks' },
   'tasks-done': { title: 'Nothing done yet', text: 'Tasks you finish are kept here, so you can look back or bring one back.', example: 'Finish a task and it moves here', icon: 'check', actionLabel: 'New task' },
+  'tasks-archived': { title: 'Nothing archived', text: 'Tasks you archive land here.', icon: 'box' },
   'tasks-plans': { title: 'No plans yet', text: 'A plan is a schedule of many tasks, like a study or training plan. Ask ChatGPT or Claude for a CSV, then import it.', example: 'A 30-day DSA practice plan', icon: 'scroll', actionLabel: 'Import schedule' },
   'track-habits': { title: 'Build a habit', text: 'Add something you want to do regularly. Tap it each day to keep your streak going.', example: 'Gym 6am daily', icon: 'repeat', actionLabel: 'New habit' },
   'track-focus': { title: 'No focus sessions yet', text: 'Run a timer on one task at a time. Each finished session is counted here.', example: '25 minutes on Ooty trip booking', icon: 'clock', actionLabel: 'Start a focus session' },

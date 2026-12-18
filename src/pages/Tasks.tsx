@@ -47,6 +47,10 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
   )
   const [repeat, setRepeat] = useState(!!t.recurrence)
   const [aimed, setAimed] = useState(false)
+  // "More details" starts open when any optional field already has a value, so nothing filled in is hidden
+  const [moreOpen] = useState(() => !!(t.categoryId || t.areaId || t.priority !== 'medium' || t.waiting || t.recurrence || t.assetId
+    || t.blockedBy?.length || t.goalId || t.notes || t.steps?.length || t.tags?.length || t.amount || t.attachments?.length
+    || JSON.stringify(t.reminders ?? []) !== JSON.stringify(state.settings.taskReminders ?? [])))
   const set = (p: Partial<Task>) => setT((x) => ({ ...x, ...p }))
   const r = t.recurrence ?? { every: 1, unit: 'month' as Unit, anchor: 'schedule' as const }
 
@@ -96,6 +100,11 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           if (fill) setAimed(true)
           set(fill ? { deadline: v, dueDate: aimDate(v!, state.settings.bufferDays) } : { deadline: v })
         }} /></Field>
+      </div>
+      <details className="form-more" open={moreOpen}>
+      <summary>More details</summary>
+      <div className="form-more-body">
+      <div className="grid2">
         <Field label="Category"><CategorySelect value={t.categoryId} onChange={(v) => set({ categoryId: v })} /></Field>
         <Field label="Area"><AreaSelect value={t.areaId} onChange={(v) => set({ areaId: v })} /></Field>
         <Field label="Priority">
@@ -124,6 +133,20 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           )}
         </div>
       )}
+      <Field label="Remind me (days before)" hint="0 = on the day. Several allowed, e.g. 30, 7, 1"><OffsetsInput value={t.reminders} onChange={(v) => set({ reminders: v })} /></Field>
+      <Field label="Linked asset">
+        <Select value={t.assetId ?? ''} onChange={(e) => set({ assetId: e.target.value || undefined })}>
+          <option value="">None</option>
+          {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </Select>
+      </Field>
+      <TaskBlockers t={t} set={set} />
+      <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
+      <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
+      <TaskSteps t={t} set={set} />
+      <TaskExtras t={t} set={set} />
+      </div>
+      </details>
       {clash && (
         <ClashDialog single count={1} sample={clash.text}
           onKeep={() => { const o = clash.out; setClash(null); save(o) }}
@@ -138,18 +161,6 @@ export function TaskForm({ task, onClose, presetAssetId, preset }: { task?: Task
           }}
           onCancel={() => setClash(null)} />
       )}
-      <Field label="Remind me (days before)" hint="0 = on the day. Several allowed, e.g. 30, 7, 1"><OffsetsInput value={t.reminders} onChange={(v) => set({ reminders: v })} /></Field>
-      <Field label="Linked asset">
-        <Select value={t.assetId ?? ''} onChange={(e) => set({ assetId: e.target.value || undefined })}>
-          <option value="">None</option>
-          {state.assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </Select>
-      </Field>
-      <TaskBlockers t={t} set={set} />
-      <GoalField value={t.goalId} onChange={(v) => set({ goalId: v })} />
-      <Field label="Notes"><textarea rows={3} value={t.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} /></Field>
-      <TaskSteps t={t} set={set} />
-      <TaskExtras t={t} set={set} />
       {task && (task.history.length > 0 || pushCount(task) > 0) && (
         <div>
           <h3 className="sub-title">History</h3>
@@ -310,7 +321,7 @@ export default function Tasks() {
       {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
       {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : tab === 'archived' ? 'tasks-archived' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)
