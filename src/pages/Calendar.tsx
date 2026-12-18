@@ -456,14 +456,14 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
   }, [full])
   const allDay = (d: string) => (byDay.get(d) ?? []).filter((e) => !isTimed(e))
   const maxAD = Math.max(0, ...days.map((d) => allDay(d).length))
-  const adRows = Math.min(maxAD, days.length > 3 ? 2 : 3)
-  // columns under 120px never split overlapping events side by side; wider ones show at most two
+    // columns under 120px never split overlapping events side by side; wider ones show at most two
   const colW = size.w ? (size.w - (phone ? 40 : 52)) / days.length : 200
   const cap = colW < 120 ? 1 : 2
   const week = days.length > 3
   const minH = Math.min(coarse || phone ? 40 : 16, Math.max(12, 60 * ppm - 2))
   const sparse = 60 * ppm < 26
   const tight = colW < 140
+  const adRows = tight && days.length > 3 ? 1 : Math.min(maxAD, days.length > 3 ? 2 : 3)
   const showNow = days.includes(refDate) && nowMin >= lo * 60 && nowMin <= hi * 60
   const style = { ['--cols' as string]: days.length, ['--ph' as string]: `${60 * ppm}px` } as CSSProperties
 
@@ -483,10 +483,12 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
           {days.map((d) => {
             const list = allDay(d)
             const extra = list.length - adRows
+            const nShow = tight && days.length > 3 ? 1 : extra > 0 ? adRows - 1 : adRows
+            const nMore = list.length - nShow
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
-                {list.slice(0, extra > 0 ? adRows - 1 : adRows).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                {extra > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${extra + 1} more all-day, open the day`}>+{extra + 1}{colW < 100 ? '' : ' more'}</button>}
+                {list.slice(0, nShow).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
+                {nMore > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${nMore} more all-day, open the day`}>+{nMore}{colW < 100 ? '' : ' more'}</button>}
               </div>
             )
           })}
@@ -511,7 +513,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                     const h = Math.max(minH, (ev.end! - ev.start!) * ppm - 2)
                     return (
                       <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${h >= 48 ? 'tall' : ''} ${extra ? 'has-more' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
-                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, ['--c' as string]: ev.color } as CSSProperties}
+                        style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * (100% - 6px) / ${cols})`, width: `calc((100% - 6px) / ${cols} - 2px)`, ['--c' as string]: ev.color } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => !drag?.moved && onOpen(ev)} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}`}>
                         <b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
@@ -599,9 +601,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const slots = Math.max(0, Math.floor((cellH - 26) / 19))
   const fitFor = (n: number) => (n <= Math.min(maxChips, slots) ? n : Math.max(0, Math.min(maxChips, slots - 1)))
   // tablets: up to 2 text lines (17px) in a cell when there is room, phones: dots only
-  const lines = phone ? 0 : Math.min(3, Math.max(0, Math.floor((cellH - 28) / 17)))
-  const fitLines = (n: number) => (n <= Math.min(2, lines) ? n : Math.max(0, Math.min(2, lines - 1)))
-  const sel = byDay.get(selDay) ?? []
+    const sel = byDay.get(selDay) ?? []
   // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
   // otherwise tapping a day opens Day view
   const showList = compact && (phone || calW >= 1100 || window.innerHeight >= 900)
@@ -617,20 +617,12 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
               const list = byDay.get(d) ?? []
               const cls = `mv-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === refDate ? 'today' : ''} ${compact && d === selDay ? 'sel' : ''} ${dropDate === d ? 'drop' : ''} ${dow(d) % 6 === 0 ? 'wkend' : ''}`
               if (compact) {
-                const shown = lines ? fitLines(list.length) : 0
                 return (
                   <button key={d} type="button" data-date={d} className={cls} aria-pressed={d === selDay}
                     aria-label={`${nice(d, true)}, ${list.length ? `${list.length} ${list.length === 1 ? 'event' : 'events'}` : 'nothing planned'}`}
                     onClick={() => (!showList || d === selDay ? onPickDay(d) : setSelDay(d))}>
                     <span className="mv-num">{Number(d.slice(8))}</span>
-                    {lines ? (
-                      <span className="mv-lines">
-                        {list.slice(0, shown).map((ev) => <span key={ev.key} className={`mv-line ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}>{ev.title}</span>)}
-                        {list.length > shown && <span className="mv-plus">{moreLabel(list.length - shown)}</span>}
-                      </span>
-                    ) : (
-                      <span className="mv-dots">{list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} />)}</span>
-                    )}
+                    <span className="mv-dots">{list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} />)}</span>
                   </button>
                 )
               }

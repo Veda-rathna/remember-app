@@ -611,3 +611,42 @@
   .mv-phone .mv-cell { padding: 2px 1px 1px; gap: 0; }
 }
 @media (max-width: 360px) { .mv-phone .mv-day-head { min-height: 32px; } .mv-phone .mv-day .ag-row { padding-top: 6px; padding-bottom: 6px; } }
+
+/* r7 */
+/* desktop week / 3-day: tall events wrap their titles */
+.tg-week .ev.tall:not(.short) b, .tg-week .tg-narrow .ev.tall:not(.short) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-overflow: clip; flex: none; }
+.tg-week .ev[style*="height: 7"]:not(.short) b, .tg-week .ev[style*="height: 8"]:not(.short) b, .tg-week .ev[style*="height: 9"]:not(.short) b, .tg-week .ev[style*="height: 1"]:not(.short) b { -webkit-line-clamp: 3; line-clamp: 3; }
+.tg-week .ev.tall:not(.short) { overflow: hidden; }
+@media (min-width: 1800px) {
+  .tg .ev b, .tg .chip-ev, .tg .chip-ev span, .tg-adcell .more-link, .mv-list .chip-ev.compact, .mv-list .more-link { font-size: 14px; }
+  .tg-hours span, .tg-now { font-size: 14px; }
+  .tg-day, .tg-day b, .tg-day span { font-size: 14px; }
+  .tg .ev span { font-size: 13px; }
+}
+/* tablet week */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .tg-week { --gut: 44px; }
+  .tg-week .ev { padding: 4px 6px; }
+  .tg-week.tg-tight .ev b, .tg-week.tg-tight .ev.tall:not(.short) b { -webkit-line-clamp: 2; line-clamp: 2; }
+  .tg-week.tg-tight .tg-adcell { flex-direction: row; align-items: stretch; gap: 2px; padding: 2px; }
+  .tg-week.tg-tight .tg-adcell .chip-ev { flex: 1 1 0; min-width: 0; }
+  .tg-week.tg-tight .tg-adcell .more-link { flex: none; min-width: 40px; text-align: center; padding: 0 4px; }
+  /* tablet month: day number + dots, list underneath */
+  .mv-compact:not(.mv-phone) .mv-grid { flex: 0 0 auto; height: auto; grid-template-rows: 26px repeat(6, 56px); }
+  .mv-compact:not(.mv-phone) .mv-row, .mv-compact:not(.mv-phone) .mv-cell { min-height: 56px; }
+  .mv-compact:not(.mv-phone) .mv-cell { align-items: center; padding: 4px 2px; gap: 4px; }
+  .mv-compact:not(.mv-phone) .mv-num { align-self: center; width: 28px; height: 28px; min-height: 28px; font-size: 14px; }
+  .mv-compact:not(.mv-phone) .mv-dot { width: 6px; height: 6px; }
+}
+@media (min-width: 900px) and (max-width: 1023px) and (orientation: landscape) {
+  .mv-compact:not(.mv-phone) .mv-grid { flex: 1 1 auto; grid-template-rows: 26px repeat(6, minmax(56px, 1fr)); }
+}
+/* phone month: day list shows 2+ rows */
+@media (max-width: 599px) {
+  .mv-phone { gap: 2px; }
+  .mv-phone .mv-grid { grid-template-rows: 20px repeat(6, 40px); }
+  .mv-phone .mv-day-head { min-height: 40px; }
+  .mv-phone .mv-day-link { min-height: 40px; }
+  .pw-day { min-height: 56px; gap: 1px; }
+  .pw-day .mv-dot { width: 5px; height: 5px; }
+}
