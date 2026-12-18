@@ -18,7 +18,6 @@ export default function BriefCard() {
   const [more, setMore] = useState(false)
   const timed = evening ? b.timed.filter((t) => !t.done && (t.end ?? 0) > nowMin) : b.timed
   const due = b.dueToday.filter((t) => !t.done)
-  const untimedOpen = state.tasks.some((t) => t.status === 'active' && !t.dueTime && !t.recurrence && !t.amount && (!t.dueDate || t.dueDate <= ref))
   const total = b.timed.length + b.dueToday.length
   const done = b.timed.filter((t) => t.done).length + b.dueToday.filter((t) => t.done).length
   const cur = state.settings.currency
@@ -41,40 +40,66 @@ export default function BriefCard() {
   return (
     <section className="card brief enter" aria-label={evening ? "What's left today" : 'Your day'}>
       <div className="brief-head">
-        <span className="brief-kicker">{evening ? "What's left today" : 'Your day'}</span>
-        <span className="brief-meta">{total ? `${done} of ${total} done` : ''}{b.focusMin ? ` · ${b.focusMin} min focus` : ''}</span>
-        <button className="linklike small" onClick={() => open?.({ kind: 'today' })}>Full summary</button>
+        <div className="brief-title">
+          <span className="brief-kicker">{evening ? "What's left today" : 'Your day'}</span>
+          {(total > 0 || b.focusMin > 0) && <span className="brief-meta">{total ? `${done} of ${total} done` : ''}{total && b.focusMin ? ' · ' : ''}{b.focusMin ? `${b.focusMin} min focus` : ''}</span>}
+        </div>
       </div>
-      {nothing ? <p className="muted brief-empty">{evening ? 'All done for today. Rest well.' : 'Nothing planned yet. Pick something from your tasks, or let auto-plan fill your day.'}</p> : (
+      {nothing ? <p className="muted brief-empty">{evening ? 'All done for today. Rest well.' : 'Nothing planned yet. Pick something from your tasks.'}</p> : (
         <>
-          {shown.length > 0 && <ul className="brief-time">
-            {shown.map((t) => (
-              <li key={t.id + t.time} className={t.done ? 'done' : (t.end ?? 0) <= nowMin ? 'past' : ''}>
-                <span className="bt-time">{niceTime(t.time)}</span><span className="bt-title">{t.title}</span>
-                {!t.done && <button className="icon-btn" aria-label={`Mark ${t.title} done`} onClick={() => finish(t.id)}><LineIcon name="check" size={18} /></button>}
-              </li>
-            ))}
-            {timed.length > 4 && <li><button className="linklike small" onClick={() => setMore(!more)}>{more ? 'Show less' : `${timed.length - 4} more`}</button></li>}
-          </ul>}
-          <div className="brief-chips">
-            {due.length > 0 && <button className="bchip" onClick={() => go('tasks')}><LineIcon name="tasks" size={16} />{due.length} due today</button>}
-            {b.overdue.length > 0 && <button className="bchip bad" onClick={() => open?.({ kind: 'autoplan', taskIds: b.overdue.map((o) => o.id), days: 3 })}><LineIcon name="warn" size={16} />{b.overdue.length} overdue</button>}
-            {b.habitsLeft.length > 0 && b.habitsLeft.slice(0, 3).map((h) => (
-              <button key={h.id} className="bchip habit" onClick={() => update((d) => { const i = d.habits.findIndex((x) => x.id === h.id); if (i >= 0) d.habits[i] = checkIn(d.habits[i], ref) })} title="Tap to check in">
-                <LineIcon name="flame" size={16} />{h.name}</button>
-            ))}
-            {b.habitsLeft.length > 3 && <button className="bchip" onClick={() => go('track')}>+{b.habitsLeft.length - 3} habits</button>}
-          </div>
+          {shown.length > 0 && <div className="brief-sec">
+            <h3 className="brief-sub">Schedule</h3>
+            <ul className="brief-time brief-rows">
+              {shown.map((t) => (
+                <li key={t.id + t.time} className={`br-row ${t.done ? 'done' : (t.end ?? 0) <= nowMin ? 'past' : ''}`}>
+                  <span className="br-lead">{niceTime(t.time)}</span><span className="bt-title"><span className="bt-text">{t.title}</span></span>
+                  <span className="br-trail">{!t.done && <button className="icon-btn" aria-label={`Mark ${t.title} done`} onClick={() => finish(t.id)}><LineIcon name="check" size={18} /></button>}</span>
+                </li>
+              ))}
+              {timed.length > 4 && <li className="br-more"><button className="linklike small" onClick={() => setMore(!more)}>{more ? 'Show less' : `${timed.length - 4} more`}</button></li>}
+            </ul>
+          </div>}
+          {(due.length > 0 || b.overdue.length > 0) && <div className="brief-sec">
+            <h3 className="brief-sub">Tasks</h3>
+            <ul className="brief-time brief-rows">
+              {due.length > 0 && <li><button type="button" className="br-row br-link" onClick={() => go('tasks')}>
+                <span className="br-lead" aria-hidden><LineIcon name="tasks" size={16} /></span><span className="bt-title"><span className="bt-text">{due.length} due today</span></span>
+                <span className="br-trail" aria-hidden><LineIcon name="chevRight" size={16} /></span>
+              </button></li>}
+              {b.overdue.length > 0 && <li><button type="button" className="br-row br-link bad" onClick={() => open?.({ kind: 'autoplan', taskIds: b.overdue.map((o) => o.id), days: 3 })}>
+                <span className="br-lead" aria-hidden><LineIcon name="warn" size={16} /></span><span className="bt-title"><span className="bt-text">{b.overdue.length} overdue</span><small>Plan them into the next 3 days</small></span>
+                <span className="br-trail" aria-hidden><LineIcon name="chevRight" size={16} /></span>
+              </button></li>}
+            </ul>
+          </div>}
+          {b.habitsLeft.length > 0 && <div className="brief-sec">
+            <h3 className="brief-sub">Habits left</h3>
+            <ul className="brief-time brief-rows">
+              {b.habitsLeft.slice(0, 3).map((h) => (
+                <li key={h.id} className="br-row">
+                  <span className="br-lead" aria-hidden><LineIcon name="flame" size={16} /></span><span className="bt-title"><span className="bt-text">{h.name}</span></span>
+                  <span className="br-trail"><button className="icon-btn" aria-label={`Check in ${h.name}`} title="Check in" onClick={() => update((d) => { const i = d.habits.findIndex((x) => x.id === h.id); if (i >= 0) d.habits[i] = checkIn(d.habits[i], ref) })}><LineIcon name="check" size={18} /></button></span>
+                </li>
+              ))}
+              {b.habitsLeft.length > 3 && <li className="br-more"><button className="linklike small" onClick={() => go('track')}>{b.habitsLeft.length - 3} more</button></li>}
+            </ul>
+          </div>}
         </>
       )}
-      {!evening && b.bills.length > 0 && (
-        <button className="brief-bills linklike" onClick={() => go('money', 'bills')}>
-          <LineIcon name="receipt" size={16} /> Bills this week: {b.bills.slice(0, 2).map((x) => `${x.label} ${money(x.amount, cur)} ${x.date === ref ? 'today' : nice(x.date)}${x.autopay ? ' (autopay)' : ''}`).join(', ')}{b.bills.length > 2 ? ` and ${b.bills.length - 2} more` : ''}
-        </button>
-      )}
-      {untimedOpen && <div className="brief-actions">
-        <button className="btn ghost sm" onClick={() => open?.({ kind: 'autoplan', days: 1 })}><LineIcon name="wand" size={16} /> Auto-plan my day</button>
+      {!evening && b.bills.length > 0 && <div className="brief-sec">
+        <h3 className="brief-sub">Bills this week</h3>
+        <ul className="brief-time brief-rows">
+          {b.bills.slice(0, 3).map((x, i) => (
+            <li key={x.label + x.date + i} className="br-row">
+              <span className="br-lead">{x.date === ref ? 'Today' : nice(x.date)}</span>
+              <span className="bt-title"><span className="bt-text">{x.label}</span>{x.autopay && <small>Autopay</small>}</span>
+              <span className="br-trail"><span className="br-amt">{money(x.amount, cur)}</span></span>
+            </li>
+          ))}
+          {b.bills.length > 3 && <li className="br-more"><button className="linklike small" onClick={() => go('money', 'bills')}>{b.bills.length - 3} more</button></li>}
+        </ul>
       </div>}
+      <button className="btn ghost sm brief-more" onClick={() => open?.({ kind: 'today' })}>Full summary <LineIcon name="chevRight" size={16} /></button>
     </section>
   )
 }
