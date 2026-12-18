@@ -68,7 +68,7 @@
 
 /* Round 4 */
 .page .stat-card > .stat .stat-n.next-date { font-size: 18px; white-space: nowrap; }
-.stat-card .cap { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.stat-card .cap { white-space: normal; overflow: visible; text-overflow: clip; }
 .goal-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .goal-bar .goal-line:not(:first-of-type) { grid-column: 2; }
 .goal-bar > .goal-line:first-of-type { grid-column: 2; }
@@ -201,6 +201,7 @@
   .trade-row .row-main { flex: 1 1 0; min-width: 0; }
   .trade-row .trade-pnl { flex: none; }
   .trade-row .row-actions { flex: 1 1 100%; justify-content: flex-start; width: 100%; gap: 8px; }
+  .trade-row .row-actions .btn { flex: 1 1 0; min-height: 40px; justify-content: center; }
 }
 .page .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 .page .goal-grid .goal-nums { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -212,4 +213,14 @@
 .home-summary-link { min-height: 40px; display: inline-flex; align-items: center; }
 @media (min-width: 1440px) { .budget-row, .home-budgets .bar-row { max-width: 560px; } }
 .page .bar-row { grid-template-columns: minmax(80px, 140px) minmax(80px, 1fr) auto; }
-.page .goal-list, .page .nw-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.page .goal-list, .page .nw-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+
+/* ---------- r3 (B) ---------- */
+@media (max-width: 399px) {
+  .period { flex-wrap: nowrap; }
+  .period .rep-export span { display: none; }
+  .period .rep-export { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; flex: none; }
+}
+/* period arrows and the inline "Today's summary" link: 40px targets */
+.period-row .period-nav .icon-btn.icon-btn { width: 40px; min-width: 40px; min-height: 40px; }
+.home-head .hh-line .home-summary-link.linklike { display: inline-flex; align-items: center; min-height: 40px; vertical-align: middle; }

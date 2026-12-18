@@ -22,10 +22,10 @@ function Bars({ goal }: { goal: Goal }) {
           <span className="cap goal-line">{money(p.money.saved, cur)} of {money(p.money.target, cur)}</span>{p.money.perMonth ? <span className="cap goal-line muted">{money(Math.ceil(p.money.perMonth), cur)} a month to go</span> : null}</div>
       )}
       {p.steps && (
-        <div className="goal-bar"><span className="goal-bar-label">Steps</span><Progress pct={p.steps.pct} /><span className="cap">{p.steps.done} of {p.steps.total} done</span></div>
+        <div className="goal-bar"><span className="goal-bar-label">Steps</span><Progress pct={p.steps.pct} /><span className="cap goal-line">{p.steps.done} of {p.steps.total} done</span></div>
       )}
       {p.habits && (
-        <div className="goal-bar"><span className="goal-bar-label">Habits</span><Progress pct={p.habits.pct} tone="warn" /><span className="cap">{Math.round(p.habits.pct * 100)}% kept, last 30 days</span></div>
+        <div className="goal-bar"><span className="goal-bar-label">Habits</span><Progress pct={p.habits.pct} tone="warn" /><span className="cap goal-line">{Math.round(p.habits.pct * 100)}% kept, last 30 days</span></div>
       )}
       {!p.money && !p.steps && !p.habits && <span className="cap muted">Nothing linked yet. Open it to link a savings goal, tasks or habits.</span>}
     </div>
@@ -46,7 +46,7 @@ function GoalCard({ goal, k, on, onOpen }: { goal: Goal; k: number; on: boolean;
   useEffect(() => { if (on) el.current?.scrollIntoView({ block: 'center' }) }, [on])
   const finish = (t: Task) => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); if (i >= 0) d.tasks[i] = completeTask(d.tasks[i], ref) })
   return (
-    <div ref={el} className={`card goal-card enter ${on ? 'on' : ''} ${goal.done ? 'done' : ''}`} style={{ ...stagger(k), ['--gc' as string]: goal.color }}>
+    <div ref={el} className={`card goal-card enter ${on ? 'on' : ''} ${goal.done ? 'done' : ''}`} style={{ ...stagger(k), ['--goal-c' as string]: goal.color }}>
       <button className="goal-card-head linklike" onClick={onOpen} aria-label={`Open ${goal.name}`}>
         <Ring pct={p.overall} size={64} stroke={6}><b>{Math.round(p.overall * 100)}%</b></Ring>
         <span className="goal-card-text"><b>{goal.name}</b><span className="cap muted">{dueText(goal, p.daysLeft)}</span></span>

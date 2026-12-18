@@ -214,7 +214,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
           {goals.map((g, k) => {
             const i = goalInfo(g)
             return (
-              <div key={g.id} className={`card goal enter ${i.done ? 'done' : ''}`} style={{ ...stagger(k), ['--gc' as string]: g.color }}>
+              <div key={g.id} className={`card goal enter ${i.done ? 'done' : ''}`} style={{ ...stagger(k), ['--goal-c' as string]: g.color }}>
                 <button className="goal-head linklike" onClick={() => setEdit(g)}>
                   <Ring pct={i.pct} size={84} stroke={7}><b>{Math.round(i.pct * 100)}%</b></Ring>
                   <span className="goal-text"><b className="goal-name">{g.name}</b>

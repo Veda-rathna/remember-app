@@ -54,9 +54,8 @@ html, body, .app { background: var(--bg); }
 @media (min-width: 1440px) { :root { --fs-xs: 13px; } }
 .pill { font-size: 12px; }
 /* a disabled primary button still reads as the main action, just switched off */
-.btn.primary:disabled, .btn.primary[aria-disabled="true"] { opacity: 1; filter: none; cursor: not-allowed;
-  background: color-mix(in srgb, var(--accent) 20%, var(--panel-2)); color: color-mix(in srgb, var(--ink) 62%, transparent);
-  border-color: transparent; box-shadow: none; }
+.btn.primary:disabled, .btn.primary[aria-disabled="true"] { background: var(--accent); color: var(--brand-ink); opacity: .38;
+  filter: none; box-shadow: none; border-color: transparent; cursor: not-allowed; }
 /* "..." buttons in rows: a 40px target, no glass */
 .more-btn { min-width: 40px; min-height: 40px; }
 @media (pointer: coarse) { .day-pick .day-btn { min-height: 40px; } }
@@ -107,6 +106,7 @@ input:where(:not([type=checkbox], [type=radio], [type=range], [type=color], [typ
 .sel:hover:not(:disabled), .fld:hover { border-color: rgba(255, 255, 255, .18); }
 /* a field inside .fld is just text: the box is the .fld */
 .fld input, .fld select { background: none !important; border: none !important; min-height: 0; border-radius: 0; }
+.fld > input, .fld > select { align-self: stretch; min-height: 40px; height: auto; }
 .fld .fld-step { background: none; }
 .fld.bad { border-color: #ff8a8a; }
 select option { background: var(--panel-2); }
@@ -144,4 +144,45 @@ select option { background: var(--panel-2); }
 /* B8: inline text links get a real hit area on touch */
 @media (pointer: coarse) {
   .more-link, .linklike, a.link { min-height: 40px; display: inline-flex; align-items: center; }
+}
+
+/* ---------- r3 shell pass ---------- */
+/* field buttons inside a .fld: a 40px target on touch */
+@media (pointer: coarse) {
+  .fld .fld-step, .fld .fld-btn, .fld .fld-x { width: 40px; height: 40px; min-width: 40px; min-height: 40px; margin-right: 1px; }
+}
+/* section tabs and small buttons: a 40px target at every width */
+.subnav .tab, .app-main .btn.sm { min-height: 40px; }
+.period-nav .btn.sm { min-width: 40px; }
+/* tighter dialogs */
+.modal-body { gap: 12px; }
+.modal-body .field { gap: 6px; }
+@media (max-width: 359px) { .modal-body { padding-inline: 14px; } }
+.hint, .fld-hint { font-size: 12.5px; margin-top: -2px; }
+/* optional fields folded under "More details" (a plain row, no glass) */
+.form-more { border-top: 1px solid var(--line); }
+.form-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px;
+  font: 500 14px/1.2 var(--sans); color: var(--ink); cursor: pointer; user-select: none; }
+.form-more > summary::-webkit-details-marker { display: none; }
+.form-more > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
+.form-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.form-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.form-more > .form-more-body { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+/* weekday picker: one row of seven inside one glass pill */
+.day-btn.on { background: var(--accent); color: var(--brand-ink); border-color: var(--accent); }
+.day-pick { background: var(--gc); border: 1px solid var(--gc-rim); border-radius: 999px; padding: 2px; gap: 0; }
+.day-pick .day-btn { border-color: transparent; background: transparent; aspect-ratio: auto; height: 40px; min-height: 40px; max-height: none; border-radius: 999px; }
+.day-pick .day-btn.on { background: var(--accent); color: var(--brand-ink); border-color: var(--accent); }
+@media (max-width: 399px) {
+  .day-pick { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; max-width: none; padding: 0; }
+  .day-pick .day-btn { min-width: 0; }
+}
+
+/* ---------- r3 (B): asset cards ---------- */
+.asset-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.asset-card > .linklike { min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+@media (min-width: 768px) {
+  .asset-card { min-height: 120px; }
+  .asset-card .asset-foot { margin-top: auto; min-height: 40px; }
 }

@@ -138,3 +138,10 @@ details.card > summary.sub-title { min-height: 40px; display: flex; align-items:
   .focus-wrap { grid-template-columns: minmax(0, 1fr); max-width: 720px; margin-inline: auto; }
 }
 @media (max-width: 359px) { .focus-card { padding: 14px 12px; gap: 10px; } .focus-card .ring-label .focus-clock { font-size: 44px; } }
+
+/* habit colour row: seven 40px targets on one row, each showing a 28px dot */
+.swatches.habit-swatches { display: grid; grid-template-columns: repeat(7, 40px); gap: 6px; justify-content: start; min-height: 0; }
+.habit-swatches .swatch { width: 40px; height: 40px; min-width: 0; padding: 4px; border: 2px solid transparent; border-radius: 999px; background-clip: content-box !important; }
+.habit-swatches .swatch.on { border-color: var(--ink); box-shadow: none; }
+.habit-swatches .swatch::after { display: none; }
+@media (max-width: 359px) { .swatches.habit-swatches { grid-template-columns: repeat(7, minmax(40px, 1fr)); gap: 1px; } .habit-swatches .swatch { width: 100%; min-width: 40px; height: 40px; min-height: 40px; } }

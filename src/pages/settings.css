@@ -74,11 +74,12 @@
 
 /* ---------- planning days ---------- */
 .settings-page .st-days .st-ctl { flex: 0 1 320px; }
-.settings-page .st-days .day-pick { width: 100%; max-width: 320px; gap: 6px; }
+.settings-page .st-days .day-pick { width: 100%; max-width: none; gap: 0; }
 .settings-page .st-days .day-btn { font-size: var(--fs-sm); min-height: 40px; max-height: none; height: 40px; aspect-ratio: auto; }
 @media (max-width: 599px) {
   .settings-page .st-days .st-ctl { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
-  .settings-page .st-days .day-pick { max-width: 360px; }
+  .settings-page .st-days .st-text { flex-basis: 100%; }
+  .settings-page .st-days .day-pick { max-width: none; }
 }
 
 /* ---------- colour buttons: a 40px target showing a 20px dot ---------- */

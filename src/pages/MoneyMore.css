@@ -10,8 +10,8 @@
 .daybars span.zero { background: var(--line); }
 .daybar-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--cond); margin-top: 4px; }
 .goal-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-.goal { --bk: var(--gc); background: var(--brackets), var(--panel); display: grid; gap: 12px; }
-.goal .ring-val { stroke: var(--gc); }
+.goal { --bk: var(--goal-c); background: var(--brackets), var(--panel); display: grid; gap: 12px; }
+.goal .ring-val { stroke: var(--goal-c); }
 .goal-head { display: flex; gap: 16px; align-items: center; text-align: left; }
 .goal-head > .goal-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .goal-name { font-size: 18px; font-weight: 600; }
@@ -166,7 +166,7 @@ button.owed-entry:hover { background: rgba(255, 255, 255, .04); }
 .trade-row .trade-side { font-size: 13px; font-weight: 400; color: var(--muted); }
 .trade-row .pnl-n.up { color: var(--ink); }
 .trade-row .pnl-n.down { color: var(--bad); }
-.pnl-half.up i { background: #8c9bff; }
+.pnl-half.up i { background: var(--accent); }
 .trade-row + .trade-row { margin-top: 0; }
 .trade-filter { scroll-margin-bottom: 80px; position: static; }
 ul.list + .trade-insights, .trade-insights { margin-top: 16px; align-items: start; }
@@ -200,3 +200,14 @@ ul.list + .trade-insights, .trade-insights { margin-top: 16px; align-items: star
 .trade-row .row-actions { justify-self: end; }
 .pnl-label, .trade-insights .hint, .page > .hint { font-size: 12px; color: var(--muted); }
 @media (min-width: 1100px) { .trade-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- r3 (B) ---------- */
+/* the header's add button ("New group" / round +) is the one add path, so the dashed tile goes */
+.group-grid .group-new { display: none; }
+/* trading rows on phones: details left, profit and return right, Price and Close side by side at full width */
+.trade-row .row-actions .btn.primary { background: var(--accent); color: var(--brand-ink); border-color: var(--accent); }
+@media (max-width: 599px) {
+  .trade-row .trade-pnl .cap { grid-column: 2; grid-row: 2; justify-self: end; align-self: start; }
+  .trade-row > .row-actions { grid-column: 1 / -1; grid-row: 3; width: 100%; justify-self: stretch; display: flex; gap: 8px; }
+  .trade-row > .row-actions .btn { flex: 1 1 0; justify-content: center; }
+}

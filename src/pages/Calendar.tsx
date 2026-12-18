@@ -550,7 +550,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
             return (
               <div key={d} className={`tg-adcell ${drag?.moved && drag.target?.date === d && drag.target.min === undefined ? 'drop' : ''}`} data-date={d}>
                 {list.slice(0, nShow).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onAllDayDown} />)}
-                {nMore > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${nMore} more all-day, open the day`}>+{nMore}{colW < 100 ? '' : ' more'}</button>}
+                {nMore > 0 && <button className="more-link" onClick={() => onPickDay(d)} aria-label={`${nMore} more all-day, open the day`}>+{nMore}{colW < 80 ? '' : ' more'}</button>}
               </div>
             )
           })}
@@ -575,16 +575,22 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                     const h = Math.max(minH, (ev.end! - ev.start!) * ppm - 2)
                     // narrow columns: a block under 56px gives the time line to the title, so "Team stand-up" wraps at the word
                     // instead of being cut (its place on the grid already shows the time)
-                    const showTime = h >= 36 && !(tight && h < 56)
-                    // title lines that fit above the time line (16px each, 8px padding, 15px time)
-                    const lines = clamp(Math.floor((h - 8 - (showTime ? 15 : 0)) / 16), 1, 3)
+                    // rough title lines at this block width (word wrap wastes some room, hence the 0.92)
+                    const textW = Math.max(20, ((colW - 4) / cols - 2 - (tight ? 13 : 18)) * 0.92)
+                    const needLines = Math.min(3, Math.ceil((ev.title.length * (colW < 90 ? 6.6 : 7.2)) / textW))
+                    // the time line goes first when the title would otherwise be cut
+                    const showTime = h >= 36 && !(tight && h < 56) && Math.floor((h - 23) / 16) >= needLines
+                    // one row "Title 6:30 AM" only when the title fits on it, or the block is too low for two lines
+                    const short = h < 36 && (needLines <= 1 || h < 30)
+                    // title lines that fit: 16px each above the time line, or 15px each in a block without one
+                    const lines = showTime ? clamp(Math.floor((h - 23) / 16), 1, 3) : clamp(Math.floor((h - 4) / 15), 1, 3)
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${short ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${!short && !showTime ? 'notime' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
                         style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * var(--lw) / ${cols})`, width: `calc(var(--lw) / ${cols} - 2px)`, ['--c' as string]: ev.color, ['--lc' as string]: lines } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => { if (drag?.moved) return; if (extra && days.length > 1) onPickDay(d); else onOpen(ev) }} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}${extra ? `, and ${extra} more at this time` : ''}`}>
                         <div className="ev-row"><b>{ev.recurring && !week && <LineIcon name="repeat" size={11} />}{ev.title}</b>
-                          {h < 36 && <span className="ev-t">{labelTime(ev.start!)}</span>}
+                          {short && <span className="ev-t">{labelTime(ev.start!)}</span>}
 </div>
                         {extra > 0 && <em className="ev-n" aria-hidden>+{extra}</em>}
                         {showTime && <span className="ev-time">{tight || h < 48 ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
@@ -664,16 +670,21 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   // slot, and never more than fits, so nothing spills past the cell bottom.
   const SLOT = 24
   const slots = Math.max(0, Math.floor((cellH - 30) / SLOT))
-  const fitFor = (n: number) => (n <= Math.min(3, slots) ? n : Math.max(0, Math.min(3, slots - 1)))
+  const fitFor = (n: number) => (n <= Math.min(cap, slots) ? n : Math.max(0, Math.min(cap, slots - 1)))
   // tablets: up to 2 text lines (17px) in a cell when there is room, phones: dots only
     const sel = byDay.get(selDay) ?? []
   // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
   // otherwise tapping a day opens Day view
   const showList = compact && (phone || calW >= 1100 || window.innerHeight >= 900)
   const cellW = size.w / 7
+  const narrow = cellW > 0 && cellW < 200
+  // narrow cells show 2 chips, wide ones 3; one-off items first, then all-day, then by start time
+  const cap = narrow ? 2 : 3
+  const ordered = (list: CalEvent[]) => [...list].sort((a, b) => (Number(!!a.recurring) - Number(!!b.recurring))
+    || (Number(isTimed(a)) - Number(isTimed(b))) || ((a.start ?? -1) - (b.start ?? -1)))
   const moreLabel = (n: number) => (cellW && cellW < 90 ? `+${n}` : `+${n} more`)
   return (
-    <div ref={rootRef} className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
+    <div ref={rootRef} className={`mv ${compact ? 'mv-compact' : ''} ${phone ? 'mv-phone' : ''} ${!compact && narrow ? 'mv-narrow' : ''} ${compact && !showList ? 'mv-nolist' : ''}`}>
       <div className="mv-grid" ref={ref}>
         <div className="mv-head">{WD_SHORT.map((d) => <span key={d}>{phone ? d[0] : d}</span>)}</div>
         {Array.from({ length: rows }, (_, r) => (
@@ -692,11 +703,12 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
                 )
               }
               const show = fitFor(list.length)
+              const shown = ordered(list).slice(0, show)
               return (
                 <div key={d} data-date={d} className={cls} onDoubleClick={() => onNew(d)}>
                   <button className="mv-num" onClick={(e) => { e.stopPropagation(); onPickDay(d) }} aria-label={`Open ${nice(d, true)}`}>{Number(d.slice(8))}</button>
                   <div className="mv-list">
-                    {list.slice(0, show).map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
+                    {shown.map((ev) => <Chip key={ev.key} ev={ev} onOpen={onOpen} onDown={onChipDown} compact />)}
                     {list.length > show && <button className="more-link" onClick={(e) => { e.stopPropagation(); onPickDay(d) }}>{moreLabel(list.length - show)}</button>}
                   </div>
                 </div>
@@ -719,7 +731,7 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
 function Dots({ list }: { list: CalEvent[] }) {
   return (
     <span className="mv-dots" aria-hidden>
-      {list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}
+      {list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''} ${ev.status === 'overdue' ? 'od' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}
     </span>
   )
 }

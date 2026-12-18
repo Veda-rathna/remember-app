@@ -54,11 +54,6 @@
 .modal-body[data-more] + .modal-foot { border-top-color: var(--line); }
 .modal-body[data-more], .sheet-scroll[data-more] { -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
 
-/* weekday picker: on the narrowest phones two lines (4 + 3) of 40px buttons */
-@media (max-width: 359px) {
-  .day-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .day-pick .day-btn { aspect-ratio: auto; height: 40px; min-height: 40px; }
-}
 
 /* ---------- tabs and segmented controls (one look) ---------- */
 .tabs, .calx-views, .seg:not(button), .period .seg { gap: var(--sp-1); padding: 0; background: none; border: none; box-shadow: none; }

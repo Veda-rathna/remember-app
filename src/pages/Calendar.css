@@ -713,9 +713,48 @@
 .ag-day h3 span { flex-direction: row; gap: 3px; white-space: nowrap; }
 @media (max-width: 359px) {
   .ag-day h3 b { font-size: 18px; }
-  .mv-phone .mv-grid { grid-template-rows: 20px repeat(6, 38px); }
-  .mv-phone .mv-row, .mv-phone .mv-cell { min-height: 38px; height: 38px; }
+  .mv-phone { gap: 0; }
+  .mv-phone .mv-grid { grid-template-rows: 18px repeat(6, 40px); }
+  .mv-phone .mv-day-head { min-height: 40px; }
+  .calx-main:has(.mv-phone) { gap: 2px; }
+  .mv-phone .mv-day { gap: 0; }
 }
+
+/* =====================================================================
+   r3: 40px month cells on phones, calm dots, month chips without ellipsis, quieter tiles
+   ===================================================================== */
+/* phone month: the 40px track is the cell (the row hairline is drawn inside, not taken from it) */
+.mv-phone .mv-row + .mv-row { border-top: none; box-shadow: inset 0 1px 0 var(--line); }
+.mv-phone .mv-row, .mv-phone .mv-cell { min-height: 40px; height: 40px; }
+/* phone month dots: one row of at most three, one neutral colour; red only for overdue */
+.mv-phone .mv-dots { flex-wrap: nowrap; overflow: hidden; }
+.mv-phone .mv-dot, .mv-phone .mv-cell.sel .mv-dot, .mv-phone .mv-cell.today .mv-dot { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.mv-phone .mv-dot.done { opacity: .35; }
+.mv-phone .mv-dot.od, .mv-phone .mv-cell.sel .mv-dot.od, .mv-phone .mv-cell.today .mv-dot.od { background: var(--bad, #ff6b6b); }
+/* desktop month: neutral chips with the colour on a 2px edge, timed items unfilled with their dot */
+.mv-list .chip-ev.compact, .mv-list .chip-ev.compact.allday { background: var(--panel-2); border-left: 2px solid var(--c); border-radius: 4px; }
+.mv-list .chip-ev.compact.timed { background: none; border-left: none; }
+.mv-list .chip-ev.compact:hover, .mv-list .chip-ev.compact.allday:hover { background: var(--panel-3, var(--panel-2)); }
+.mv-list .chip-ev span, .mv-list .chip-ev.compact span { text-overflow: clip; }
+.mv-list .chip-ev span.clip, .mv-list .chip-ev.compact span.clip { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.mv-narrow .mv-list .chip-ev time { display: none; }
+.mv-list .more-link { font-size: 13px; color: var(--muted); }
+/* 3 days / week: the hue reads at the 3px edge, the tile stays a calm neutral */
+.tg .ev { --fill: color-mix(in srgb, var(--c) 16%, var(--panel-2)); background: var(--fill); border-left: 3px solid var(--c); color: var(--ink); }
+.tg .ev:hover { background: color-mix(in srgb, var(--c) 24%, var(--panel-2)); }
+.tg-adcell .chip-ev { background: color-mix(in srgb, var(--c) 16%, var(--panel-2)); border-left: 3px solid var(--c); border-radius: 6px; }
+.tg-adcell .chip-ev:hover { background: color-mix(in srgb, var(--c) 24%, var(--panel-2)); }
+/* a block that gave its time line to the title: the title gets every line the block has (Calendar.tsx lines) */
+.tg .ev.notime { padding-top: 2px; padding-bottom: 2px; justify-content: center; }
+.tg .ev.notime b { line-height: 15px; }
+/* week all-day chips: up to two lines, broken at words */
+.tg-week .tg-adcell .chip-ev { height: auto; min-height: 24px; padding: 3px 8px; align-items: flex-start; line-height: 16px; }
+.tg-week .tg-adcell .chip-ev span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; text-overflow: clip;
+  overflow-wrap: normal; word-break: normal; hyphens: none; }
+@media (pointer: coarse) { .tg-week .tg-adcell .chip-ev { height: auto; min-height: 40px; line-height: 16px; align-items: center; } }
+/* tight columns: a short block gives its time line to the title */
+.tg-tight .ev.short .ev-t, .tg-slim .ev.short .ev-t { display: none; }
+@media (pointer: coarse) { .tg-adcell .more-link { min-width: 40px; text-align: center; } }
 
 /* touch screens: a finger on the grid or on an event scrolls the page; holding still for a moment picks an event up (Calendar.tsx HOLD_MS) */
 @media (pointer: coarse) {

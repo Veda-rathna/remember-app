@@ -5,7 +5,7 @@
 .guide-dots { display: inline-flex; gap: 8px; }
 .guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2, #2a2a30); }
 .guide-dots i.done { background: #5d6699; }
-.guide-dots i.on { background: #8c9bff; width: 22px; border-radius: 999px; }
+.guide-dots i.on { background: var(--accent); width: 22px; border-radius: 999px; }
 .guide-skip { min-height: 44px; padding: 0 8px; color: var(--muted); }
 .guide-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; animation: guide-in .22s ease backwards; }
 .guide-body h2 { margin: 0; }
@@ -16,9 +16,9 @@
 .guide-nav .btn { min-height: 44px; min-width: 96px; }
 .guide-areas { display: grid; gap: 8px; }
 .guide-area { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; background: #151518; cursor: pointer; }
-.guide-area.on { background: #1d1d21; box-shadow: inset 0 0 0 1px #8c9bff; }
+.guide-area.on { background: #1d1d21; box-shadow: inset 0 0 0 1px var(--accent); }
 .guide-area input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.guide-area input:focus-visible + .guide-box { outline: 2px solid #8c9bff; outline-offset: 2px; }
+.guide-area input:focus-visible + .guide-box { outline: 2px solid var(--accent); outline-offset: 2px; }
 .guide-box { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid #4a4a52; display: grid; place-items: center; color: #0e0e10; }
 .guide-area.on .guide-box { background: #8c9bff; border-color: #8c9bff; }
 .guide-area small { display: block; color: var(--muted); }

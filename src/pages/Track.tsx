@@ -68,8 +68,8 @@ export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose:
       <div className="grid2">
         <Field label="Area"><AreaSelect value={h.areaId} onChange={(v) => set({ areaId: v })} /></Field>
         <Field label="Times per day" hint="e.g. 8 for glasses of water"><NumberInput min={1} max={50} value={h.target} onChange={(v) => set({ target: v ?? 1 })} /></Field>
-        <Field label="Colour"><div className="swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
       </div>
+      <Field label="Colour"><div className="swatches habit-swatches">{COLORS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} className={h.color === c ? 'swatch on' : 'swatch'} style={{ background: c }} onClick={() => set({ color: c })} />)}</div></Field>
     </Modal>
   )
 }
