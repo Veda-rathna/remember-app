@@ -96,7 +96,7 @@ function WeekStrip({ h, week, tap }: { h: Habit; week: string[]; tap: (h: Habit,
   const btn = useRef<HTMLButtonElement>(null)
   const cls = (d: string) => `${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`
   const day = (d: string, c: string) => (
-    <button key={d} className={`${c} ${cls(d)}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`} aria-pressed={doneOn(h, d)}
+    <button key={d} className={`${c} ${cls(d)} ${d === week[week.length - 1] ? 'today' : ''}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`} aria-pressed={doneOn(h, d)}
       onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
   )
   if (roomy) return <span className="habit-week" role="group" aria-label="Last 7 days">{week.map((d) => day(d, 'hw'))}</span>
@@ -104,7 +104,7 @@ function WeekStrip({ h, week, tap }: { h: Habit; week: string[]; tap: (h: Habit,
     <span className="habit-week">
       <button ref={btn} type="button" className="hw-strip" aria-label="Edit last 7 days" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {week.map((d) => (
-          <span key={d} className={`hw-dot ${cls(d)}`}><i>{DAYS[new Date(d + 'T12:00').getDay()]}</i><b /></span>
+          <span key={d} className={`hw-dot ${cls(d)} ${d === week[week.length - 1] ? 'today' : ''}`}><i>{DAYS[new Date(d + 'T12:00').getDay()]}</i><b /></span>
         ))}
       </button>
       {open && (
@@ -144,6 +144,8 @@ function Habits() {
       {habits.length === 0 ? (
         showArchived ? <Empty title="No archived habits" text="Habits you archive are kept here." icon="repeat" /> : <Empty place="track-habits" action={{ onClick: () => setEdit(null) }} />
       ) : (
+        <>
+        <p className="cap muted habit-cap">Last 7 days, ending today</p>
         <ul className="habit-list">
           {habits.map((h, k) => {
             const sk = streak(h, ref)
@@ -170,6 +172,7 @@ function Habits() {
             )
           })}
         </ul>
+        </>
       )}
       {habits.length > 0 && (
         <div className="card enter heat-card">
@@ -203,6 +206,7 @@ function FocusView() {
   const sessions = (state.focusSessions ?? [])
   const todayList = sessions.filter((x) => today(new Date(x.start)) === ref)
   const byTask = minutesByTask(sessions)
+  const ringSize = useMedia('(max-width: 359px)') ? 190 : 232
   const label = f.timer.mode === 'focus' ? 'Focus' : f.timer.mode === 'short' ? 'Short break' : 'Long break'
   const weekFrom = weekStart(ref)
   const weekMin = sessions.filter((x) => today(new Date(x.start)) >= weekFrom).reduce((n, x) => n + x.minutes, 0)
@@ -210,7 +214,7 @@ function FocusView() {
     <div className="focus-wrap">
       <div className={`card focus-card mode-${f.timer.mode}`}>
         <span className="focus-mode">{label}</span>
-        <Ring pct={pct} size={232} stroke={6} tone={f.timer.mode === 'focus' ? 'brand' : 'ok'}>
+        <Ring pct={pct} size={ringSize} stroke={6} tone={f.timer.mode === 'focus' ? 'brand' : 'ok'}>
           <b className="focus-clock">{fmtClock(f.left)}</b>
           <small>{task ? task.title : f.timer.mode === 'focus' ? 'No task picked' : 'Stand up, stretch, drink water'}</small>
         </Ring>

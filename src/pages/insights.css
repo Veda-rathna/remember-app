@@ -41,3 +41,12 @@
 @media (max-width: 600px) { .ins-nav { flex: 1 0 100%; justify-content: space-between; } .ins-label { white-space: normal; } }
 @media (max-width: 600px) { .ins-nav .icon-btn, .rep-dl .btn, .ins-foot .btn, .ins-row .btn { min-height: 44px; min-width: 44px; } }
 .page .ins-delta.up, .page .ins-delta.down { color: var(--muted); }
+
+/* r1 WP-C: one stat card with dividers */
+.ins-tiles.stat-card { gap: 0; padding: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); }
+.ins-tiles .ins-tile { padding: 14px 16px; background: none; border: 0; border-radius: 0; box-shadow: none; box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line); }
+.ins-tiles .ins-n { font-size: 24px; }
+.ins-tiles .stat-label { font-size: 13px; }
+.ins-tiles .delta, .ins-tiles .cap, .ins-tiles small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.ins-tiles .down, .ins-tiles .bad { font-weight: 400; }
+.ins-block text, .ins-block svg text { font-size: 12px; }

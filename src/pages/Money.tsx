@@ -448,7 +448,7 @@ export default function Money() {
   const trading = useMemo(() => tradeStats(state.trades ?? []), [state.trades])
   // the header add button follows the open view
   const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade' : view === 'networth' ? 'New account'
-    : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'received' ? 'Add received money' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
+    : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'received' ? 'Add received money' : view === 'subs' ? 'New subscription' : view === 'bills' ? 'New bill' : 'Add expense'
   const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'received' ? { received: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)

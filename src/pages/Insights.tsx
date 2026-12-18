@@ -86,7 +86,7 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
     setBusy(false)
   }
   const tile = (label: string, value: string, delta?: React.ReactNode) => (
-    <div className="card stat ins-tile"><span className="stat-label">{label}</span><span className="ins-n">{value}</span>{delta}</div>
+    <div className="stat ins-tile"><span className="stat-label">{label}</span><span className="ins-n">{value}</span>{delta}</div>
   )
   return (
     <>
@@ -105,11 +105,11 @@ export default function Insights({ onBalance }: { onBalance?: () => void }) {
         <div className="rep-dl"><button className="btn ghost sm" disabled={busy} onClick={download}><LineIcon name="download" size={18} /> {busy ? 'Making PDF' : 'Download PDF'}</button></div>
       )}
 
-      <div className="ins-tiles">
+      <div className="ins-tiles stat-card">
         {tile('Tasks done', String(t.done), <Delta n={cmp ? d.done : undefined} />)}
-        {tile('On time', t.done ? pc(t.onTime / t.done) : '-', <Delta n={cmp && t.done && before.tasks.done ? d.onTimePct : undefined} unit=" pts" />)}
+        {tile('On time', t.done ? pc(t.onTime / t.done) : 'No data', <Delta n={cmp && t.done && before.tasks.done ? d.onTimePct : undefined} unit=" pts" />)}
         {tile('Postponed', String(t.postponed), <Delta n={cmp ? d.postponed : undefined} goodUp={false} />)}
-        {tile('Habit consistency', cur.habits.planned ? pc(cur.habits.rate) : '-', <Delta n={cmp && cur.habits.planned && before.habits.planned ? d.habitPct : undefined} unit=" pts" />)}
+        {tile('Habit consistency', cur.habits.planned ? pc(cur.habits.rate) : 'No data', <Delta n={cmp && cur.habits.planned && before.habits.planned ? d.habitPct : undefined} unit=" pts" />)}
         {tile('Goals reached', String(cur.goals.reached), <Delta n={cmp ? d.goalsReached : undefined} />)}
         {tile('Focus time', hours(cur.focusMin), <Delta n={cmp && (cur.focusMin || before.focusMin) ? Math.round(d.focusMin / 6) / 10 : undefined} unit=" h" />)}
       </div>

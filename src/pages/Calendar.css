@@ -578,10 +578,10 @@
    ===================================================================== */
 /* timed blocks (day / 3 days / week) */
 .tg { --lw: calc(100% - 6px); }
-.tg-single { --lw: min(calc(100% - 6px), 760px); }
-.ev { --fill: color-mix(in srgb, var(--c) 24%, var(--panel)); display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 4px 8px 4px 7px;
+.tg-single { --lw: calc(100% - 8px); }
+.ev { --fill: color-mix(in srgb, var(--c) 18%, var(--panel)); display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 4px 8px 4px 7px;
   background: var(--fill); border: none; border-left: 3px solid var(--c); border-radius: 6px; color: var(--ink); box-shadow: 0 0 0 1px var(--panel); font-size: 13px; line-height: 1.25; }
-.ev:hover { background: color-mix(in srgb, var(--c) 32%, var(--panel)); }
+.ev:hover { background: color-mix(in srgb, var(--c) 26%, var(--panel)); }
 .ev-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .ev b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; font: 600 13px/1.25 var(--sans); color: var(--ink); -webkit-mask-image: none; mask-image: none; }
@@ -625,7 +625,6 @@
 .tg-adcell .chip-ev span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; }
 .tg-adcell .chip-ev time { font-size: 12px; color: color-mix(in srgb, var(--ink) 70%, transparent); }
 .tg-slim .tg-adcell .chip-ev { padding: 0 7px; font-size: 12px; }
-.tg-single .tg-adcell .chip-ev { max-width: 760px; }
 .tg-adcell .more-link { font-size: 13px; color: var(--muted); padding: 0 6px; min-height: 22px; line-height: 22px; white-space: nowrap; }
 .tg-adcell .more-link:hover { color: var(--ink); }
 @media (pointer: coarse) {
@@ -645,20 +644,26 @@
 .mv-cell.out .mv-num { color: var(--muted); }
 .mv-cell.out .mv-list { opacity: .7; }
 .mv-list { gap: 2px; }
-.mv-list .chip-ev.compact { height: 20px; min-height: 20px; padding: 0 6px; gap: 5px; border: none; border-radius: 5px; background: color-mix(in srgb, var(--c) 22%, var(--panel));
-  color: var(--ink); font: 500 13px/20px var(--sans); }
+/* fixed 22px slots (Calendar.tsx SLOT = 24 with the 2px gap) */
+.mv-list .chip-ev.compact { height: 22px; min-height: 22px; padding: 0 6px; gap: 6px; border: none; border-radius: 5px; background: none;
+  color: var(--ink); font: 500 13px/22px var(--sans); }
 .mv-list .chip-ev.compact::before { content: none; }
-.mv-list .chip-ev.compact:hover { background: color-mix(in srgb, var(--c) 32%, var(--panel)); }
-.mv-list .chip-ev.compact time { font-size: 12px; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+/* timed events: no fill, a dot in the event colour, muted time, then the title (all-day and deadlines keep a soft tint) */
+.mv-list .chip-ev.compact.timed::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--c); }
+.mv-list .chip-ev.compact.allday { background: color-mix(in srgb, var(--c) 16%, var(--panel)); }
+.mv-list .chip-ev.compact:hover { background: var(--panel-2); }
+.mv-list .chip-ev.compact.allday:hover { background: color-mix(in srgb, var(--c) 24%, var(--panel)); }
+.mv-list .chip-ev.compact time { font-size: 12px; color: var(--muted); margin-right: -2px; }
 .mv-list .chip-ev.compact span { text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; }
-.mv-list .more-link { font-size: 12px; color: var(--muted); padding: 0 0 0 6px; min-height: 18px; line-height: 18px; }
+.mv-list .chip-ev.compact.ev-overdue span::before { width: 5px; height: 5px; }
+.mv-list .more-link { font-size: 12px; color: var(--muted); padding: 0 0 0 6px; height: 22px; min-height: 22px; line-height: 22px; }
 .mv-list .more-link:hover { color: var(--ink); }
-@media (min-width: 1800px) { .mv-list .chip-ev.compact { height: 22px; min-height: 22px; line-height: 22px; font-size: 14px; } }
+@media (min-width: 1800px) { .mv-list .chip-ev.compact { font-size: 14px; } }
 
 /* phone / tablet month and week strip: dots in the events' colours */
 .mv-dots { align-items: center; }
-.mv-dot, .mv-cell.sel .mv-dot, .pw-day.sel .mv-dot { width: 6px; height: 6px; background: var(--c, var(--muted)); }
-.mv-dot-more { font-size: 10px; line-height: 6px; color: var(--muted); font-weight: 600; }
+.mv-dots { gap: 3px; }
+.mv-dot, .mv-cell.sel .mv-dot, .pw-day.sel .mv-dot, .mv-compact:not(.mv-phone) .mv-dot, .pw-day .mv-dot { width: 5px; height: 5px; background: var(--c, var(--muted)); }
 @media (max-width: 360px) { .mv-phone .mv-dot { width: 5px; height: 5px; } }
 
 /* list / agenda: flat cards with the same 3px colour edge as the blocks */
@@ -667,6 +672,7 @@
 .ag-row time { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .ag-row time small { font-size: 12px; opacity: 1; color: color-mix(in srgb, var(--muted) 80%, transparent); }
 @media (min-width: 900px) { .ag { max-width: 820px; } }
+@container calx (min-width: 1000px) { .ag { width: 100%; max-width: 880px; margin-inline: auto; } }
 @media (max-width: 359px) {
   .ag-day { grid-template-columns: 44px minmax(0, 1fr); }
   .ag-day h3 small { display: none; }
@@ -685,6 +691,31 @@
 /* quick add */
 .qa-sheet .hint, .qa .hint { font-size: 13px; }
 @media (min-width: 1900px) { .sheet.qa-sheet { width: min(520px, 92vw); } }
+
+/* =====================================================================
+   r1: narrow columns wrap at words, quieter "+n more", list date gutter, small-phone month
+   ===================================================================== */
+/* all-day pills in columns under ~130px: up to two lines, broken at words only */
+.tg-tight .tg-adcell .chip-ev, .tg-slim .tg-adcell .chip-ev { height: auto; min-height: 24px; padding: 3px 7px; border-radius: 8px; align-items: flex-start; font: 500 12px/16px var(--sans); }
+.tg-tight .tg-adcell .chip-ev span, .tg-slim .tg-adcell .chip-ev span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal;
+  overflow-wrap: normal; word-break: normal; hyphens: none; }
+.tg-tight .tg-adcell .chip-ev time, .tg-slim .tg-adcell .chip-ev time { display: none; }
+@media (pointer: coarse) { .tg-tight .tg-adcell .chip-ev, .tg-slim .tg-adcell .chip-ev { height: auto; min-height: 40px; line-height: 16px; align-items: center; } }
+/* "+2 more" in the all-day row: readable, a full target on touch */
+.tg-adcell .more-link { font-size: 13px; color: color-mix(in srgb, var(--ink) 75%, transparent); font-family: var(--sans); }
+.tg-adcell .more-link:hover { color: var(--ink); }
+/* timed titles in tight columns: wrap at words only, up to the lines that fit (--lc) */
+.tg-tight .ev:not(.short) b, .tg-slim .ev:not(.short) b { overflow-wrap: normal; word-break: normal; }
+/* tasks to plan (rail and drawer): titles read left-aligned next to their checkbox */
+.side-in .tp-item .tp-open.linklike { align-items: flex-start; text-align: left; justify-content: center; }
+.side-in .tp-item { align-items: center; }
+/* list: the date gutter is the number over one "Fri Dec" line */
+.ag-day h3 span { flex-direction: row; gap: 3px; white-space: nowrap; }
+@media (max-width: 359px) {
+  .ag-day h3 b { font-size: 18px; }
+  .mv-phone .mv-grid { grid-template-rows: 20px repeat(6, 38px); }
+  .mv-phone .mv-row, .mv-phone .mv-cell { min-height: 38px; height: 38px; }
+}
 
 /* touch screens: a finger on the grid or on an event scrolls the page; holding still for a moment picks an event up (Calendar.tsx HOLD_MS) */
 @media (pointer: coarse) {

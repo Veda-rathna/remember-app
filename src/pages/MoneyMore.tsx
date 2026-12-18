@@ -224,7 +224,7 @@ export function GoalsView({ adding, setAdding }: { adding: boolean; setAdding: (
                     {i.late && <span className="cap warn-text">Behind: at this pace you reach it on {nice(i.eta!, true)}</span>}
                   </span>
                 </button>
-                <div className="toolbar"><button className="btn primary sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><MoreMenu label={`More for ${g.name}`} items={[{ label: 'Take out', icon: 'minus', onClick: () => setDep({ g, out: true }) }]} /></div>
+                <div className="toolbar"><button className="btn ghost sm" onClick={() => setDep({ g })}><LineIcon name="plus" size={16} /> Add money</button><MoreMenu label={`More for ${g.name}`} items={[{ label: 'Take out', icon: 'minus', onClick: () => setDep({ g, out: true }) }]} /></div>
               </div>
             )
           })}

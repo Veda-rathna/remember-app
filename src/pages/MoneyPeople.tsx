@@ -606,7 +606,8 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
         <Empty place="money-groups" text={'Going on a trip or sharing a flat? Make a group, add your friends and type each expense as it happens. Remember works out who owes whom. A "Just me" group keeps your own spending for one thing together.'} action={{ onClick: () => setAdding(true) }} />
       ) : (
         <>
-          {live.length > 0 ? <div className="group-grid">{live.map(card)}</div> : <p className="muted">No open groups.</p>}
+          <p className="muted small group-explain">Split costs for trips and shared homes. Settle up when you are back.</p>
+          {live.length > 0 ? <div className="group-grid">{live.map(card)}<button className="group-new" onClick={() => setAdding(true)}><LineIcon name="plus" size={18} />New group</button></div> : <p className="muted">No open groups.</p>}
           {done.length > 0 && <button className="linklike link small more-link" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>}
           {showDone && <div className="group-grid">{done.map(card)}</div>}
         </>

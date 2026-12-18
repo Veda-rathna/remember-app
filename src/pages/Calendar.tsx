@@ -156,8 +156,8 @@ export default function CalendarPage() {
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const mainW = useMainWidth()
   const wide1500 = useWide(1500)
-  // the calendar's own left rail only when the calendar area itself is 1500px or wider
-  const wide = mainW ? mainW >= 1500 : wide1500
+  // the calendar's own left rail (mini month, tasks to plan, workload) whenever the calendar area is 1400px or wider
+  const wide = mainW ? mainW >= 1400 : wide1500
   const phone = !useWide(700)
   // tablets: the event search lives inside the filter menu, so only one magnifier shows in the header
   const foldSearch = !phone && !useWide(900)
@@ -573,8 +573,11 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                   {shown.map(({ ev, col, cols, extra }) => {
                     const dragging = drag?.moved && (drag.taskId ?? drag.habitId) === ev.refId && (drag.fromDate === ev.date || !!drag.habitId)
                     const h = Math.max(minH, (ev.end! - ev.start!) * ppm - 2)
+                    // narrow columns: a block under 56px gives the time line to the title, so "Team stand-up" wraps at the word
+                    // instead of being cut (its place on the grid already shows the time)
+                    const showTime = h >= 36 && !(tight && h < 56)
                     // title lines that fit above the time line (16px each, 8px padding, 15px time)
-                    const lines = clamp(Math.floor((h - 8 - (h >= 36 ? 15 : 0)) / 16), 1, 3)
+                    const lines = clamp(Math.floor((h - 8 - (showTime ? 15 : 0)) / 16), 1, 3)
                     return (
                       <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${h < 36 ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
                         style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * var(--lw) / ${cols})`, width: `calc(var(--lw) / ${cols} - 2px)`, ['--c' as string]: ev.color, ['--lc' as string]: lines } as CSSProperties}
@@ -584,7 +587,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                           {h < 36 && <span className="ev-t">{labelTime(ev.start!)}</span>}
 </div>
                         {extra > 0 && <em className="ev-n" aria-hidden>+{extra}</em>}
-                        {h >= 36 && <span className="ev-time">{tight || h < 48 ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
+                        {showTime && <span className="ev-time">{tight || h < 48 ? labelTime(ev.start!) : `${labelTime(ev.start!)} – ${labelTime(ev.end!)}`}</span>}
                         {movable(ev) && <i className="ev-resize" onPointerDown={(e) => onEventDown(e, ev, true)} aria-hidden />}
                       </div>
                     )
@@ -637,7 +640,7 @@ const movable = (ev: CalEvent) => (ev.kind === 'task' || ev.kind === 'habit') &&
 
 function Chip({ ev, onOpen, onDown, compact }: { ev: CalEvent; onOpen: (e: CalEvent) => void; onDown?: (e: RPointerEvent, ev: CalEvent) => void; compact?: boolean }) {
   return (
-    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${movable(ev) ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
+    <button data-ev className={`chip-ev ${ev.done ? 'done' : ''} ev-${ev.status} ${compact ? 'compact' : ''} ${isTimed(ev) ? 'timed' : 'allday'} ${movable(ev) ? 'movable' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties}
       onPointerDown={onDown ? (e) => onDown(e, ev) : undefined} onClick={(e) => { e.stopPropagation(); onOpen(ev) }} title={ev.title}>
       {isTimed(ev) && <time>{compact ? shortTime(ev.start!) : labelTime(ev.start!).replace(':00', '')}</time>}<span>{ev.title}</span>
     </button>
@@ -657,11 +660,11 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   const month = cursor.slice(0, 7)
   const rows = 6
   const cellH = size.h ? (size.h - 26) / rows : 90
-  // 19px slots (18px chip + 1px gap) under the 24px day-number row: up to 4 chips in cells 105px and taller
-  // (3 in 85px+, else 2), then "+n more", and never more than fits, so nothing spills past the cell.
-  const maxChips = cellH >= 105 ? 4 : cellH >= 85 ? 3 : 2
-  const slots = Math.max(0, Math.floor((cellH - 26) / 19))
-  const fitFor = (n: number) => (n <= Math.min(maxChips, slots) ? n : Math.max(0, Math.min(maxChips, slots - 1)))
+  // fixed 24px slots (22px chip + 2px gap) under the day-number row: at most 3 chips, then "+n more" in the next
+  // slot, and never more than fits, so nothing spills past the cell bottom.
+  const SLOT = 24
+  const slots = Math.max(0, Math.floor((cellH - 30) / SLOT))
+  const fitFor = (n: number) => (n <= Math.min(3, slots) ? n : Math.max(0, Math.min(3, slots - 1)))
   // tablets: up to 2 text lines (17px) in a cell when there is room, phones: dots only
     const sel = byDay.get(selDay) ?? []
   // tablets: under 1100px the grid takes the full width; the day list sits below it only on tall screens,
@@ -712,12 +715,11 @@ function MonthView({ days, cursor, refDate, byDay, phone, compact, selDay, setSe
   )
 }
 
-/** Up to three dots in the events' own colours, then a small "+". */
+/** Up to three small dots in the events' own colours (the day list below says how many). */
 function Dots({ list }: { list: CalEvent[] }) {
   return (
     <span className="mv-dots" aria-hidden>
       {list.slice(0, 3).map((ev) => <span key={ev.key} className={`mv-dot ${ev.done ? 'done' : ''}`} style={{ ['--c' as string]: ev.color } as CSSProperties} />)}
-      {list.length > 3 && <span className="mv-dot-more">+</span>}
     </span>
   )
 }

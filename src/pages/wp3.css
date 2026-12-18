@@ -206,3 +206,10 @@
 .page .goal-grid .goal-nums { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .page .goal-grid .goal-nums .muted { white-space: nowrap; }
 .page .goal .ring-val { stroke: var(--accent); }
+
+/* r1 WP-C */
+.stat-n, .stat .stat-n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.home-summary-link { min-height: 40px; display: inline-flex; align-items: center; }
+@media (min-width: 1440px) { .budget-row, .home-budgets .bar-row { max-width: 560px; } }
+.page .bar-row { grid-template-columns: minmax(80px, 140px) minmax(80px, 1fr) auto; }
+.page .goal-list, .page .nw-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }

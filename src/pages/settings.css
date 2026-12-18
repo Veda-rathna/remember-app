@@ -33,7 +33,7 @@
 .settings-page .st-card > .st-sub { border-top: none; }
 .settings-page .st-sub .st-label { color: var(--muted); font-weight: 400; }
 /* narrow phones: every wide control drops under its text, left aligned */
-@media (max-width: 479px) {
+@media (max-width: 399px) {
   .settings-page .st-wide .st-ctl { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
   .settings-page .st-wide .st-ctl > :is(.fld:not(.num), .sel, input) { width: 176px; max-width: 100%; }
   .settings-page .st-sub { flex-wrap: nowrap; }
@@ -130,3 +130,8 @@
   .settings-page .st-area > input { flex: 0 1 400px; }
   .settings-page .st-add > input { flex: 0 1 400px; }
 }
+
+/* r1 WP-C */
+@media (min-width: 900px) { .settings-page { max-width: 760px; } }
+.settings-page .st-desc { font-size: 13px; }
+@media (pointer: coarse) { .settings-page .day-btn, .settings-page .dow button, .settings-page .chip-row .seg-btn { min-width: 40px; min-height: 40px; } }
