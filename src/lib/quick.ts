@@ -211,8 +211,8 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
   // received money, not income: "Dad sent me 5000", "got 2000 from Amma", "refund 1999 from Amazon"
   const family = lower.find((w) => FAMILY_WORDS.includes(w))
   const recType: ReceivedKind | undefined = /\brefund/i.test(original) ? 'refund' : /\bcash\s*back/i.test(original) ? 'cashback' : /\breimburs/i.test(original) ? 'reimbursed'
-    : /\bgift/i.test(original) ? 'gift' : family && (incomeWord || /\b(sent|gave|given|transferred|gpay|gpayed)\b/i.test(original)) ? 'family'
-    : /\b(sent|gave|transferred)\s+me\b/i.test(original) ? 'other' : undefined
+    : /\bgift/i.test(original) ? 'gift' : family && (incomeWord || /\b(sent|gave|given|transferred|gpay|gpayed)\b/i.test(original)) ? 'onetime'
+    : /\b(sent|gave|transferred)\s+me\b|\bone[\s-]?time\b/i.test(original) ? 'onetime' : undefined
   let kind: Kind
   let confidence: 'high' | 'low' = 'high'
   let alternatives: Kind[] | undefined
@@ -264,7 +264,7 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
       return { kind, ...base, amount: amount ?? 0, date: date && date <= ref ? date : ref, name }
     }
     case 'received': {
-      const type = recType ?? (family ? 'family' : 'other')
+      const type = recType ?? 'onetime'
       let from: string | undefined
       const fm = rest.match(/\bfrom\s+([A-Za-z][\w.&'-]*(?:\s+[A-Z][\w.&'-]*)?)/)
       if (fm && !FAMILY_WORDS.includes(fm[1].toLowerCase()) && !/^(my|the|a)$/i.test(fm[1])) from = fm[1]
@@ -272,7 +272,7 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
       else if (!from) { const sm = rest.match(/^([A-Za-z][\w.'-]*)\s+(?:sent|gave|transferred)\b/i); if (sm) from = cap(sm[1]) }
       let note = ` ${rest} `
       if (from) note = note.replace(new RegExp(`\\s(?:from\\s+)?(?:my\\s+)?${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), ' ')
-      note = note.replace(/\b(sent|gave|given|transferred|got|received|credited|me|my|from|money|rs|rupees|cash\s*back|cashback|refunded|refund|reimbursed|reimbursement|gifted|gift)\b/gi, ' ')
+      note = note.replace(/\b(sent|gave|given|transferred|got|received|credited|me|my|from|money|rs|rupees|cash\s*back|cashback|refunded|refund|one[\s-]?time|reimbursed|reimbursement|gifted|gift)\b/gi, ' ')
       return { kind, ...base, amount: amount ?? 0, date: date && date <= ref ? date : ref, type, ...(from ? { from } : {}), note: tidy(note) }
     }
     default: {
@@ -325,9 +325,9 @@ export function summarize(p: Parsed): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-const RECEIVED_NAME: Record<ReceivedKind, string> = { gift: 'Gift', family: 'From family', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Received money' }
+const RECEIVED_NAME: Record<ReceivedKind, string> = { onetime: 'One-time money', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed' }
 /** "From Dad", "Refund from Amazon", "Gift". */
 export function receivedName(p: { type: ReceivedKind; from?: string }): string {
   if (!p.from) return RECEIVED_NAME[p.type]
-  return p.type === 'family' || p.type === 'other' ? `From ${p.from}` : `${RECEIVED_NAME[p.type]} from ${p.from}`
+  return p.type === 'onetime' ? `From ${p.from}` : `${RECEIVED_NAME[p.type]} from ${p.from}`
 }

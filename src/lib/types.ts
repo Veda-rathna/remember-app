@@ -251,8 +251,8 @@ export interface IncomeSource {
   createdAt: string
 }
 
-/** Money that came in but is not earnings: a gift, a refund, cashback, money from family, an office reimbursement. Kept apart from income. */
-export type ReceivedKind = 'gift' | 'family' | 'refund' | 'cashback' | 'reimbursed' | 'other'
+/** One-time money that came in from anyone and does not repeat (not a salary): kept apart from income. */
+export type ReceivedKind = 'onetime' | 'gift' | 'refund' | 'cashback' | 'reimbursed'
 export interface ReceivedMoney {
   id: string
   date: string

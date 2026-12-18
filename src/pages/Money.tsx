@@ -135,16 +135,16 @@ const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 
 
 /* ---------- Received money (not income) ---------- */
 
-export const RECEIVED_LABEL: Record<ReceivedKind, string> = { family: 'From family', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Other' }
-const RECEIVED_ICON: Record<ReceivedKind, LineName> = { gift: 'gift', family: 'users', refund: 'undo', cashback: 'card', reimbursed: 'receipt', other: 'plus' }
-const RECEIVED_FROM_HINT: Record<ReceivedKind, string> = { gift: 'e.g. Uncle, friends', family: 'e.g. Dad, Amma, brother', refund: 'e.g. Amazon, IRCTC', cashback: 'e.g. Credit card, Paytm', reimbursed: 'e.g. Office', other: 'Who gave it' }
+export const RECEIVED_LABEL: Record<ReceivedKind, string> = { onetime: 'One-time', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed' }
+const RECEIVED_ICON: Record<ReceivedKind, LineName> = { onetime: 'income', gift: 'gift', refund: 'undo', cashback: 'card', reimbursed: 'receipt' }
+const RECEIVED_FROM_HINT: Record<ReceivedKind, string> = { onetime: 'Anyone, e.g. Dad, a friend, a client', gift: 'e.g. Uncle, friends', refund: 'e.g. Amazon, IRCTC', cashback: 'e.g. Credit card, Paytm', reimbursed: 'e.g. Office' }
 
 /** "Gift from Uncle", "From Amma", "Refund from Amazon", or just the kind. */
-export const receivedTitle = (r: ReceivedMoney) => (!r.from ? RECEIVED_LABEL[r.kind] : r.kind === 'family' || r.kind === 'other' ? `From ${r.from}` : `${RECEIVED_LABEL[r.kind]} from ${r.from}`)
+export const receivedTitle = (r: ReceivedMoney) => (!r.from ? (r.kind === 'onetime' ? 'One-time money' : RECEIVED_LABEL[r.kind] ?? 'Received money') : r.kind === 'onetime' || !RECEIVED_LABEL[r.kind] ? `From ${r.from}` : `${RECEIVED_LABEL[r.kind]} from ${r.from}`)
 
 export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney; onClose: () => void; initial?: Partial<ReceivedMoney> }) {
   const { state, update, toast } = useApp()
-  const [r, setR] = useState<ReceivedMoney>(item ?? { id: uid(), date: today(), amount: 0, kind: 'family', createdAt: today(), ...initial })
+  const [r, setR] = useState<ReceivedMoney>(item ?? { id: uid(), date: today(), amount: 0, kind: 'onetime', createdAt: today(), ...initial })
   const set = (p: Partial<ReceivedMoney>) => setR((x) => ({ ...x, ...p }))
   return (
     <Modal title={item ? 'Edit received money' : 'Add received money'} onClose={onClose}
@@ -160,9 +160,9 @@ export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney;
           update((d) => { d.received ??= []; const k = d.received.findIndex((x) => x.id === out.id); if (k >= 0) d.received[k] = out; else d.received.unshift(out) })
           toast(item ? 'Saved' : 'Received money added'); onClose()
         }}>Save</button></>}>
-      <p className="muted small">For one-time money that is not income, like Dad sending you money, a gift, a refund or cashback. It does not change your income or savings rate.</p>
+      <p className="muted small">For money you got one time, from anyone, that does not repeat. It is kept apart from your regular income and does not change your savings rate.</p>
       <Field label="Amount"><AmountInput big currency={state.settings.currency} value={r.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
-      <Field label="What kind">
+      <Field label="Type (optional)">
         <div className="seg">
           {(Object.keys(RECEIVED_LABEL) as ReceivedKind[]).map((k) => (
             <button key={k} aria-pressed={r.kind === k} className={r.kind === k ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ kind: k })}><IconText name={RECEIVED_ICON[k]} size={16}>{RECEIVED_LABEL[k]}</IconText></button>
@@ -173,7 +173,7 @@ export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney;
         <Field label="From"><input value={r.from ?? ''} onChange={(e) => set({ from: e.target.value })} placeholder={RECEIVED_FROM_HINT[r.kind]} /></Field>
         <Field label="Date"><DateInput past value={r.date} onChange={(v) => v && set({ date: v })} /></Field>
       </div>
-      <Field label="Note"><input value={r.note ?? ''} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. For college fees, birthday" /></Field>
+      <Field label="Note"><input value={r.note ?? ''} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. For college fees, sold old bike" /></Field>
     </Modal>
   )
 }

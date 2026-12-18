@@ -66,7 +66,7 @@ export function sheets(st: State, range?: Range, ref = today()): Sheet[] {
     .sort((a, b) => (a.date < b.date ? 1 : -1))
   add('Income', [col('date', 'Date', 'date', 13), col('source', 'Source', 'string', 26), col('type', 'Type', 'string', 12), col('amount', 'Amount', 'money', 12)], receipts)
 
-  const kindWord = { gift: 'Gift', family: 'From family', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Other' }
+  const kindWord = { onetime: 'One-time', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed' }
   add('Received', [col('date', 'Date', 'date', 13), col('kind', 'Kind', 'string', 14), col('from', 'From', 'string', 22), col('amount', 'Amount', 'money', 12), col('note', 'Note', 'string', 30)],
     (st.received ?? []).filter((x) => inR(x.date, range)).sort((a, b) => (a.date < b.date ? 1 : -1))
       .map((x) => ({ date: x.date, kind: kindWord[x.kind] ?? x.kind, from: x.from ?? '', amount: x.amount, note: x.note ?? '' })))

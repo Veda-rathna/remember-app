@@ -16,7 +16,7 @@ const TaskForm = named(() => import('./pages/Tasks'), 'TaskForm')
 const ExpenseForm = named(() => import('./pages/Money'), 'ExpenseForm')
 const IncomeForm = named(() => import('./pages/Money'), 'IncomeForm')
 const ReceivedForm = named(() => import('./pages/Money'), 'ReceivedForm')
-const RECEIVED_TYPES: [ReceivedKind, string][] = [['family', 'From family'], ['gift', 'Gift'], ['refund', 'Refund'], ['cashback', 'Cashback'], ['reimbursed', 'Reimbursed'], ['other', 'Other']]
+const RECEIVED_TYPES: [ReceivedKind, string][] = [['onetime', 'One-time'], ['gift', 'Gift'], ['refund', 'Refund'], ['cashback', 'Cashback'], ['reimbursed', 'Reimbursed']]
 const HabitForm = named(() => import('./pages/Track'), 'HabitForm')
 
 const KIND_ICON: Record<Kind, LineName> = { bill: 'repeat', habit: 'flame', expense: 'receipt', income: 'income', received: 'gift', task: 'tasks' }
@@ -150,13 +150,13 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
               <Field label="Date"><DateInput past value={p.date} onChange={(v) => v && set({ date: v })} /></Field>
             </>}
             {p.kind === 'received' && <>
-              <Field label="From"><input value={p.from ?? ''} placeholder="e.g. Dad" onChange={(e) => set({ from: e.target.value })} /></Field>
+              <Field label="From"><input value={p.from ?? ''} placeholder="Anyone" onChange={(e) => set({ from: e.target.value })} /></Field>
               <Field label="Amount"><AmountInput currency={cur} value={p.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
               <Field label="Kind"><Select value={p.type} onChange={(e) => set({ type: e.target.value as ReceivedKind })}>{RECEIVED_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
               <Field label="Date"><DateInput past value={p.date} onChange={(v) => v && set({ date: v })} /></Field>
             </>}
           </div>
-          {p.kind === 'received' && <p className="muted small quick-repeat">Kept apart from income</p>}
+          {p.kind === 'received' && <p className="muted small quick-repeat">One-time, kept apart from regular income</p>}
           {(p.kind === 'bill' || p.kind === 'task' || p.kind === 'habit') && (
             <p className="muted small quick-repeat">
               Repeat: {p.kind === 'habit' ? describeRepeat(undefined, p.days ?? [0, 1, 2, 3, 4, 5, 6]) : describeRepeat(p.recurrence)}
