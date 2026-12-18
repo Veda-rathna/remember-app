@@ -32,7 +32,7 @@ export const POST = handle(async (req) => {
     return json(200, { ok: true })
   }
   if (a === 'test') {
-    const sent = await pushToUser(q, userId, { title: 'Remember', body: 'Notifications are working on this device.', url: '/?tab=more', tag: 'test' })
+    const sent = await pushToUser(q, userId, { title: 'Lifora', body: 'Notifications are working on this device.', url: '/?tab=more', tag: 'test' })
     return json(200, { sent })
   }
   throw new HttpError(404, 'Not found')

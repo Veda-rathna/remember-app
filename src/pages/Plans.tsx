@@ -184,7 +184,7 @@ export function ImportPlan({ onClose }: { onClose: () => void }) {
         {err && <p className="neg">{err}</p>}
         <div className="grid2">
           <button className="btn ghost" onClick={async () => toast((await copy(AI_PROMPT)) ? 'Prompt copied. Paste it into ChatGPT or Claude.' : 'Could not copy. Select the text below instead.')}><IconText name="copy">Copy prompt for ChatGPT / Claude</IconText></button>
-          <button className="btn ghost" onClick={() => download('remember-plan-template.csv', TEMPLATE_CSV)}><IconText name="download">Download template CSV</IconText></button>
+          <button className="btn ghost" onClick={() => download('lifora-plan-template.csv', TEMPLATE_CSV)}><IconText name="download">Download template CSV</IconText></button>
         </div>
         <details className="prompt-box"><summary>See the prompt</summary><pre>{AI_PROMPT}</pre></details>
         <Field label="Or paste CSV text" hint="Paste what the AI replied, including the header row.">

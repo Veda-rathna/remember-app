@@ -37,8 +37,8 @@ export default function Guide({ onClose }: { onClose: () => void }) {
           <div className="guide-body" key={step}>
             {step === 0 && (
               <>
-                <h2>Welcome to Remember</h2>
-                <p>Tasks, bills, habits, money and renewals in one place. Remember reminds you before things are due.</p>
+                <h2>Welcome to Lifora</h2>
+                <p>Tasks, bills, habits, money and renewals in one place. Lifora reminds you before things are due.</p>
                 <div className="guide-actions">
                   {isEmptyAccount(state) && <button className="btn ghost" onClick={trySample}>Try with sample data</button>}
                   <button className="btn primary" onClick={() => go(1)}>Start fresh</button>
@@ -104,7 +104,7 @@ function Reminders() {
     if (Notification.permission === 'default' && !(await ask({
       title: 'Turn on alerts for this device?',
       body: <>
-        <p>Remember sends reminders, the morning brief and bill alerts, even when the app is closed.</p>
+        <p>Lifora sends reminders, the morning brief and bill alerts, even when the app is closed.</p>
         <p>Next, your browser shows its own small box asking to allow notifications for this site. Choose <b>Allow</b>. This is asked only once.</p>
       </>,
       ok: 'Continue',
@@ -118,18 +118,18 @@ function Reminders() {
   return (
     <>
       <h2>Get reminders</h2>
-      <p>Remember can nudge you on this device before a bill, renewal or task is due, even when the app is closed.</p>
+      <p>Lifora can nudge you on this device before a bill, renewal or task is due, even when the app is closed.</p>
       <div className="guide-actions">
         {push === 'on' ? <span className="muted">Reminders are on for this device.</span>
           : pushSupported() ? <button className="btn primary" disabled={push === 'busy' || push === 'denied'} onClick={turnOn}><LineIcon name="bell" size={18} /> Turn on reminders</button>
-            : <span className="muted">{isIOS() ? 'On iPhone: tap Share, then Add to Home Screen, open Remember from there, and turn reminders on in Settings.' : 'This browser cannot send reminders.'}</span>}
+            : <span className="muted">{isIOS() ? 'On iPhone: tap Share, then Add to Home Screen, open Lifora from there, and turn reminders on in Settings.' : 'This browser cannot send reminders.'}</span>}
         {push === 'denied' && <span className="muted">Blocked in the browser. Allow notifications for this site in the browser settings.</span>}
       </div>
       {isAndroid() && !isIOS() && (
         <div className="guide-install">
-          <p>Install Remember on your home screen, then long-press its icon for quick actions like Add expense.</p>
+          <p>Install Lifora on your home screen, then long-press its icon for quick actions like Add expense.</p>
           {isInstalled() ? <span className="muted">Installed on this device.</span> : canInstall() && <button className="btn ghost" onClick={async () => {
-            if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
+            if (await ask({ title: 'Install Lifora on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
       )}

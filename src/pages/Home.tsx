@@ -385,7 +385,7 @@ export default function Home() {
       <section className="home-quick enter" style={stagger(1)} aria-label="Quick add"><LazyQuickAdd compact /></section>
 
       <Shelf title="Today" count={todayList.length} grid rows={rows} action={<>{inbox > 0 && <button className="linklike shelf-link muted-link" onClick={() => go('tasks', 'inbox')}>{inbox} to sort</button>}<button className="linklike shelf-link" onClick={() => go('tasks')}>All tasks</button></>}
-        empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}>
+        empty={todayList.length ? undefined : <Empty place="home-today" action={{ onClick: () => window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'task' })) }} />}>
         {(phone ? todayList.slice(0, 4) : todayList).map((i, k) => <ItemRow key={i.key} item={i} compact first={k < rows} />)}
       </Shelf>
 

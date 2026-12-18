@@ -35,7 +35,7 @@ export const GET = handle(async (req) => {
     const userId = await requireUser(req).catch(() => null)
     if (!cfg || !st || st.e < Date.now() || st.u !== userId) return redirect('/?tab=settings&google=failed')
     if (url.searchParams.get('error') || !url.searchParams.get('code')) return redirect('/?tab=settings&google=cancelled')
-    const r = await (globalThis.__rememberFetch ?? fetch)('https://oauth2.googleapis.com/token', {
+    const r = await (globalThis.__liforaFetch ?? fetch)('https://oauth2.googleapis.com/token', {
       method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ code: url.searchParams.get('code')!, client_id: cfg.id, client_secret: cfg.secret, redirect_uri: `${origin(req)}/api/google/callback`, grant_type: 'authorization_code' }),
     })
@@ -85,7 +85,7 @@ export const POST = handle(async (req) => {
   }
   if (a === 'disconnect') {
     const rows = await q(`select refresh_token from google_accounts where user_id = $1`, [userId])
-    if (rows.length) await (globalThis.__rememberFetch ?? fetch)(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(String(rows[0].refresh_token))}`, { method: 'POST' }).catch(() => {})
+    if (rows.length) await (globalThis.__liforaFetch ?? fetch)(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(String(rows[0].refresh_token))}`, { method: 'POST' }).catch(() => {})
     await q(`delete from google_accounts where user_id = $1`, [userId])
     await q(`delete from gcal_links where user_id = $1`, [userId])
     return json(200, { ok: true })

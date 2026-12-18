@@ -32,7 +32,7 @@ export default function Login({ onSignedIn }: { onSignedIn: (u: User) => void })
   return (
     <main className="auth-wrap">
       <form className="auth-card" onSubmit={submit} noValidate>
-        <h1 className="auth-brand"><LineIcon name="logo" size={34} /> Remember</h1>
+        <h1 className="auth-brand"><LineIcon name="logo" size={34} /> Lifora</h1>
         <p className="auth-tag">Bills, tasks, assets and money, in one place.</p>
         <div className="tabs auth-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'tab on' : 'tab'} onClick={() => switchTo('login')}>Sign in</button>

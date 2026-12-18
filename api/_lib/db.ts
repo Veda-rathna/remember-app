@@ -1,11 +1,11 @@
 // Database access for the API. Production: Neon serverless Postgres over HTTP (DATABASE_URL).
-// Local dev and tests inject an in-process Postgres (PGlite) through globalThis.__rememberQuery.
+// Local dev and tests inject an in-process Postgres (PGlite) through globalThis.__liforaQuery.
 export type Row = Record<string, unknown>
 export type Query = (text: string, params?: unknown[]) => Promise<Row[]>
 
 declare global {
   // eslint-disable-next-line no-var
-  var __rememberQuery: Query | undefined
+  var __liforaQuery: Query | undefined
 }
 
 let prod: Query | undefined
@@ -75,7 +75,7 @@ const SCHEMA = [
      created_at timestamptz not null default now()
    )`,
   `create index if not exists attachments_user on attachments (user_id)`,
-  // Google sync safety: separate "Remember" calendar, review before the first sync, pause, undo.
+  // Google sync safety: separate "Lifora" calendar, review before the first sync, pause, undo.
   // Existing connections start in 'review' so nothing syncs again until the person checks it.
   `alter table google_accounts add column if not exists app_calendar text not null default ''`,
   `alter table google_accounts add column if not exists mode text not null default 'review'`,
@@ -94,7 +94,7 @@ const SCHEMA = [
 ]
 
 async function connect(): Promise<Query> {
-  if (globalThis.__rememberQuery) return globalThis.__rememberQuery
+  if (globalThis.__liforaQuery) return globalThis.__liforaQuery
   if (!prod) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL
     if (!url) throw new Error('DATABASE_URL is not set. Connect a Neon database to this Vercel project.')

@@ -41,7 +41,7 @@ export function BillsView({ onEditSub }: { onEditSub: (id: string) => void }) {
         <div className="stat"><span className="stat-label">Pay yourself</span><span className="stat-n">{list.length - auto.length}</span><span className="cap">need you to pay</span></div>
       </div>
       <p className="hint bills-hint">Autopay bills are recorded as paid on their date.</p>
-      {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'sub' })) }} /> : (
+      {list.length === 0 ? <Empty place="money-bills" action={{ onClick: () => window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'sub' })) }} /> : (
         <ul className="list">
           {list.map((b, k) => {
             const late = !!b.next && b.next < ref

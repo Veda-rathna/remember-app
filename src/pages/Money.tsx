@@ -333,7 +333,7 @@ function SuggestBudgets({ onClose }: { onClose: () => void }) {
           update((d) => { for (const r of picked) d.budgets.push({ id: uid(), name: r.name, categoryId: r.categoryId, amount: amt[r.categoryId], period: 'month', createdAt: today() }) })
           toast(`${picked.length} budget${picked.length > 1 ? 's' : ''} created`); onClose()
         }}>Create {picked.length} {picked.length === 1 ? 'budget' : 'budgets'}</button>}</>}>
-      {fullMonths < 1 ? <p className="muted">Add expenses for a month first, then Remember can suggest budgets.</p>
+      {fullMonths < 1 ? <p className="muted">Add expenses for a month first, then Lifora can suggest budgets.</p>
         : !rows.length ? <p className="muted">No category has enough spending to suggest a budget yet.</p>
         : <>
           <p className="hint">Based on your average over the last {fullMonths} full {fullMonths === 1 ? 'month' : 'months'}. Change any amount before you create them.</p>

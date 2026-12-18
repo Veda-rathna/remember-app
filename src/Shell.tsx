@@ -47,7 +47,7 @@ export function SideNav({ tab, onPrefetch }: { tab: Tab; onPrefetch: (t: Tab) =>
       <div className="side-brand">
         <button className="side-menu" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'}><MenuIcon /></button>
-        <span className="side-name"><LineIcon name="logo" size={20} /><span>Remember</span></span>
+        <span className="side-name"><LineIcon name="logo" size={20} /><span>Lifora</span></span>
       </div>
       <button className="side-item" onClick={() => open?.({ kind: 'search' })} {...tip('Search (Ctrl K)')}><LineIcon name="search" size={20} /><span className="side-text">Search</span><kbd>Ctrl K</kbd></button>
       <div className="side-group">

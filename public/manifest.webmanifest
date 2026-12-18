@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Remember",
-  "short_name": "Remember",
+  "name": "Lifora",
+  "short_name": "Lifora",
   "description": "Tasks, bills, habits, money and reminders in one place.",
   "start_url": "/?source=pwa",
   "scope": "/",
@@ -30,6 +30,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

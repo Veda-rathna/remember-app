@@ -1,4 +1,4 @@
-/* Remember service worker: opens instantly and works offline (app shell cached ahead),
+/* Lifora service worker: opens instantly and works offline (app shell cached ahead),
    and shows push notifications sent by the server. Built into dist/sw.js by vite.config.ts. */
 const VERSION = '__VERSION__'
 const PRECACHE = __PRECACHE__
@@ -42,8 +42,8 @@ self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.ski
 
 self.addEventListener('push', (e) => {
   let d = {}
-  try { d = e.data ? e.data.json() : {} } catch { d = { title: 'Remember', body: e.data ? e.data.text() : '' } }
-  e.waitUntil(self.registration.showNotification(d.title || 'Remember', {
+  try { d = e.data ? e.data.json() : {} } catch { d = { title: 'Lifora', body: e.data ? e.data.text() : '' } }
+  e.waitUntil(self.registration.showNotification(d.title || 'Lifora', {
     body: d.body || '', tag: d.tag, renotify: !!d.tag, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/' },
   }))
 })

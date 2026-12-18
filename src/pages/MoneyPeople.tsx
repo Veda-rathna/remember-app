@@ -603,7 +603,7 @@ export function GroupsView({ adding, setAdding, openId, setOpenId }: { adding: b
   return (
     <>
       {groups.length === 0 ? (
-        <Empty place="money-groups" text={'Going on a trip or sharing a flat? Make a group, add your friends and type each expense as it happens. Remember works out who owes whom. A "Just me" group keeps your own spending for one thing together.'} action={{ onClick: () => setAdding(true) }} />
+        <Empty place="money-groups" text={'Going on a trip or sharing a flat? Make a group, add your friends and type each expense as it happens. Lifora works out who owes whom. A "Just me" group keeps your own spending for one thing together.'} action={{ onClick: () => setAdding(true) }} />
       ) : (
         <>
           <p className="muted small group-explain">Split costs for trips and shared homes. Settle up when you are back.</p>

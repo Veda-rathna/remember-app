@@ -45,7 +45,7 @@ export function NotifySettings() {
     if (Notification.permission === 'default' && !(await ask({
       title: 'Turn on alerts for this device?',
       body: <>
-        <p>Remember sends reminders, the morning brief and bill alerts, even when the app is closed.</p>
+        <p>Lifora sends reminders, the morning brief and bill alerts, even when the app is closed.</p>
         <p>Next, your browser shows its own small box asking to allow notifications for this site. Choose <b>Allow</b>. This is asked only once.</p>
       </>,
       ok: 'Continue',
@@ -65,7 +65,7 @@ export function NotifySettings() {
       <SHead>Notifications</SHead>
       <div className="card st-card">
         <SRow label="Alerts on this device" className="st-btns"
-          desc={push === 'on' ? 'On, even when Remember is closed' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add Remember to your Home Screen first' : 'Not supported in this browser') : 'Off'}>
+          desc={push === 'on' ? 'On, even when Lifora is closed' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add Lifora to your Home Screen first' : 'Not supported in this browser') : 'Off'}>
           {push === 'on' ? <><button className="btn ghost sm" onClick={test}>Send test</button><button className="btn ghost sm" onClick={turnOff}>Turn off</button></>
             : push === 'denied' ? <button className="btn ghost sm" onClick={() => void tell('Allow notifications', 'Open this site\'s settings in your browser (the icon beside the address), set Notifications to Allow, then come back and turn alerts on.')}>How to allow</button>
             : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported'} onClick={turnOn}>Turn on</button>}
@@ -118,7 +118,7 @@ function PreviewDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
     try {
       const r = await api.googleStart(pv.toGoogle.create)
       if (r.changed) refresh?.()
-      toast(r.paused ?? `Sync started: ${r.pushed} sent to Google, ${r.pulled} copied into Remember`)
+      toast(r.paused ?? `Sync started: ${r.pushed} sent to Google, ${r.pulled} copied into Lifora`)
       onStarted()
     } catch (e) { toast((e as Error).message) } finally { setBusy(false) }
   }
@@ -129,7 +129,7 @@ function PreviewDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
       footer={<><button className="btn ghost" onClick={onClose}>Not now</button><button className="btn primary" disabled={!pv || busy || pv.needsReconnect} onClick={start}>{busy ? 'Starting…' : 'Start sync'}</button></>}>
       {err ? <p className="warn-text">{err}</p> : !pv ? <p className="muted">Working out what would change. Nothing is changed yet…</p> : (
         <div className="gsync-preview">
-          {pv.needsReconnect && <p className="warn-text">Connect Google Calendar again first, so Remember can use its own separate calendar.</p>}
+          {pv.needsReconnect && <p className="warn-text">Connect Google Calendar again first, so Lifora can use its own separate calendar.</p>}
           <section>
             <h4>To Google, in a separate calendar named “{pv.calendar}”</h4>
             <p className="muted small">Your main calendar is not written to. To get rid of everything later, use Remove from Google, or delete the “{pv.calendar}” calendar in Google.</p>
@@ -137,11 +137,11 @@ function PreviewDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
             <TitleList titles={g!.titles} />
           </section>
           <section>
-            <h4>Into Remember, from your main Google calendar</h4>
+            <h4>Into Lifora, from your main Google calendar</h4>
             <p><b>{plural(f!.add, 'event')}</b> copied as tasks{f!.update ? `, ${plural(f!.update, 'update')}` : ''}</p>
             <TitleList titles={f!.titles} />
           </section>
-          <p className="muted small">Sample data is never sent. Only tasks with a time are sent. {nothing ? 'Right now nothing needs to change.' : 'If something looks wrong, press Not now and fix it in Remember first.'}</p>
+          <p className="muted small">Sample data is never sent. Only tasks with a time are sent. {nothing ? 'Right now nothing needs to change.' : 'If something looks wrong, press Not now and fix it in Lifora first.'}</p>
         </div>
       )}
     </Modal>
@@ -158,16 +158,16 @@ function RemoveDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
     try {
       const r = await api.googleRemove(tasks)
       if (r.tasks) refresh?.()
-      toast(`Removed ${plural(r.removed, 'event')} from Google${r.tasks ? ` and ${plural(r.tasks, 'copied task')} from Remember` : ''}. Sync is stopped.`)
+      toast(`Removed ${plural(r.removed, 'event')} from Google${r.tasks ? ` and ${plural(r.tasks, 'copied task')} from Lifora` : ''}. Sync is stopped.`)
       onDone()
     } catch (e) { toast((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <Modal title="Remove from Google Calendar" onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn danger" disabled={busy} onClick={go}>{busy ? 'Removing…' : 'Remove'}</button></>}>
-      <p>This deletes every event Remember added to your Google Calendar: the separate “Remember” calendar, and anything it put in your main calendar before. Your own Google events are not touched.</p>
-      <p className="muted small">Sync stops afterwards. Your tasks stay in Remember, and you can start syncing again any time.</p>
-      {copied > 0 && <label className="check"><input type="checkbox" checked={tasks} onChange={(e) => setTasks(e.target.checked)} /> Also remove the {plural(copied, 'event')} copied from Google into Remember</label>}
+      <p>This deletes every event Lifora added to your Google Calendar: the separate “Lifora” calendar, and anything it put in your main calendar before. Your own Google events are not touched.</p>
+      <p className="muted small">Sync stops afterwards. Your tasks stay in Lifora, and you can start syncing again any time.</p>
+      {copied > 0 && <label className="check"><input type="checkbox" checked={tasks} onChange={(e) => setTasks(e.target.checked)} /> Also remove the {plural(copied, 'event')} copied from Google into Lifora</label>}
     </Modal>
   )
 }
@@ -185,8 +185,8 @@ export function GoogleSettings() {
   const sync = () => act(async () => { const r = await api.googleSync() as Awaited<ReturnType<typeof api.googleSync>> & { paused?: string }; if (r.changed) refresh?.(); return r.paused ?? `Synced: ${r.pulled} from Google, ${r.pushed} sent, ${r.removed} removed` })
   const pause = () => act(async () => { await api.googlePause(); return 'Google sync paused' })
   const undo = async () => {
-    if (!(await ask({ title: 'Undo the last sync?', body: 'Its changes are taken back in Google and in Remember, and sync is paused so you can check things.', ok: 'Undo sync' }))) return
-    void act(async () => { const r = await api.googleUndo(); if (r.local) refresh?.(); return `Undone: ${plural(r.google, 'change')} in Google, ${plural(r.local, 'task')} in Remember. Sync is paused.` })
+    if (!(await ask({ title: 'Undo the last sync?', body: 'Its changes are taken back in Google and in Lifora, and sync is paused so you can check things.', ok: 'Undo sync' }))) return
+    void act(async () => { const r = await api.googleUndo(); if (r.local) refresh?.(); return `Undone: ${plural(r.google, 'change')} in Google, ${plural(r.local, 'task')} in Lifora. Sync is paused.` })
   }
   const disconnect = async () => {
     if (!(await ask({ title: 'Disconnect Google Calendar?', body: 'Events already in Google stay there. To delete them, use Remove from Google first.', ok: 'Disconnect', danger: true }))) return
@@ -209,7 +209,7 @@ export function GoogleSettings() {
         ) : google.connected ? (
           <>
             <SRow label={`Connected${google.email ? ` as ${google.email}` : ''}`}
-              desc={<><span className={google.lastError ? 'warn-text' : undefined}>{state}</span> Timed tasks go to a “{google.calendar ?? 'Remember'}” calendar in Google.</>} />
+              desc={<><span className={google.lastError ? 'warn-text' : undefined}>{state}</span> Timed tasks go to a “{google.calendar ?? 'Lifora'}” calendar in Google.</>} />
             {google.needsReconnect && (
               <SRow label="One more permission needed" desc="Connect again to use a separate calendar" className="st-btns">
                 <a className="btn primary sm" href="/api/google/connect">Connect again</a>
@@ -225,7 +225,7 @@ export function GoogleSettings() {
                 <button className="btn ghost sm" disabled={busy} onClick={() => setDialog('remove')}><LineIcon name="close" size={16} /> Remove from Google</button>
                 <button className="btn ghost sm" disabled={busy} onClick={disconnect}>Disconnect</button>
               </div>
-              {last && !last.undone && <p className="st-desc">Last sync with changes, {when(last.at)}: {last.summary.pushed} sent, {last.summary.removed} removed in Google, {last.summary.pulled} changed in Remember.</p>}
+              {last && !last.undone && <p className="st-desc">Last sync with changes, {when(last.at)}: {last.summary.pushed} sent, {last.summary.removed} removed in Google, {last.summary.pulled} changed in Lifora.</p>}
             </div>
           </>
         ) : (
@@ -234,7 +234,7 @@ export function GoogleSettings() {
               if (await ask({
                 title: 'Connect Google Calendar',
                 body: <>
-                  <p>You are taken to Google's own sign-in page. Pick your account and allow Remember to use its own calendar. Then Google sends you back here.</p>
+                  <p>You are taken to Google's own sign-in page. Pick your account and allow Lifora to use its own calendar. Then Google sends you back here.</p>
                   <p>Nothing is synced until you check the list and start it yourself.</p>
                 </>,
                 ok: 'Go to Google',
@@ -286,13 +286,13 @@ export function AppSettings() {
     <>
       <SHead>App</SHead>
       <div className="card st-card">
-        <SRow label="Quick guide" desc="A short tour of Remember" className="st-btns">
-          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('remember:guide')) }}>Show guide</button>
+        <SRow label="Quick guide" desc="A short tour of Lifora" className="st-btns">
+          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('lifora:guide')) }}>Show guide</button>
         </SRow>
-        <SRow label={isInstalled() ? 'Installed on this device' : 'Install Remember'} className="st-btns"
+        <SRow label={isInstalled() ? 'Installed on this device' : 'Install Lifora'} className="st-btns"
           desc={isInstalled() ? 'Works offline' : isIOS() ? 'In Safari, tap Share, then Add to Home Screen' : canInstall() ? 'Opens full screen and works offline' : 'In your browser menu, choose Install app or Add to Home Screen'}>
           {canInstall() && <button className="btn primary sm" onClick={async () => {
-            if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
+            if (await ask({ title: 'Install Lifora on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
         </SRow>
         <SRow label="Voice language" desc="For adding things with the mic. Tamil is saved as a plain task." wide>

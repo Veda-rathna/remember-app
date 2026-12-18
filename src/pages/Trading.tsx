@@ -217,7 +217,7 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
           </div>
         </div>
       )}
-      <p className="hint">Prices are what you type in; Remember does not fetch live prices. Profit is after the charges you enter.</p>
+      <p className="hint">Prices are what you type in; Lifora does not fetch live prices. Profit is after the charges you enter.</p>
       {(adding || edit) && <TradeForm trade={edit ?? undefined} onClose={() => { setAdding(false); setEdit(null) }} />}
       {closing && <CloseForm trade={closing} onClose={() => setClosing(null)} />}
       {pricing && <PriceForm trade={pricing} onClose={() => setPricing(null)} />}
