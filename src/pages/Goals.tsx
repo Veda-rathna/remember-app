@@ -19,15 +19,15 @@ function Bars({ goal }: { goal: Goal }) {
     <div className="goal-bars">
       {p.money && (
         <div className="goal-bar"><span className="goal-bar-label">Money</span><Progress pct={p.money.pct} tone="ok" />
-          <small>{money(p.money.saved, cur)} of {money(p.money.target, cur)}{p.money.perMonth ? ` · ${money(Math.ceil(p.money.perMonth), cur)} a month to go` : ''}</small></div>
+          <span className="cap goal-line">{money(p.money.saved, cur)} of {money(p.money.target, cur)}</span>{p.money.perMonth ? <span className="cap goal-line muted">{money(Math.ceil(p.money.perMonth), cur)} a month to go</span> : null}</div>
       )}
       {p.steps && (
-        <div className="goal-bar"><span className="goal-bar-label">Steps</span><Progress pct={p.steps.pct} /><small>{p.steps.done} of {p.steps.total} done</small></div>
+        <div className="goal-bar"><span className="goal-bar-label">Steps</span><Progress pct={p.steps.pct} /><span className="cap">{p.steps.done} of {p.steps.total} done</span></div>
       )}
       {p.habits && (
-        <div className="goal-bar"><span className="goal-bar-label">Habits</span><Progress pct={p.habits.pct} tone="warn" /><small>{Math.round(p.habits.pct * 100)}% kept, last 30 days</small></div>
+        <div className="goal-bar"><span className="goal-bar-label">Habits</span><Progress pct={p.habits.pct} tone="warn" /><span className="cap">{Math.round(p.habits.pct * 100)}% kept, last 30 days</span></div>
       )}
-      {!p.money && !p.steps && !p.habits && <small className="muted">Nothing linked yet. Open it to link a savings goal, tasks or habits.</small>}
+      {!p.money && !p.steps && !p.habits && <span className="cap muted">Nothing linked yet. Open it to link a savings goal, tasks or habits.</span>}
     </div>
   )
 }
@@ -49,7 +49,7 @@ function GoalCard({ goal, k, on, onOpen }: { goal: Goal; k: number; on: boolean;
     <div ref={el} className={`card goal-card enter ${on ? 'on' : ''} ${goal.done ? 'done' : ''}`} style={{ ...stagger(k), ['--gc' as string]: goal.color }}>
       <button className="goal-card-head linklike" onClick={onOpen} aria-label={`Open ${goal.name}`}>
         <Ring pct={p.overall} size={64} stroke={6}><b>{Math.round(p.overall * 100)}%</b></Ring>
-        <span className="goal-card-text"><b>{goal.name}</b><small className="muted">{dueText(goal, p.daysLeft)}</small></span>
+        <span className="goal-card-text"><b>{goal.name}</b><span className="cap muted">{dueText(goal, p.daysLeft)}</span></span>
       </button>
       <Bars goal={goal} />
       {!goal.done && p.steps && p.steps.next.length > 0 && (
@@ -57,7 +57,7 @@ function GoalCard({ goal, k, on, onOpen }: { goal: Goal; k: number; on: boolean;
           {p.steps.next.map((t) => (
             <li key={t.id}>
               <button className="goal-tick" aria-label={`Mark ${t.title} done`} onClick={() => finish(t)} />
-              <span><b>{t.title}</b>{t.dueDate && <small className="muted"> {nice(t.dueDate)}</small>}</span>
+              <span><b>{t.title}</b>{t.dueDate && <span className="cap muted"> {nice(t.dueDate)}</span>}</span>
             </li>
           ))}
         </ul>

@@ -20,7 +20,7 @@
 .ins-track { height: 8px; border-radius: 4px; background: var(--line); margin-top: 4px; overflow: hidden; }
 .ins-fill { display: block; height: 100%; border-radius: 4px; background: var(--brand); }
 .ins-svg { width: 100%; height: auto; display: block; }
-.ins-axis { fill: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+.ins-axis { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ins-grid { stroke: var(--line); stroke-width: 1; }
 .ins-l1 { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ins-l2 { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }

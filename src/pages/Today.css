@@ -13,7 +13,7 @@
 .td-row, .td-bud { display: flex; align-items: center; gap: 8px; min-height: 52px; min-width: 0; }
 .td-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; text-align: left; }
 .td-text b { font-weight: 500; overflow-wrap: anywhere; }
-.td-text small { color: var(--muted); font-size: 12.5px; }
+.td-text small { color: var(--muted); font-size: 13px; }
 .td-amt { font-variant-numeric: tabular-nums; }
 .td-row .btn { min-height: 44px; }
 .td-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -21,9 +21,9 @@
 .td-big small { font-size: 15px; font-weight: 400; color: var(--muted); }
 .td-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 0; }
 .td-stats div { background: #151518; border-radius: 12px; padding: 10px 12px; min-width: 0; }
-.td-stats dt { color: var(--muted); font-size: 12.5px; }
+.td-stats dt { color: var(--muted); font-size: 13px; }
 .td-stats dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.td-day { margin: 0; font-size: 13.5px; }
+.td-day { margin: 0; font-size: 13px; }
 .td-bud { display: grid; grid-template-columns: 1fr minmax(80px, 38%); }
 .td-bar { height: 6px; border-radius: 3px; background: #1d1d21; overflow: hidden; }
 .td-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }

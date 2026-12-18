@@ -19,3 +19,10 @@
 .bal-nudge span { min-width: 0; }
 @media (max-width: 600px) { .bal-nudge { flex-wrap: wrap; } .bal-nudge span { flex: 1 1 calc(100% - 56px); } .bal-nudge .icon-btn { order: -0; margin-left: auto; } }
 @media (max-width: 600px) { .bal-nudge .btn.sm { min-height: 44px; } .bal-nudge .icon-btn { min-width: 44px; min-height: 44px; } }
+.bal-how { font-size: var(--fs-sm); }
+.bal-how p { margin: var(--sp-2) 0 0; }
+.bal-idle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 var(--sp-3); background: none; border: 1px dashed var(--line-2); border-radius: var(--r-md); color: var(--muted); font: inherit; font-size: var(--fs-md); cursor: pointer; }
+.bal-idle[aria-expanded=true] .line-icon { transform: rotate(180deg); }
+.bal-idle-list { margin-top: var(--sp-2); }
+.bal-row { border-radius: var(--r-md); }
+.bal-bar span { border-radius: 4px; }

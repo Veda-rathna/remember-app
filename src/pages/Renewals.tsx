@@ -7,6 +7,7 @@ import type { Renewal, RenewalKind } from '../lib/types'
 import { Empty, Field, LineIcon, Modal, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import { OffsetsInput } from '../ui'
+import { MoreMenu } from '../popover'
 import { Attachments } from './TaskExtras'
 
 export function RenewalForm({ renewal, presetAssetId, onClose }: { renewal?: Renewal; presetAssetId?: string; onClose: () => void }) {
@@ -112,7 +113,6 @@ export function RenewDialog({ renewal, onClose }: { renewal: Renewal; onClose: (
 
 function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: boolean; onRenew: () => void; onEdit: () => void }) {
   const { state, update } = useApp()
-  const [menu, setMenu] = useState(false)
   const el = useRef<HTMLLIElement>(null)
   useEffect(() => { if (hl) el.current?.scrollIntoView({ block: 'center' }) }, [hl])
   const ref = today()
@@ -121,25 +121,19 @@ function RenewalRow({ r, k, hl, onRenew, onEdit }: { r: Renewal; k: number; hl: 
   const cls = r.notRenewing ? 'none' : rs.state === 'expired' ? 'overdue' : rs.state === 'soon' ? 'soon' : 'ok'
   const sub = [kind.label, r.provider, (() => { const n = diffDays(ref, r.expires); const d = nice(r.expires, true); const rel = n >= 14 && n < 60 ? `in ${n} days` : n < 14 ? relative(r.expires, ref) : ''; return `${n < 0 ? 'expired' : 'expires'} ${d}${rel ? ` (${rel})` : ''}` })()].filter(Boolean).join(' · ')
   return (
-    <li ref={el} className={`row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
+    <li ref={el} className={`row ren-row row-${cls} enter${hl ? ' hl' : ''}`} style={stagger(k)}>
       <span className="row-icon" aria-hidden><LineIcon name={kind.icon} size={20} /></span>
       <button className="row-main linklike" onClick={onEdit}>
         <span className="row-title">{r.title}{r.cost ? <span className="muted"> {money(r.cost, state.settings.currency)}</span> : null}</span>
-        <span className="row-sub">{sub}</span>
+        <span className={`row-sub${cls === 'overdue' ? ' due-bad' : ''}`}>{sub}</span>
       </button>
       <span className="row-actions ren-actions">
         <button className="btn primary sm" onClick={onRenew}>Renew</button>
-        <button className="btn ghost sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>More</button>
-        {menu && (
-          <span className="ren-menu" role="menu">
-            <button role="menuitem" className="btn ghost sm" onClick={() => { setMenu(false); onEdit() }}>Edit</button>
-            <button role="menuitem" className="btn ghost sm" onClick={() => { setMenu(false); update((d) => { const x = d.renewals.find((y) => y.id === r.id)!; x.notRenewing = x.notRenewing ? undefined : true }) }}>{r.notRenewing ? 'Renewing again' : 'Not renewing'}</button>
-            <button role="menuitem" className="btn danger ghost sm" onClick={async () => {
-              setMenu(false)
-              if (await ask({ title: `Delete ${r.title}?`, body: 'Its renewal history is deleted too.', ok: 'Delete', danger: true })) update((d) => { d.renewals = d.renewals.filter((x) => x.id !== r.id) })
-            }}>Delete</button>
-          </span>
-        )}
+        <MoreMenu label={`More for ${r.title}`} items={[
+          { label: 'Edit', icon: 'review', onClick: onEdit },
+          { label: r.notRenewing ? 'Renewing again' : 'Not renewing', icon: 'repeat', onClick: () => update((d) => { const x = d.renewals.find((y) => y.id === r.id)!; x.notRenewing = x.notRenewing ? undefined : true }) },
+          { label: 'Delete', icon: 'close', danger: true, onClick: async () => { if (await ask({ title: `Delete ${r.title}?`, body: 'Its renewal history is deleted too.', ok: 'Delete', danger: true })) update((d) => { d.renewals = d.renewals.filter((x) => x.id !== r.id) }) } },
+        ]} />
       </span>
     </li>
   )

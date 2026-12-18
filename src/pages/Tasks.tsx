@@ -1,24 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
-import { nice, relative, today, unitLabel, type Unit } from '../lib/dates'
+import { useEffect, useState } from 'react'
+import { nice, relative, today, type Unit } from '../lib/dates'
 import { anchorDayOf, completeTask, taskStatus, uid, undoComplete } from '../lib/engine'
-import { clashesForTask, describeClash, nextFreeSlot, niceStamp, niceTime, recurrenceToRepeat } from '../lib/schedule'
+import { clashesForTask, describeClash, nextFreeSlot, niceTime, recurrenceToRepeat } from '../lib/schedule'
 import type { Priority, Task } from '../lib/types'
-import { CatDot, CategorySelect, Empty, Field, IconText, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
+import { CategorySelect, Empty, Field, LineIcon, Modal, OffsetsInput, Pill, money, num, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
+import { MoreMenu } from '../popover'
+import './tasks.css'
+import './wp3.css'
+import { SubNav } from '../subnav'
 import { ClashDialog, ImportPlan, PlansSection } from './Plans'
 import { TaskExtras } from './TaskExtras'
 import TaskBlockers from './TaskBlockers'
-import { AreaDot, AreaSelect } from '../AreaBits'
+import { AreaSelect } from '../AreaBits'
 import { blockerLine, dropBlocker, notifyDone } from '../lib/blocking'
 import { openBlockers } from '../lib/taskflow'
 import { AmountInput, DateInput, DateTimeInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { formatTime, hmToMin, minToHm } from '../lib/inputs'
 import { allTags } from '../lib/search'
-import { GoalChip, GoalField } from '../goalBits'
+import { GoalField } from '../goalBits'
 import { PdfModal } from './ExportModals'
 import { TaskSteps, CardSteps } from '../TaskSteps'
+import { stepProgress } from '../lib/steps'
 import { InboxTools } from './Inbox'
 import { TASK_TABS, bringBack, inboxCount, listFor, waitingCount, waitingLine, type TaskTab } from '../lib/inbox'
-import TaskWaiting, { WaitingAction } from './TaskWaiting'
+import TaskWaiting, { WaitingDialog, canWait, useGotIt } from './TaskWaiting'
 import { aimDate, bufferOf, bufferState } from '../lib/buffer'
 import { moveTask, pushCount } from '../lib/taskflow'
 import { describePush } from '../lib/pushes'
@@ -191,8 +196,6 @@ export default function Tasks() {
   const [tag, setTag] = useState<string | undefined>()
   const tags = allTags(state)
   const [tab, setTab] = useState<TaskTab>(focus === 'plans' ? 'plans' : focus === 'inbox' ? 'inbox' : 'active')
-  const tabsRef = useRef<HTMLDivElement>(null)
-  useScrollEdges(tabsRef, tab)
   const [importing, setImporting] = useState(false)
   const [fromTpl, setFromTpl] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -205,6 +208,12 @@ export default function Tasks() {
   const [sort, setSort] = useState<'date' | 'importance'>('date')
   const [edit, setEdit] = useState<Task | null>(null)
   const [complete, setComplete] = useState<Task | null>(null)
+  const [filtering, setFiltering] = useState(false)
+  const [waitFor, setWaitFor] = useState<Task | null>(null)
+  const [stepsOpen, setStepsOpen] = useState<Set<string>>(new Set())
+  const toggleSteps = (id: string) => setStepsOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const wide = useMedia('(min-width: 900px)')
+  const gotIt = useGotIt()
   const ref = today()
   usePageAdd(tab === 'plans' ? 'Import schedule' : 'New task',
     () => (tab === 'plans' ? setImporting(true) : window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))))
@@ -226,43 +235,77 @@ export default function Tasks() {
     .filter((t) => !tag || t.tags?.includes(tag))
     .filter((t) => !q || `${t.title} ${t.notes ?? ''} ${(t.tags ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (tab === 'active' && sort === 'importance' ? scoreTask(b, state, ref).score - scoreTask(a, state, ref).score : 0) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+  const nFilters = [cat, plan, area, tag].filter(Boolean).length
+  const hideTools = (tab === 'done' || tab === 'archived') && list.length === 0 && nFilters === 0 && !q
+  const askDone = async (t: Task) => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }
   const crit = tab === 'active' ? new Map(criticalTasks(state, ref).map((c) => [c.task.id, c.reasons[0]])) : new Map<string, string>()
 
+  const areaLabel = (t: Task) => (t.areaId ? areaChips.find((a) => a.id === t.areaId)?.name : undefined) ?? state.categories.find((c) => c.id === t.categoryId)?.name ?? ''
+
   return (
-    <div className="page">
+    <div className="page narrow">
       {exporting && <PdfModal initial="tasks" onClose={() => setExporting(false)} />}
       <div className="toolbar">
-        <div className="tabs scroll-x" role="tablist" aria-label="Task lists" ref={tabsRef}>
-          {TASK_TABS.map((x) => (
-            <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'tab on' : 'tab'} onClick={() => setTab(x)}>{x === 'plans' ? <IconText name="plan" size={16}>Plans</IconText> : x[0].toUpperCase() + x.slice(1)}{(x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : 0) > 0 && <span className="inb-count">{x === 'inbox' ? inboxCount(state.tasks) : waitingCount(state.tasks)}</span>}</button>
-          ))}
-        </div>
-        {tab !== 'plans' && <>
-          <input className="search" type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
-          <CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" />
-          {state.plans.length > 0 && (
-            <Select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
-              <option value="">All plans</option>
-              {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
-          )}
-          {tab === 'active' && <button className="btn ghost" onClick={() => setFromTpl(true)}><LineIcon name="copy" size={18} /> From template</button>}
-          {tab === 'active' && <Select className="crit-sort" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'importance')} aria-label="Sort"><option value="date">Sort: Date</option><option value="importance">Sort: Importance</option></Select>}
-          {tab === 'active' && <button className="btn ghost" onClick={() => open?.({ kind: 'autoplan' })}><LineIcon name="wand" size={18} /> Auto-plan</button>}
-          <button className="btn ghost export-btn" onClick={() => setExporting(true)} aria-label="Export tasks" title="Export tasks"><LineIcon name="download" size={18} /><span className="btn-text"> Export</span></button>
-        </>}
+        <SubNav label="Task lists" value={tab} onChange={setTab} show={{ phone: 3, tablet: 4, wide: 7 }}
+          items={TASK_TABS.map((x) => [x, x[0].toUpperCase() + x.slice(1), x === 'inbox' ? inboxCount(state.tasks) : x === 'waiting' ? waitingCount(state.tasks) : undefined] as const)} />
       </div>
-      {tab !== 'plans' && tags.length > 0 && (
-        <div className="chips tag-filter" role="group" aria-label="Filter by tag">
-          {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
+      {tab !== 'plans' && !hideTools && (
+        <div className="tasks-tools">
+          <input className="search" type="search" placeholder="Search tasks" aria-label="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} />
+          {wide && <CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" />}
+          {wide && tab === 'active' && <Select className="crit-sort" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'importance')} aria-label="Sort"><option value="date">Sort: Date</option><option value="importance">Sort: Importance</option></Select>}
+          <button className="btn sm tasks-filter-btn" onClick={() => setFiltering(true)} aria-label={nFilters ? `Filters, ${nFilters} set` : 'Filters'}>
+            <LineIcon name="filter" size={18} /> Filters{nFilters > 0 && <span className="tasks-badge">{nFilters}</span>}
+          </button>
+          <MoreMenu label="More task actions" items={[
+            { label: 'From template', icon: 'copy', hidden: tab !== 'active', onClick: () => setFromTpl(true) },
+            { label: 'Auto-plan', icon: 'wand', hidden: tab !== 'active', onClick: () => open?.({ kind: 'autoplan' }) },
+            { label: 'Export', icon: 'download', onClick: () => setExporting(true) },
+          ]} />
         </div>
       )}
-      {tab !== 'plans' && areaChips.length > 0 && !areaOpen && (
-        <div className="chips arp-chips" role="group" aria-label="Filter by area">
-          <button className={!area ? 'chip on' : 'chip'} aria-pressed={!area} onClick={() => setArea(undefined)}>All</button>
-          {areaChips.map((a) => <button key={a.id} className={area === a.id ? 'chip on' : 'chip'} aria-pressed={area === a.id} onClick={() => setArea(area === a.id ? undefined : a.id)}><span className="arp-dot" style={{ background: a.color }} aria-hidden />{a.name}</button>)}
-          {area && <button className="btn ghost sm arp-open" onClick={() => setAreaOpen(true)}>Open area</button>}
+      {tab !== 'plans' && !hideTools && nFilters > 0 && (
+        <div className="chips tasks-active-filters" role="group" aria-label="Active filters">
+          {cat && <button className="chip on" onClick={() => setCat(undefined)} aria-label={`Remove category filter ${state.categories.find((c) => c.id === cat)?.name ?? ''}`}>{state.categories.find((c) => c.id === cat)?.name ?? 'Category'}<LineIcon name="close" size={14} /></button>}
+          {plan && <button className="chip on" onClick={() => setPlan('')} aria-label="Remove plan filter">{state.plans.find((p) => p.id === plan)?.name ?? 'Plan'}<LineIcon name="close" size={14} /></button>}
+          {area && <button className="chip on" onClick={() => { setArea(undefined); setAreaOpen(false) }} aria-label="Remove area filter">{areaChips.find((a) => a.id === area)?.name ?? 'Area'}<LineIcon name="close" size={14} /></button>}
+          {tag && <button className="chip on" onClick={() => setTag(undefined)} aria-label={`Remove tag filter ${tag}`}>#{tag}<LineIcon name="close" size={14} /></button>}
         </div>
+      )}
+      {filtering && (
+        <Modal title="Filter and sort" onClose={() => setFiltering(false)}
+          footer={<>{nFilters > 0 && <button className="btn ghost" onClick={() => { setCat(undefined); setPlan(''); setArea(undefined); setAreaOpen(false); setTag(undefined) }}>Clear filters</button>}<span className="spacer" /><button className="btn primary" onClick={() => setFiltering(false)}>Done</button></>}>
+          <Field label="Category"><CategorySelect value={cat} onChange={setCat} emptyLabel="All categories" label="Filter by category" /></Field>
+          {state.plans.length > 0 && (
+            <Field label="Plan">
+              <Select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan">
+                <option value="">All plans</option>
+                {state.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+          )}
+          {tab === 'active' && (
+            <Field label="Sort">
+              <Select value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'importance')} aria-label="Sort"><option value="date">Date</option><option value="importance">Importance</option></Select>
+            </Field>
+          )}
+          {tags.length > 0 && (
+            <Field label="Tag">
+              <div className="chips tag-filter" role="group" aria-label="Filter by tag">
+                {tags.slice(0, 14).map((g) => <button key={g.tag} className={tag === g.tag ? 'chip tag-chip on' : 'chip tag-chip'} aria-pressed={tag === g.tag} onClick={() => setTag(tag === g.tag ? undefined : g.tag)}>#{g.tag}</button>)}
+              </div>
+            </Field>
+          )}
+          {areaChips.length > 0 && (
+            <Field label="Area">
+              <div className="chips arp-chips" role="group" aria-label="Filter by area">
+                <button className={!area ? 'chip on' : 'chip'} aria-pressed={!area} onClick={() => setArea(undefined)}>All</button>
+                {areaChips.map((a) => <button key={a.id} className={area === a.id ? 'chip on' : 'chip'} aria-pressed={area === a.id} onClick={() => setArea(area === a.id ? undefined : a.id)}><span className="arp-dot" style={{ background: a.color }} aria-hidden />{a.name}</button>)}
+              </div>
+              {area && <button className="btn ghost sm arp-open" onClick={() => { setFiltering(false); setAreaOpen(true) }}>Open area</button>}
+            </Field>
+          )}
+        </Modal>
       )}
       {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
       {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
@@ -273,41 +316,30 @@ export default function Tasks() {
             const st = taskStatus(t, ref)
             const isPaused = !!t.planId && paused.has(t.planId)
             return (
-              <li key={t.id} className={`row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
-                <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>
+              <li key={t.id} className={`row task-row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
+                {t.status === 'active' && tab !== 'inbox'
+                  ? <button className="row-check" aria-label={`Mark ${t.title} done`} onClick={() => askDone(t)}>{t.recurrence ? <span className="rc-repeat"><LineIcon name="repeat" size={16} /></span> : null}<span className="rc-tick"><LineIcon name="check" size={18} /></span></button>
+                  : <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>}
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
-                  <span className="row-title">{t.title}{t.priority === 'urgent' || t.priority === 'high' ? <span className="prio"> !</span> : null}{crit.has(t.id) && <> <CritMark reason={crit.get(t.id)} /></>}</span>
+                  <span className="row-title">{t.title}{(t.priority === 'urgent' || t.priority === 'high') && !crit.has(t.id) ? <span className="prio" aria-label="High priority"> !</span> : null}{crit.has(t.id) && <CritMark reason={crit.get(t.id) === "High" ? undefined : crit.get(t.id)} />}</span>
                   <span className="row-sub">
-                    <CatDot id={t.categoryId} sep />{t.areaId && t.areaId !== t.categoryId && <AreaDot id={t.areaId} sep />}
-                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? `Due ${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''} (${relative(t.dueDate, ref)})` : 'No date'}
-                    {t.durationMin && t.dueTime ? ` · ${t.durationMin} min` : ''}
-                    {t.deadline ? ` · deadline ${niceStamp(t.deadline)}` : ''}
-                    {t.planId ? ` · Plan: ${state.plans.find((p) => p.id === t.planId)?.name ?? 'Plan'}` : ''}
-                    {t.recurrence ? ` · every ${unitLabel(t.recurrence.every, t.recurrence.unit)}` : ''}
-                    {t.history.length ? ` · done ${t.history.length}×` : ''}
-                    {pushCount(t) >= 2 ? <span className="psh-label"> · Pushed {pushCount(t)} times</span> : null}
-                    {t.amount ? ` · ${money(t.amount, state.settings.currency)}${t.autopay ? ' autopay' : ''}` : ''}
-                    {t.source === 'google' ? ' · Google' : ''}
-                    {t.attachments?.length ? <span className="clip-count"> · <LineIcon name="clip" size={13} />{t.attachments.length}</span> : null}
-                    {t.goalId ? <> · <GoalChip id={t.goalId} /></> : null}
-                    {t.tags?.length ? <span className="row-tags">{t.tags.map((g) => <span key={g}>#{g}</span>)}</span> : null}
+                    {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? <span className={st === 'overdue' ? 'due-bad' : ''}>{st === 'overdue' ? 'Overdue · ' : ''}{st === 'overdue' ? relative(t.dueDate, ref) : `${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''}${st === 'due' ? ' · today' : ''}`}</span> : 'No date'}
+                    {areaLabel(t) ? ` · ${areaLabel(t)}` : ''}
+                    {stepProgress(t).total > 0 && <> · <span role="button" tabIndex={0} className="stp-meta" aria-expanded={stepsOpen.has(t.id)} aria-label={`${stepProgress(t).done} of ${stepProgress(t).total} steps, show or hide`}
+                      onClick={(e) => { e.stopPropagation(); toggleSteps(t.id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleSteps(t.id) } }}>{stepProgress(t).done}/{stepProgress(t).total} steps</span></>}
                     {openBlockers(t, state.tasks).length > 0 && <span className="blk-line">{blockerLine(t, state.tasks)}</span>}
                   </span>
                 </button>
-                {isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : <Pill status={st} />}
-                {tab !== 'inbox' && <span className="row-actions">
-                  {tab === 'someday' && <button className="btn ghost sm" onClick={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) })}>Bring back</button>}
-                  {t.status === 'active' && <button className="btn primary sm" onClick={async () => { const w = openBlockers(t, state.tasks)[0]; if (!w || await ask({ title: 'Still waiting', body: `This task is still waiting on ${w.title}. Mark done anyway?`, ok: 'Mark done' })) setComplete(t) }}>Done</button>}
-                  <WaitingAction task={t} />
-                  {t.status === 'active' && t.recurrence && <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') }}>Skip</button>}
-                  {t.status !== 'archived' ? (
-                    <button className="btn ghost sm" onClick={() => { update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'archived' }); toast('Archived', () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = t.status })) }}>Archive</button>
-                  ) : (
-                    <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Restore</button>
-                  )}
-                  {t.status === 'done' && <button className="btn ghost sm" onClick={() => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' })}>Reopen</button>}
-                </span>}
-                <CardSteps t={t} />
+                <span className="row-pill">{isPaused ? <span className="pill pill-none">Paused</span> : bufferState(t, ref) === 'buffer' ? <span className="pill wt-pill">Buffer used</span> : st === 'overdue' ? <Pill status={st} /> : null}</span>
+                {tab !== 'inbox' && <MoreMenu className="row-more" label={`More actions for ${t.title}`} items={[
+                  { label: 'Skip to next', icon: 'skip', hidden: !(t.status === 'active' && t.recurrence), onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = completeTask(d.tasks[i], ref, { skipped: true }) }); toast('Skipped to next occurrence') } },
+                  { label: t.waiting ? 'Got it' : 'Waiting for…', icon: 'clock', hidden: !canWait(t), onClick: () => (t.waiting ? gotIt(t) : setWaitFor(t)) },
+                  { label: 'Bring back', icon: 'undo', hidden: tab !== 'someday', onClick: () => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); d.tasks[i] = bringBack(d.tasks[i]) }) },
+                  { label: 'Reopen', icon: 'undo', hidden: t.status !== 'done', onClick: () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' }) },
+                  { label: 'Archive', icon: 'box', hidden: t.status === 'archived', onClick: () => { update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'archived' }); toast('Archived', () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = t.status })) } },
+                  { label: 'Restore', icon: 'undo', hidden: t.status !== 'archived', onClick: () => update((d) => { d.tasks.find((x) => x.id === t.id)!.status = 'active' }) },
+                ]} />}
+                <CardSteps t={t} open={stepsOpen.has(t.id)} />
                 {tab === 'inbox' && <InboxTools task={t} />}
               </li>
             )
@@ -315,6 +347,7 @@ export default function Tasks() {
         </ul>
       )}
       {edit && <TaskForm task={edit} onClose={() => setEdit(null)} />}
+      {waitFor && <WaitingDialog task={waitFor} onClose={() => setWaitFor(null)} />}
       {complete && <CompleteModal task={complete} onClose={() => setComplete(null)} />}
     </div>
   )

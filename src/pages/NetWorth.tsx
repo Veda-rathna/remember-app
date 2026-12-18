@@ -7,6 +7,7 @@ import type { Account, AccountKind, Asset } from '../lib/types'
 import { AmountInput, DateInput, Select } from '../inputs'
 import { Empty, Field, LineIcon, Modal, ask, money, useApp } from '../ui'
 import './NetWorth.css'
+import './wp3.css'
 
 export const KIND_LABEL: Record<AccountKind, string> = { bank: 'Bank account', cash: 'Cash', fd: 'Fixed deposit', ppf: 'PPF / EPF', gold: 'Gold', loan: 'Loan', card: 'Credit card', other: 'Other' }
 const KINDS = Object.keys(KIND_LABEL) as AccountKind[]

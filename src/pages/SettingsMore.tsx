@@ -1,8 +1,9 @@
+import './wp3.css'
 // Settings: push notifications and the daily brief, Google Calendar, installing the app, planning hours.
 import { useEffect, useState } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
-import { Field, LineIcon, Modal, useApp, ask } from '../ui'
+import { Field, LineIcon, Modal, useApp, ask, tell } from '../ui'
 import { ratioLine } from '../lib/estimates'
 import { NumberInput, Select, TimeInput } from '../inputs'
 
@@ -38,28 +39,29 @@ export function NotifySettings() {
       <div className="card">
         <div className="setting-row">
           <span className="setting-text"><b>Alerts on this device</b>
-            <small className="muted">{push === 'on' ? 'On. Reminders arrive even when Remember is closed.' : push === 'denied' ? 'Blocked in the browser. Allow notifications for this site in the browser settings.' : push === 'unsupported' ? (isIOS() ? 'On iPhone: tap Share, then Add to Home Screen, open Remember from there, and turn this on.' : 'This browser cannot receive notifications.') : 'Off. Turn on to get reminders, the morning brief and bill alerts on this phone or computer.'}</small>
+            <small className="muted">{push === 'on' ? 'On, even when Remember is closed.' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add to Home Screen first, then turn this on.' : 'Not supported in this browser.') : 'Off.'}</small>
           </span>
           {push === 'on' ? <span className="toolbar"><button className="btn ghost sm" onClick={test}>Send test</button><button className="btn ghost sm" onClick={turnOff}>Turn off</button></span>
-            : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported' || push === 'denied'} onClick={turnOn}>Turn on</button>}
+            : push === 'denied' ? <button className="btn ghost sm" onClick={() => void tell('Allow notifications', 'Open this site\'s settings in your browser (the icon beside the address), set Notifications to Allow, then come back and turn alerts on.')}>How to allow</button>
+            : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported'} onClick={turnOn}>Turn on</button>}
         </div>
-        <div className="grid3">
-          <Field label="Morning brief" hint="Today's plan, overdue and bills this week">
+        <div className="notify-grid">
+          <Field label="Morning brief">
             <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
               <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>
           </Field>
-          <Field label="Money in the summary" hint="Money left this month in the morning brief">
+          <Field label="Money in the summary">
             <span className="time-toggle"><input type="checkbox" aria-label="Show money in the morning summary" checked={s.briefMoney !== false} onChange={(e) => update((d) => { d.settings.briefMoney = e.target.checked })} />
               <span>Show money in the morning summary</span></span>
           </Field>
-          <Field label="Evening nudge" hint="What is still left today (optional)">
+          <Field label="Evening nudge">
             <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
-              <TimeInput label="Evening nudge time" value={s.briefEvening || '20:30'} disabled={!s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} /></span>
+              {!!s.briefEvening && <TimeInput label="Evening nudge time" value={s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} />}</span>
           </Field>
           <Field label="Finish tasks this many days before the deadline"><NumberInput min={0} max={30} unit="days" value={s.bufferDays ?? 2} onChange={(v) => update((d) => { d.settings.bufferDays = v ?? 0 })} /></Field>
           <Field label="Timed tasks: alert before"><NumberInput min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} /></Field>
         </div>
-        <p className="hint">Alerts are checked every 15 minutes, in your time zone ({s.timezone ?? 'detecting'}). Nothing is sent between 10 PM and 7 AM except timed tasks you scheduled then.</p>
+        <p className="hint">Quiet from 10 PM to 7 AM ({s.timezone ?? 'detecting'}).</p>
       </div>
     </>
   )
@@ -179,18 +181,18 @@ export function GoogleSettings() {
       <h3 className="sub-title">Google Calendar</h3>
       <div className="card">
         {!google ? <p className="muted small">Checking…</p> : !google.configured ? (
-          <p className="muted small">Two-way sync is built in but not switched on for this website yet. It needs a Google sign-in key added to the server once. After that you can connect here.</p>
+          <p className="muted small">Not switched on for this website yet.</p>
         ) : google.connected ? (
           <div className="gsync">
             <div className="setting-row">
               <span className="setting-text"><b>Connected{google.email ? ` as ${google.email}` : ''}</b>
                 <small className={google.lastError ? 'warn-text' : 'muted'}>{state}</small>
-                <small className="muted">Timed tasks go to a separate “{google.calendar ?? 'Remember'}” calendar in Google. Events in your main calendar show here as tasks.</small>
+                <small className="muted">Timed tasks go to a “{google.calendar ?? 'Remember'}” calendar in Google.</small>
               </span>
             </div>
             {google.needsReconnect && (
               <div className="setting-row">
-                <span className="setting-text"><b>One more permission needed</b><small className="muted">Connect again so Remember can keep its events in their own calendar instead of your main one.</small></span>
+                <span className="setting-text"><b>One more permission needed</b><small className="muted">Connect again to use a separate calendar.</small></span>
                 <a className="btn primary sm" href="/api/google/connect">Connect again</a>
               </div>
             )}
@@ -207,7 +209,7 @@ export function GoogleSettings() {
           </div>
         ) : (
           <div className="setting-row">
-            <span className="setting-text"><b>Not connected</b><small className="muted">Connect to see Google events in Remember, and your timed tasks in their own “Remember” calendar in Google. You see everything before the first sync.</small></span>
+            <span className="setting-text"><b>Not connected</b><small className="muted">See Google events here and your timed tasks there.</small></span>
             <button className="btn primary sm" onClick={async () => {
               if (await ask({
                 title: 'Connect Google Calendar',
@@ -243,26 +245,19 @@ export function AppSettings() {
         </div>
         <div className="setting-row">
           <span className="setting-text"><b>{isInstalled() ? 'Installed on this device' : 'Install Remember'}</b>
-            <small className="muted">{isInstalled() ? 'Opens like a normal app, works offline. Long-press the icon for shortcuts: Add task, Expense, Focus, Calendar.'
-              : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Add it to your home screen: opens full screen, works offline, with quick shortcuts.' : 'Use the browser menu: Install app or Add to Home screen.'}
-              {' '}Home-screen widgets are not possible for web apps; the shortcuts and notifications are the closest.</small>
+            <small className="muted">{isInstalled() ? 'Installed. Works offline.'
+              : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Opens full screen and works offline.' : 'Use the browser menu: Install app or Add to Home screen.'}</small>
           </span>
           {canInstall() && <button className="btn primary sm" onClick={async () => {
             if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
         </div>
       </div>
-      <h3 className="sub-title">Net worth</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /> Estimate asset values as they age</label>
-      </div>
-      <h3 className="sub-title">Life areas</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /> Nudge me about neglected life areas</label>
-      </div>
-      <h3 className="sub-title">Reports</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /> Send me a monthly review on the 1st</label>
+      <h3 className="sub-title">Extras</h3>
+      <div className="card extras-card">
+        <label className="extras-row switch"><span>Estimate asset values as they age</span><input type="checkbox" aria-label="Estimate asset values as they age" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /></label>
+        <label className="extras-row switch"><span>Nudge me about neglected life areas</span><input type="checkbox" aria-label="Nudge me about neglected life areas" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /></label>
+        <label className="extras-row switch"><span>Send me a monthly review on the 1st</span><input type="checkbox" aria-label="Send me a monthly review on the 1st" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /></label>
       </div>
       <h3 className="sub-title">Auto-plan</h3>
       <div className="card">

@@ -7,7 +7,7 @@ import { KIND_LABEL, describeRepeat, parseEntry, type Kind, type Parsed } from '
 import type { Habit, IncomeSource, ManualExpense, Task } from './lib/types'
 import { AmountInput, DateInput, TimeInput } from './inputs'
 import { MicButton } from './MicButton'
-import { CategorySelect, Field, LineIcon, Modal, type LineName, useApp } from './ui'
+import { CategorySelect, Field, LineIcon, Modal, type LineName, touchOnly, useApp } from './ui'
 
 const named = <K extends string>(load: () => Promise<Record<K, unknown>>, name: K) =>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,7 +47,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
     const t = setTimeout(() => setP(parseEntry(text, today(), stateRef.current, as)), 150)
     return () => clearTimeout(t)
   }, [text, as])
-  useEffect(() => { if (autoFocus) box.current?.focus() }, [autoFocus])
+  useEffect(() => { if (autoFocus && !touchOnly()) box.current?.focus() }, [autoFocus])
 
   const set = (patch: Partial<Parsed>) => setP((x) => (x ? ({ ...x, ...patch } as Parsed) : x))
   const cur = state.settings.currency
