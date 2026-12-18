@@ -122,7 +122,16 @@ interface Drag {
   colDate?: string
   target?: { date: string; min?: number }
   timed: boolean
+  /** touch: true until the finger has been held still long enough; moving before that is a scroll, not a drag */
+  pending?: boolean
+  touch?: boolean
 }
+
+/** a touch must be held this long before it can drag an event or a task */
+const HOLD_MS = 380
+/** the last time anything on the page scrolled; a tap that only stops a scroll must not create an event */
+let lastScrollAt = 0
+if (typeof document !== 'undefined') document.addEventListener('scroll', () => { lastScrollAt = Date.now() }, { capture: true, passive: true })
 
 /* =====================================================================
    Page
@@ -160,6 +169,7 @@ export default function CalendarPage() {
   const [selDay, setSelDay] = useState(ref)
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const grid = useRef<{ lo: number; ppm: number } | null>(null)
 
   const range = useMemo(() => viewRange(view, cursor), [view, cursor])
@@ -224,7 +234,11 @@ export default function CalendarPage() {
     const move = (e: PointerEvent) => {
       const dr = dragRef.current
       if (!dr) return
-      const moved = dr.moved || Math.hypot(e.clientX - dr.origin.x, e.clientY - dr.origin.y) > 6
+      const dist = Math.hypot(e.clientX - dr.origin.x, e.clientY - dr.origin.y)
+      // touch: a finger that moves before the hold time (or any move while creating) is scrolling the page
+      if (dr.touch && (dr.pending || dr.mode === 'create') && dist > 8) { cancel(); return }
+      if (dr.pending) return
+      const moved = dr.moved || dist > 6
       const next: Drag = { ...dr, x: e.clientX, y: e.clientY, moved }
       if (dr.mode === 'resize' && grid.current && dr.colDate) {
         const col = document.querySelector<HTMLElement>(`.tg-col[data-date="${dr.colDate}"]`)
@@ -247,12 +261,21 @@ export default function CalendarPage() {
       dragRef.current = next
       setDrag(next)
     }
+    const cancel = () => {
+      clearTimeout(holdTimer.current)
+      dragRef.current = null
+      setDrag(null)
+    }
     const up = () => {
       const dr = dragRef.current
+      clearTimeout(holdTimer.current)
       dragRef.current = null
       setDrag(null)
       if (!dr) return
       if (dr.mode === 'create') {
+        // a tap that only stopped a scroll, or a drag on a touch screen, never creates an event
+        if (dr.touch && (dr.moved || Date.now() - lastScrollAt < 350)) return
+        if (!dr.touch && !dr.moved && Date.now() - lastScrollAt < 150) return
         const start = dr.moved ? dr.target?.min ?? dr.anchorMin! : Math.floor(dr.anchorMin! / 30) * 30
         openNew({ dueDate: dr.colDate, dueTime: fmtMin(start), durationMin: dr.moved ? dr.dur : 60 })
         return
@@ -260,18 +283,33 @@ export default function CalendarPage() {
       if (!dr.moved) return
       dropOn(dr)
     }
+    // once a touch drag has really started, stop the page from scrolling under the finger
+    const block = (e: TouchEvent) => { const dr = dragRef.current; if (dr && !dr.pending && dr.mode !== 'create' && e.cancelable) e.preventDefault() }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
+    // the browser took the touch over (a scroll or a swipe): drop the gesture, never create or move anything
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', block, { passive: false })
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('touchmove', block) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!drag])
 
   const begin = (e: RPointerEvent, d: Omit<Drag, 'origin' | 'x' | 'y' | 'moved'>) => {
     if (e.button !== 0) return
-    const dr: Drag = { ...d, origin: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, moved: false }
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen'
+    const pending = touch && d.mode !== 'create'
+    const dr: Drag = { ...d, origin: { x: e.clientX, y: e.clientY }, x: e.clientX, y: e.clientY, moved: false, touch, pending }
     dragRef.current = dr
     setDrag(dr)
+    clearTimeout(holdTimer.current)
+    if (pending) holdTimer.current = setTimeout(() => {
+      const cur = dragRef.current
+      if (cur !== dr) return
+      const armed = { ...cur, pending: false }
+      dragRef.current = armed
+      setDrag(armed)
+      navigator.vibrate?.(10)
+    }, HOLD_MS)
   }
   const startEventDrag = (e: RPointerEvent, ev: CalEvent, resize = false) => {
     e.stopPropagation()

@@ -650,3 +650,9 @@
   .pw-day { min-height: 56px; gap: 1px; }
   .pw-day .mv-dot { width: 5px; height: 5px; }
 }
+
+/* touch screens: a finger on the grid or on an event scrolls the page; holding still for a moment picks an event up (Calendar.tsx HOLD_MS) */
+@media (pointer: coarse) {
+  .tg-col, .tg-scroll.scrolls .tg-col, .ev, .chip-ev, .tp-item { touch-action: pan-x pan-y; }
+  .ev, .chip-ev, .tp-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}

@@ -1,0 +1,53 @@
+/* =====================================================================
+   Charcoal theme with glass controls (chosen 2026-12-18).
+   The page and its content stay plain and solid. Only the floating
+   controls are glass: round header buttons, the "type it" box, ghost
+   buttons, the selected menu item and the phone's floating tab bar.
+   Loaded last (after tokens.css).
+   ===================================================================== */
+:root {
+  --bg: #151517; --surface: #151517; --panel: #1e1e21; --panel-2: #27272b; --panel-3: #303035;
+  --accent: #f2f2f3; --accent-rgb: 242, 242, 243;
+  --brand: var(--accent); --brand-2: var(--accent); --brand-hover: #fff; --brand-ink: #111113; --brand-soft: rgba(255, 255, 255, .10);
+  /* glass */
+  --gc: rgba(110, 110, 120, .30); --gc-bar: rgba(54, 54, 60, .94); --gc-on: rgba(255, 255, 255, .14);
+  --gc-rim: rgba(255, 255, 255, .13); --gc-hi: rgba(255, 255, 255, .18); --gc-lo: rgba(0, 0, 0, .25);
+  --gc-shadow: 0 6px 20px -8px rgba(0, 0, 0, .7);
+  --gc-blur: blur(20px) saturate(160%);
+}
+html, body, .app { background: var(--bg); }
+
+/* the glass recipe */
+.app-head :is(.icon-btn, .bell, .btn:not(.primary), .side-menu), .mic-btn, .quick-input,
+.app-main :is(.btn.ghost, .btn:not(.primary):not(.linklike):not(.icon-only)):not(:is(.row, li, .pick, .tabs, .subnav, .seg, .calx-views) *),
+.side-item.on {
+  background: var(--gc); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+  border: 1px solid var(--gc-rim);
+  box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
+.app-head :is(.icon-btn, .bell, .btn:not(.primary), .side-menu), .mic-btn { border-radius: var(--r-pill); }
+.app-head .add-btn, .btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 14px -6px rgba(var(--accent-rgb), .45); }
+.quick-input { border-radius: var(--r-pill); }
+.side-item { border-radius: var(--r-pill); }
+.side-item.on { color: var(--ink); }
+
+@media (max-width: 899px) {
+  .app-col, .app .app-head { background: var(--bg); }
+  .app-head .bell, .app-head .icon-btn, .app-head .add-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  .app-main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  /* floating bar: a glass capsule for the main tabs and a separate glass circle for More */
+  .tabbar { position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 50;
+    background: none; border: none; padding: 0; gap: 10px; isolation: isolate; }
+  .tabbar::before { content: ""; position: absolute; z-index: -1; left: 0; top: 0; bottom: 0; right: 74px; border-radius: var(--r-pill);
+    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
+  .tabbar .tb { min-height: 62px; border-radius: var(--r-pill); margin: 4px 0; }
+  .tabbar .tb:first-child { margin-left: 5px; }
+  .tabbar .tb.tb-more { flex: none; width: 64px; height: 64px; min-height: 64px; margin: 0 0 0 12px;
+    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
+  .tabbar .tb.on:not(.tb-more) { background: var(--gc-on); box-shadow: inset 0 1px 0 var(--gc-hi); }
+  .tabbar .tb.on > *, .tabbar .tb.on::before, .tabbar .tb.on::after { background: none; box-shadow: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --gc: #3a3a40; --gc-bar: #2e2e33; }
+}
