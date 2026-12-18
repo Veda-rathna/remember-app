@@ -2,7 +2,8 @@ import { useState } from 'react'
 import '../templates.css'
 import { allTemplates, fromTask, toTask } from '../lib/templates'
 import type { Task, TaskTemplate } from '../lib/types'
-import { Empty, LineIcon, Modal, ask, useApp } from '../ui'
+import { Empty, LineIcon, Modal, ask, touchOnly, useApp } from '../ui'
+import { MoreMenu } from '../popover'
 import { TaskForm } from './Tasks'
 
 /** Pick a template: opens the task form filled in, or adds it to the Inbox as is. */
@@ -88,29 +89,27 @@ export function TemplateSettings() {
   }
   return (
     <>
-      <h3 className="sub-title">Templates</h3>
-      <div className="card">
-        {list.length === 0 ? <p className="muted">No templates. Open a task and choose Save as template.</p> : (
-          <ul className="tpl-list">
-            {list.map((tpl) => (
-              <li key={tpl.id} className="tpl-row">
-                {editing === tpl.id ? (
-                  <span className="tpl-edit">
-                    <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename(tpl)} aria-label="Template name" autoFocus />
-                    <button className="btn primary" onClick={() => rename(tpl)} disabled={!name.trim()}>Save</button>
-                    <button className="btn ghost" onClick={() => setEditing(null)}>Cancel</button>
-                  </span>
-                ) : (
-                  <>
-                    <span className="tpl-name"><b>{tpl.name}</b><small>{tpl.steps.length} {tpl.steps.length === 1 ? 'step' : 'steps'}</small></span>
-                    <button className="btn ghost sm" onClick={() => { setName(tpl.name); setEditing(tpl.id) }}>Rename</button>
-                    <button className="btn ghost sm danger" onClick={() => remove(tpl)}>Delete</button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+      <h2 className="st-h">Templates</h2>
+      <div className="card st-card">
+        {list.length === 0 ? <div className="st-row"><span className="st-desc">No templates yet. Open a task and choose Save as template.</span></div> : list.map((tpl) => (
+          editing === tpl.id ? (
+            <div key={tpl.id} className="st-row st-rename">
+              <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename(tpl)} aria-label="Template name" autoFocus={!touchOnly()} />
+              <span className="st-ctl">
+                <button className="btn primary sm" onClick={() => rename(tpl)} disabled={!name.trim()}>Save</button>
+                <button className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button>
+              </span>
+            </div>
+          ) : (
+            <div key={tpl.id} className="st-row">
+              <div className="st-text"><span className="st-label">{tpl.name}</span><span className="st-desc">{tpl.steps.length} {tpl.steps.length === 1 ? 'step' : 'steps'}</span></div>
+              <MoreMenu label={`More for ${tpl.name}`} items={[
+                { label: 'Rename', icon: 'tag', onClick: () => { setName(tpl.name); setEditing(tpl.id) } },
+                { label: 'Delete', icon: 'close', danger: true, onClick: () => void remove(tpl) },
+              ]} />
+            </div>
+          )
+        ))}
       </div>
     </>
   )

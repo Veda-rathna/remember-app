@@ -4,6 +4,7 @@ import { addDays, today } from '../lib/dates'
 import { stuckTasks } from '../lib/stuck'
 import { moveTask } from '../lib/taskflow'
 import { DateInput } from '../inputs'
+import { MoreMenu } from '../popover'
 import { stagger, useApp } from '../ui'
 import './stuck.css'
 
@@ -26,10 +27,12 @@ export function StuckSection() {
           <li key={task.id} className="stk-row">
             <span className="stk-text"><b>{task.title}</b><small className="muted">{label}</small></span>
             <span className="stk-actions">
-              <button className="btn ghost sm" onClick={() => change(task.id, (t) => { t.stuckOkUntil = addDays(ref, 30) }, 'Hidden from Stuck for 30 days', true)}>Keep</button>
               <button className="btn ghost sm" onClick={() => setDating(dating === task.id ? null : task.id)}>New date</button>
-              <button className="btn ghost sm" onClick={() => change(task.id, (t) => { t.someday = true }, 'Moved to Someday', true)}>Someday</button>
-              <button className="btn ghost sm" onClick={() => change(task.id, (t) => { t.status = 'archived' }, 'Dropped', true)}>Drop</button>
+              <MoreMenu label={`More actions for ${task.title}`} items={[
+                { label: 'Keep', icon: 'check', onClick: () => change(task.id, (t) => { t.stuckOkUntil = addDays(ref, 30) }, 'Hidden from Stuck for 30 days', true) },
+                { label: 'Someday', icon: 'clock', onClick: () => change(task.id, (t) => { t.someday = true }, 'Moved to Someday', true) },
+                { label: 'Drop', icon: 'close', onClick: () => change(task.id, (t) => { t.status = 'archived' }, 'Dropped', true) },
+              ]} />
             </span>
             {dating === task.id && (
               <div className="stk-date">

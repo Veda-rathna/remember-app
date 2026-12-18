@@ -3,11 +3,11 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { nice, today } from './lib/dates'
 import { niceTime } from './lib/schedule'
 import { uid } from './lib/engine'
-import { KIND_LABEL, describeRepeat, parseEntry, type Kind, type Parsed } from './lib/quick'
-import type { Habit, IncomeSource, ManualExpense, Task } from './lib/types'
-import { AmountInput, DateInput, TimeInput } from './inputs'
+import { KIND_LABEL, describeRepeat, parseEntry, receivedName, type Kind, type Parsed } from './lib/quick'
+import type { Habit, IncomeSource, ManualExpense, ReceivedKind, ReceivedMoney, Task } from './lib/types'
+import { AmountInput, DateInput, Select, TimeInput } from './inputs'
 import { MicButton } from './MicButton'
-import { CategorySelect, Field, LineIcon, Modal, type LineName, useApp } from './ui'
+import { CategorySelect, Field, LineIcon, Modal, type LineName, touchOnly, useApp } from './ui'
 
 const named = <K extends string>(load: () => Promise<Record<K, unknown>>, name: K) =>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,18 +15,20 @@ const named = <K extends string>(load: () => Promise<Record<K, unknown>>, name: 
 const TaskForm = named(() => import('./pages/Tasks'), 'TaskForm')
 const ExpenseForm = named(() => import('./pages/Money'), 'ExpenseForm')
 const IncomeForm = named(() => import('./pages/Money'), 'IncomeForm')
+const ReceivedForm = named(() => import('./pages/Money'), 'ReceivedForm')
+const RECEIVED_TYPES: [ReceivedKind, string][] = [['family', 'From family'], ['gift', 'Gift'], ['refund', 'Refund'], ['cashback', 'Cashback'], ['reimbursed', 'Reimbursed'], ['other', 'Other']]
 const HabitForm = named(() => import('./pages/Track'), 'HabitForm')
 
-const KIND_ICON: Record<Kind, LineName> = { bill: 'repeat', habit: 'flame', expense: 'receipt', income: 'income', task: 'tasks' }
+const KIND_ICON: Record<Kind, LineName> = { bill: 'repeat', habit: 'flame', expense: 'receipt', income: 'income', received: 'gift', task: 'tasks' }
 const HABIT_COLORS = ['#6fd6ff', '#6be3b0', '#ffc15e', '#ff8fa3', '#b69cff', '#8fbcff', '#f2a0c0']
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-const needsAmount = (p: Parsed) => p.kind === 'bill' || p.kind === 'expense' || p.kind === 'income'
+const needsAmount = (p: Parsed) => p.kind === 'bill' || p.kind === 'expense' || p.kind === 'income' || p.kind === 'received'
 const valid = (p: Parsed) => {
   if (needsAmount(p) && !((p as { amount: number }).amount > 0)) return false
-  return p.kind === 'expense' || !!(p.kind === 'habit' || p.kind === 'income' ? p.name : p.title).trim()
+  return p.kind === 'expense' || p.kind === 'received' || !!(p.kind === 'habit' || p.kind === 'income' ? p.name : p.title).trim()
 }
-const titleOf = (p: Parsed) => (p.kind === 'habit' ? p.name : p.kind === 'income' ? p.name : p.kind === 'expense' ? p.note || 'Expense' : p.title)
+const titleOf = (p: Parsed) => (p.kind === 'habit' ? p.name : p.kind === 'income' ? p.name : p.kind === 'received' ? receivedName(p) : p.kind === 'expense' ? p.note || 'Expense' : p.title)
 
 /** The sentence box with its preview card. `onDone` is called after saving or when the full form closes. */
 export default function QuickAdd({ initialText = '', autoFocus, voice, compact, onDone }: {
@@ -47,7 +49,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
     const t = setTimeout(() => setP(parseEntry(text, today(), stateRef.current, as)), 150)
     return () => clearTimeout(t)
   }, [text, as])
-  useEffect(() => { if (autoFocus) box.current?.focus() }, [autoFocus])
+  useEffect(() => { if (autoFocus && !touchOnly()) box.current?.focus() }, [autoFocus])
 
   const set = (patch: Partial<Parsed>) => setP((x) => (x ? ({ ...x, ...patch } as Parsed) : x))
   const cur = state.settings.currency
@@ -79,6 +81,10 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
       const i: IncomeSource = { id, name: p.name.trim(), type: /salary/i.test(p.name) ? 'salary' : 'other', amount: p.amount, active: false, receipts: [{ id: uid(), date: p.date, amount: p.amount }], createdAt: day }
       update((d) => { d.incomes.unshift(i) })
       toast(`Added: ${title}`, () => update((d) => { d.incomes = d.incomes.filter((x) => x.id !== id) }))
+    } else if (p.kind === 'received') {
+      const r: ReceivedMoney = { id, date: p.date, amount: p.amount, kind: p.type, createdAt: day, ...(p.from?.trim() ? { from: p.from.trim() } : {}), ...(p.note.trim() ? { note: p.note.trim() } : {}) }
+      update((d) => { d.received ??= []; d.received.unshift(r) })
+      toast(`Added: ${title}`, () => update((d) => { d.received = (d.received ?? []).filter((x) => x.id !== id) }))
     } else {
       const h: Habit = {
         id, name: p.name.trim(), color: HABIT_COLORS[(state.habits?.length ?? 0) % HABIT_COLORS.length], target: 1, log: {}, createdAt: day,
@@ -143,7 +149,14 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
               <Field label="Amount"><AmountInput currency={cur} value={p.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
               <Field label="Date"><DateInput past value={p.date} onChange={(v) => v && set({ date: v })} /></Field>
             </>}
+            {p.kind === 'received' && <>
+              <Field label="From"><input value={p.from ?? ''} placeholder="e.g. Dad" onChange={(e) => set({ from: e.target.value })} /></Field>
+              <Field label="Amount"><AmountInput currency={cur} value={p.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
+              <Field label="Kind"><Select value={p.type} onChange={(e) => set({ type: e.target.value as ReceivedKind })}>{RECEIVED_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+              <Field label="Date"><DateInput past value={p.date} onChange={(v) => v && set({ date: v })} /></Field>
+            </>}
           </div>
+          {p.kind === 'received' && <p className="muted small quick-repeat">Kept apart from income</p>}
           {(p.kind === 'bill' || p.kind === 'task' || p.kind === 'habit') && (
             <p className="muted small quick-repeat">
               Repeat: {p.kind === 'habit' ? describeRepeat(undefined, p.days ?? [0, 1, 2, 3, 4, 5, 6]) : describeRepeat(p.recurrence)}
@@ -167,6 +180,7 @@ export default function QuickAdd({ initialText = '', autoFocus, voice, compact, 
           } satisfies Partial<Task>} />}
           {full.kind === 'expense' && <ExpenseForm onClose={close} initial={{ amount: full.amount, date: full.date, categoryId: full.categoryId ?? 'other', note: full.note || undefined } satisfies Partial<ManualExpense>} />}
           {full.kind === 'income' && <IncomeForm onClose={close} initial={{ name: full.name, amount: full.amount, type: /salary/i.test(full.name) ? 'salary' : 'other' } satisfies Partial<IncomeSource>} />}
+          {full.kind === 'received' && <ReceivedForm onClose={close} initial={{ amount: full.amount, date: full.date, kind: full.type, from: full.from, note: full.note || undefined } satisfies Partial<ReceivedMoney>} />}
           {full.kind === 'habit' && <HabitForm onClose={close} initial={{ name: full.name, time: full.time, days: full.days, durationMin: full.durationMin, goalId: full.goalId, areaId: full.areaId } satisfies Partial<Habit>} />}
         </Suspense>
       )}

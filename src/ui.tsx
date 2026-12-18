@@ -77,6 +77,33 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * Makes an element behave like a proper dialog for keyboard and screen reader users:
  * Escape closes it, Tab stays inside it, and focus goes back to where it was when it closes.
  */
+/**
+ * True on phones and tablets (a finger, no mouse). There we never put the cursor in a text box
+ * by ourselves, because that pops the on-screen keyboard over the dialog before the person has
+ * even seen it. The keyboard opens only when they tap a text box.
+ */
+/** True while the media query matches; follows changes (rotation, window resize). */
+export function useMedia(q: string) {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const h = () => setM(mq.matches)
+    h()
+    mq.addEventListener('change', h)
+    return () => mq.removeEventListener('change', h)
+  }, [q])
+  return m
+}
+
+/** The CSS zoom on .app (1.25 / 1.5 on very large screens, see tokens.css). Pointer and
+ * getBoundingClientRect values are in screen px; divide by this to get the app's own px. */
+export const appZoom = () => {
+  const el = typeof document !== 'undefined' ? document.querySelector('.app') : null
+  return (el && parseFloat(getComputedStyle(el).zoom)) || 1
+}
+
+export const touchOnly = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
+
 export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () => void, opts: { focusFirst?: boolean } = {}) {
   const close = useRef(onClose)
   close.current = onClose
@@ -86,7 +113,7 @@ export function useDialog(ref: React.RefObject<HTMLElement | null>, onClose: () 
     const before = document.activeElement as HTMLElement | null
     const el = ref.current
     if (el && !el.contains(document.activeElement)) {
-      const first = opts.focusFirst ? el.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=radio]), select, textarea') : null
+      const first = opts.focusFirst && !touchOnly() ? el.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=radio]), select, textarea') : null
       ;(first ?? el).focus({ preventScroll: true })
     }
     const k = (e: KeyboardEvent) => {
@@ -190,11 +217,32 @@ export function useExitAnimation(ref: React.RefObject<HTMLElement | null>) {
   }, [])
 }
 
+/** Marks a scrolling dialog body with data-more while there is more below, so CSS can show a quiet cue above the footer. */
+export function useScrollCue(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => {
+      const more = el.scrollHeight - el.scrollTop - el.clientHeight > 4
+      if (more !== (el.dataset.more === '1')) { if (more) el.dataset.more = '1'; else delete el.dataset.more }
+    }
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    const mo = new MutationObserver(check)
+    mo.observe(el, { childList: true, subtree: true })
+    return () => { el.removeEventListener('scroll', check); ro.disconnect(); mo.disconnect() }
+  }, [ref])
+}
+
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => { if (!document.querySelector('.clash-back')) onClose() }, { focusFirst: !wide })
   useExitAnimation(back)
+  const body = useRef<HTMLDivElement>(null)
+  useScrollCue(body)
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && !wide && onClose()}>
@@ -203,7 +251,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
             <h2>{title}</h2>
             <button className="icon-btn" onClick={onClose} aria-label="Close"><LineIcon name="close" size={20} /></button>
           </div>
-          <div className="modal-body">{children}</div>
+          <div className="modal-body" ref={body}>{children}</div>
           {footer && <div className="modal-foot">{footer}</div>}
         </div>
       </div>
@@ -262,11 +310,12 @@ export function CatDot({ id, sep }: { id?: string; sep?: boolean }) {
 }
 
 /** Comma separated day offsets, e.g. "30, 7, 1". */
-export function OffsetsInput({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+export function OffsetsInput({ value, onChange, label }: { value: number[]; onChange: (v: number[]) => void; label?: string }) {
   const [text, setText] = useState(value.join(', '))
   return (
     <input
       inputMode="numeric"
+      aria-label={label}
       value={text}
       onChange={(e) => {
         setText(e.target.value)
@@ -424,7 +473,8 @@ export function TipHost() {
         if (current !== el || !el.isConnected || !el.dataset.tip) return
         const r = el.getBoundingClientRect()
         const below = r.top < 48
-        setTip({ text: el.dataset.tip, x: Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12), y: below ? r.bottom + 8 : r.top - 8, below, id: ++seq })
+        const z = appZoom() // the tip is zoomed like the app (tokens.css), so place it in its own px
+        setTip({ text: el.dataset.tip, x: Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12) / z, y: (below ? r.bottom + 8 : r.top - 8) / z, below, id: ++seq })
       }, delay)
     }
     const hide = () => { clearTimeout(timer); current = null; setTip(null) }
@@ -475,6 +525,7 @@ const LINE_ICONS = {
   assets: <><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
   money: <><path d="M3 7h18v10H3z" /><circle cx="12" cy="12" r="2.6" /><path d="M6 10v4M18 10v4" /></>,
   more: <><path d="M4 7h16M4 12h16M4 17h10" /></>,
+  dots: <><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></>,
   receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,

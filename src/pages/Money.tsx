@@ -1,4 +1,7 @@
+import './wp3.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { MoreMenu, Popover } from '../popover'
+import { rangeLabel } from './rangeLabel'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
 import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, receivedIn, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
@@ -12,7 +15,8 @@ import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
 import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, ReceivedKind, ReceivedMoney, SubStatus, Subscription } from '../lib/types'
 const NetWorthView = lazy(() => import('./NetWorth'))
-import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, useScrollEdges, ask } from '../ui'
+import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
+import { SubNav } from '../subnav'
 
 export function SubscriptionForm({ sub, onClose }: { sub?: Subscription; onClose: () => void }) {
   const { state, update, toast } = useApp()
@@ -131,16 +135,16 @@ const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 
 
 /* ---------- Received money (not income) ---------- */
 
-export const RECEIVED_LABEL: Record<ReceivedKind, string> = { gift: 'Gift', family: 'From family', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Other' }
+export const RECEIVED_LABEL: Record<ReceivedKind, string> = { family: 'From family', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Other' }
 const RECEIVED_ICON: Record<ReceivedKind, LineName> = { gift: 'gift', family: 'users', refund: 'undo', cashback: 'card', reimbursed: 'receipt', other: 'plus' }
-const RECEIVED_FROM_HINT: Record<ReceivedKind, string> = { gift: 'e.g. Uncle, friends', family: 'e.g. Amma, Appa', refund: 'e.g. Amazon, IRCTC', cashback: 'e.g. Credit card, Paytm', reimbursed: 'e.g. Office', other: 'Who gave it' }
+const RECEIVED_FROM_HINT: Record<ReceivedKind, string> = { gift: 'e.g. Uncle, friends', family: 'e.g. Dad, Amma, brother', refund: 'e.g. Amazon, IRCTC', cashback: 'e.g. Credit card, Paytm', reimbursed: 'e.g. Office', other: 'Who gave it' }
 
 /** "Gift from Uncle", "From Amma", "Refund from Amazon", or just the kind. */
-export const receivedTitle = (r: ReceivedMoney) => (!r.from ? RECEIVED_LABEL[r.kind] : r.kind === 'family' ? `From ${r.from}` : `${RECEIVED_LABEL[r.kind]} from ${r.from}`)
+export const receivedTitle = (r: ReceivedMoney) => (!r.from ? RECEIVED_LABEL[r.kind] : r.kind === 'family' || r.kind === 'other' ? `From ${r.from}` : `${RECEIVED_LABEL[r.kind]} from ${r.from}`)
 
 export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney; onClose: () => void; initial?: Partial<ReceivedMoney> }) {
   const { state, update, toast } = useApp()
-  const [r, setR] = useState<ReceivedMoney>(item ?? { id: uid(), date: today(), amount: 0, kind: 'gift', createdAt: today(), ...initial })
+  const [r, setR] = useState<ReceivedMoney>(item ?? { id: uid(), date: today(), amount: 0, kind: 'family', createdAt: today(), ...initial })
   const set = (p: Partial<ReceivedMoney>) => setR((x) => ({ ...x, ...p }))
   return (
     <Modal title={item ? 'Edit received money' : 'Add received money'} onClose={onClose}
@@ -156,7 +160,7 @@ export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney;
           update((d) => { d.received ??= []; const k = d.received.findIndex((x) => x.id === out.id); if (k >= 0) d.received[k] = out; else d.received.unshift(out) })
           toast(item ? 'Saved' : 'Received money added'); onClose()
         }}>Save</button></>}>
-      <p className="muted small">For money that is not income, like a gift, a refund or cashback. It does not change your income or savings rate.</p>
+      <p className="muted small">For one-time money that is not income, like Dad sending you money, a gift, a refund or cashback. It does not change your income or savings rate.</p>
       <Field label="Amount"><AmountInput big currency={state.settings.currency} value={r.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
       <Field label="What kind">
         <div className="seg">
@@ -169,7 +173,7 @@ export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney;
         <Field label="From"><input value={r.from ?? ''} onChange={(e) => set({ from: e.target.value })} placeholder={RECEIVED_FROM_HINT[r.kind]} /></Field>
         <Field label="Date"><DateInput past value={r.date} onChange={(v) => v && set({ date: v })} /></Field>
       </div>
-      <Field label="Note"><input value={r.note ?? ''} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. Birthday, returned shoes" /></Field>
+      <Field label="Note"><input value={r.note ?? ''} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. For college fees, birthday" /></Field>
     </Modal>
   )
 }
@@ -199,14 +203,10 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
             const r = parseEntry(t, today(), state)
             if (r.kind === 'expense') set({ amount: r.amount, date: r.date, ...(r.categoryId ? { categoryId: r.categoryId } : {}), note: r.note || undefined })
           })} />
-          <span className="muted small">Or say it, e.g. "Petrol 500"</span>
+          <span className="muted mic-hint">Or say it, e.g. "Petrol 500"</span>
         </div>
       )}
-      <div className="cat-pick">
-        {state.categories.map((c) => (
-          <button key={c.id} className={e.categoryId === c.id ? 'cat-chip on' : 'cat-chip'} style={{ ['--c' as string]: c.color }} onClick={() => set({ categoryId: c.id })}>{c.name}</button>
-        ))}
-      </div>
+      <CatChips value={e.categoryId} onChange={(v) => set({ categoryId: v })} />
       {hint && (hint.over
         ? <p className="small neg budget-hint">This puts {catName} {money(-hint.after, cur)} over budget</p>
         : <p className="small muted budget-hint">{hint.name} budget: {money(hint.left, cur)} left, {hint.daysLeft} {hint.daysLeft === 1 ? 'day' : 'days'} to go</p>)}
@@ -215,6 +215,36 @@ export function ExpenseForm({ expense, onClose, initial }: { expense?: ManualExp
         <Field label="Note"><input value={e.note ?? ''} onChange={(x) => set({ note: x.target.value || undefined })} placeholder="e.g. Vegetables" /></Field>
       </div>
     </Modal>
+  )
+}
+
+/** The 5 most used categories as chips, the rest behind a "More..." chip. */
+function CatChips({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+  const { state } = useApp()
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const top = useMemo(() => {
+    const n: Record<string, number> = {}
+    for (const x of state.manualExpenses) if (x.categoryId) n[x.categoryId] = (n[x.categoryId] ?? 0) + 1
+    const order = state.categories.map((c, i) => ({ c, i, n: n[c.id] ?? 0 })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 5).map((x) => x.c)
+    const sel = state.categories.find((c) => c.id === value)
+    return sel && !order.includes(sel) ? [...order.slice(0, 4), sel] : order
+  }, [state.categories, state.manualExpenses, value])
+  const rest = state.categories.filter((c) => !top.includes(c))
+  return (
+    <div className="cat-pick" role="group" aria-label="Category">
+      {top.map((c) => (
+        <button key={c.id} type="button" className={value === c.id ? 'cat-chip on' : 'cat-chip'} aria-pressed={value === c.id} style={{ ['--c' as string]: c.color }} onClick={() => onChange(c.id)}>{c.name}</button>
+      ))}
+      {rest.length > 0 && <button ref={btn} type="button" className="cat-chip cat-more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>More…</button>}
+      {open && (
+        <Popover anchor={btn} label="All categories" focusInside onClose={(r) => { setOpen(false); if (r) btn.current?.focus() }}>
+          <div className="menu" role="menu" data-cols="1">
+            {rest.map((c) => <button key={c.id} type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onChange(c.id) }}><span className="dot" style={{ background: c.color }} /><span className="menu-l">{c.name}</span></button>)}
+          </div>
+        </Popover>
+      )}
+    </div>
   )
 }
 
@@ -323,27 +353,28 @@ function SuggestBudgets({ onClose }: { onClose: () => void }) {
 /* ---------- Page ---------- */
 
 type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'received' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['networth', 'Net worth'], ['report', 'Report'], ['bills', 'Bills'], ['budgets', 'Budgets'], ['goals', 'Savings'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading'], ['income', 'Income'], ['received', 'Received'], ['expenses', 'Expenses'], ['subs', 'Subscriptions']]
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['expenses', 'Expenses'], ['budgets', 'Budgets'], ['bills', 'Bills'], ['subs', 'Subscriptions'], ['income', 'Income'], ['received', 'Received'], ['goals', 'Savings'], ['networth', 'Net worth'], ['report', 'Report'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
     <div className="period">
-      <div className="seg">
-        {(['week', 'month', 'quarter', 'year', 'custom'] as BudgetPeriod[]).map((p) => (
-          <button key={p} aria-pressed={period === p} className={period === p ? 'seg-btn on' : 'seg-btn'} onClick={() => { setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</button>
-        ))}
+      <div className="period-row">
+        <Select className="period-sel" aria-label="Period" value={period} onChange={(e) => { const p = e.target.value as BudgetPeriod; setPeriod(p); setRange(p === 'custom' ? { from: addDays(today(), -29), to: today() } : periodRange(p)) }}>
+          {(['week', 'month', 'quarter', 'year', 'custom'] as BudgetPeriod[]).map((p) => <option key={p} value={p}>{p === 'custom' ? 'Custom' : p[0].toUpperCase() + p.slice(1)}</option>)}
+        </Select>
+        {period !== 'custom' && (
+          <span className="period-nav">
+            <button className="icon-btn" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={18} /></button>
+            <b className="period-range">{rangeLabel(range.from, range.to, period)}</b>
+            <button className="icon-btn" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={18} /></button>
+          </span>
+        )}
       </div>
-      {period === 'custom' ? (
-        <span className="period-nav">
+      {period === 'custom' && (
+        <span className="period-nav period-custom">
           <DateInput label="From" value={range.from} max={range.to} onChange={(v) => v && setRange({ ...range, from: v })} />
           <span>to</span>
           <DateInput label="To" value={range.to} min={range.from} onChange={(v) => v && setRange({ ...range, to: v })} />
-        </span>
-      ) : (
-        <span className="period-nav">
-          <button className="btn ghost sm" aria-label="Previous" onClick={() => setRange(shiftRange(period, range, -1))}><LineIcon name="chevLeft" size={16} /></button>
-          <b>{nice(range.from, true)} – {nice(range.to, true)}</b>
-          <button className="btn ghost sm" aria-label="Next" onClick={() => setRange(shiftRange(period, range, 1))}><LineIcon name="chevRight" size={16} /></button>
         </span>
       )}
     </div>
@@ -421,15 +452,12 @@ export default function Money() {
   const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
     : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'received' ? { received: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
-  const tabsRef = useRef<HTMLDivElement>(null)
-  useScrollEdges(tabsRef, view)
 
   return (
-    <div className="page">
+    <div className={view === 'overview' || view === 'report' ? 'page' : 'page narrow'}>
       <div className="toolbar sticky-tools">
-        <div className="tabs scroll-x" role="tablist" aria-label="Money sections" ref={tabsRef}>
-          {VIEWS.map(([v, l]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }}>{l}</button>)}
-        </div>
+        <SubNav items={VIEWS} value={view} label="Money sections" show={{ phone: 3, tablet: 5, wide: 7 }}
+          onChange={(v) => { setView(v); if (v === 'groups' && view === 'groups') setGroupId(null) }} />
       </div>
 
       <div key={view} className="fade-in">
@@ -440,7 +468,7 @@ export default function Money() {
           <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Income</span><span className="stat-n"><AnimatedNumber value={totalIn} format={fmtM} /></span></div>
           <div className="card stat enter tint-bad" style={stagger(1)}><span className="stat-label">Spent</span><span className="stat-n"><AnimatedNumber value={totalSpent} format={fmtM} /></span></div>
           <div className="card stat enter tint-brand" style={stagger(2)}><span className="stat-label">{saved >= 0 ? 'Saved' : 'Overspent'}</span><span className={`stat-n ${saved < 0 ? 'neg' : ''}`}><AnimatedNumber value={Math.abs(saved)} format={fmtM} /></span></div>
-          <div className="card stat enter ring-stat" style={stagger(3)}><Ring pct={Math.max(0, rate)} size={64} stroke={7} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'}><b>{Math.round(rate * 100)}%</b></Ring><span className="stat-label">Savings rate</span></div>
+          <div className="card stat enter ring-stat" style={stagger(3)}><span className="stat-label">Savings rate</span><span className="ring-line"><Ring pct={Math.max(0, rate)} size={40} stroke={5} tone={rate >= 0.2 ? 'ok' : rate >= 0 ? 'warn' : 'over'} /><span className={`stat-n ${rate < 0 ? 'neg' : ''}`}>{Math.round(rate * 100)}%</span></span></div>
         </div>
         <div className="two-col">
           <div className="card enter" style={stagger(4)}>
@@ -460,9 +488,9 @@ export default function Money() {
           </div>
           <div className="card enter" style={stagger(5)}>
             <h2 className="sub-title">Where the money went</h2>
-            {byCat.length ? <div className="bars">{byCat.map((r, k) => (
-              <div key={r.label} className="bar-row enter" style={stagger(k)}>
-                <span className="bar-label"><span className="dot" style={{ background: r.color }} /> {r.label}</span>
+            {byCat.length ? <div className="bars bars-neutral">{byCat.map((r, k) => (
+              <div key={r.label} className={`bar-row enter${k === 0 ? ' is-top' : ''}`} style={stagger(k)}>
+                <span className="bar-label">{r.label}</span>
                 <Progress pct={r.value / maxCat} tone="cat" />
                 <span className="bar-val">{fmtM(r.value)}</span>
               </div>
@@ -480,13 +508,13 @@ export default function Money() {
           </div>
           <div className="card enter" style={stagger(7)}>
             <h2 className="sub-title">Beyond spending</h2>
-            <ul className="mini-list two">
-              <li><button className="linklike" onClick={() => setView('networth')}>Net worth</button><b>{fmtM(worth)}</b></li>
-              <li><button className="linklike" onClick={() => setView('received')}>Received, not income</button><b className={totalGot ? 'up' : ''}>{totalGot ? '+' : ''}{fmtM(totalGot)}</b></li>
-              <li><button className="linklike" onClick={() => setView('owed')}>People owe you</button><b className={totals.owedToMe ? 'up' : ''}>{fmtM(totals.owedToMe)}</b></li>
-              <li><button className="linklike" onClick={() => setView('owed')}>You owe</button><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b></li>
-              <li><button className="linklike" onClick={() => setView('goals')}>In savings goals</button><b>{fmtM(inSavings)}</b></li>
-              <li><button className="linklike" onClick={() => setView('trading')}>Trading, booked</button><b className={trading.realized > 0 ? 'up' : trading.realized < 0 ? 'down' : ''}>{trading.realized < 0 ? '−' : trading.realized > 0 ? '+' : ''}{fmtM(Math.abs(trading.realized))}</b></li>
+            <ul className="mini-list two rows-nav">
+              <li><button className="row-link" onClick={() => setView('networth')}><span>Net worth</span><b>{fmtM(worth)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('received')}><span>Received, not income</span><b>{totalGot ? '+' : ''}{fmtM(totalGot)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('owed')}><span>People owe you</span><b >{fmtM(totals.owedToMe)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('owed')}><span>You owe</span><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('goals')}><span>In savings goals</span><b>{fmtM(inSavings)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('trading')}><span>Trading, booked</span><b>{trading.realized < 0 ? '−' : trading.realized > 0 ? '+' : ''}{fmtM(Math.abs(trading.realized))}</b><LineIcon name="chevRight" size={16} /></button></li>
             </ul>
           </div>
           <div className="card enter" style={stagger(8)}>
@@ -501,15 +529,15 @@ export default function Money() {
       {view === 'budgets' && (state.budgets.length === 0
         ? <Empty place="money-budgets" action={{ onClick: add }}><p><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></p></Empty>
         : <>
-          <div className="budget-tools"><button className="btn ghost" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
+          <div className="section-row budget-tools"><h2 className="sub-title">Budgets</h2><button className="btn ghost sm" onClick={() => setSuggesting(true)}>Set up from my spending</button></div>
           <div className="budget-grid">{sortedBudgets.map((b, k) => <BudgetCard key={b.id} b={b} i={k} onOpen={() => setEdit({ budget: b })} />)}</div>
         </>)}
 
       {view === 'income' && <>
-        <div className="cards">
-          <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Regular income / month</span><span className="stat-n"><AnimatedNumber value={monthlyIn} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(2)}><span className="stat-label">Next payday</span><span className="stat-n sm">{expected[0] ? `${nice(expected[0].date)}` : '—'}</span></div>
+        <div className="stat-card stat-3 enter" style={stagger(0)}>
+          <div className="stat"><span className="stat-label">Regular / month</span><span className="stat-n"><AnimatedNumber value={monthlyIn} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Received this month</span><span className="stat-n"><AnimatedNumber value={incomeIn(state, periodRange('month')).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Next payday</span><span className="stat-n next-date">{expected[0] ? nice(expected[0].date) : '—'}</span></div>
         </div>
         {state.incomes.length === 0 ? <Empty place="money-income" action={{ onClick: add }} /> : (
           <ul className="list">
@@ -602,10 +630,10 @@ export default function Money() {
       {view === 'trading' && <TradingView adding={adding === 'trading'} setAdding={(v) => setAdding(v ? 'trading' : null)} />}
 
       {view === 'subs' && <>
-        <div className="cards">
-          <div className="card stat enter" style={stagger(0)}><span className="stat-label">Per month ({live.length} active)</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
-          <div className="card stat enter" style={stagger(2)}><span className="stat-label">Free trials running</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span></div>
+        <div className="stat-card stat-3 enter" style={stagger(0)}>
+          <div className="stat"><span className="stat-label">Per month</span><span className="stat-n"><AnimatedNumber value={monthlySubs} format={fmtM} /></span><span className="cap">{live.length} active</span></div>
+          <div className="stat"><span className="stat-label">Per year</span><span className="stat-n"><AnimatedNumber value={monthlySubs * 12} format={fmtM} /></span></div>
+          <div className="stat"><span className="stat-label">Trials</span><span className="stat-n">{subs.filter((s) => s.status === 'trial').length}</span><span className="cap">running</span></div>
         </div>
         {subs.length === 0 ? <Empty place="money-subscriptions" action={{ onClick: add }} /> : (
           <ul className="list">
@@ -613,7 +641,7 @@ export default function Money() {
               const st = subStatus(s, ref)
               const due = subDue(s)
               return (
-                <li key={s.id} className={`row row-${st} enter`} style={stagger(k)}>
+                <li key={s.id} className={`row row-${st} sub-row${s.status === 'active' ? ' has-paid' : ''} enter`} style={stagger(k)}>
                   <span className="row-icon" aria-hidden><LineIcon name="repeat" size={20} /></span>
                   <button className="row-main linklike" onClick={() => setEdit({ sub: s })}>
                     <span className="row-title">{s.name} <span className="muted">{money(s.amount, cur)} / {unitLabel(s.cycleEvery, s.cycleUnit).replace(/^1 /, '')}</span></span>
@@ -622,7 +650,10 @@ export default function Money() {
                   {s.status === 'trial' ? <Pill status={st} text="Trial" /> : s.status === 'cancelled' ? <Pill status="none" text="Cancelled" /> : <Pill status={st} />}
                   <span className="row-actions">
                     {s.status === 'active' && <button className="btn primary sm" onClick={() => { update((d) => { const i = d.subscriptions.findIndex((x) => x.id === s.id); d.subscriptions[i] = renewSub(d.subscriptions[i], ref) }); toast('Payment recorded, next renewal moved') }}>Paid</button>}
-                    {s.status !== 'cancelled' && <button className="btn ghost sm" onClick={() => { update((d) => { const x = d.subscriptions.find((y) => y.id === s.id)!; x.status = 'cancelled'; x.cancelledAt = ref }); toast('Marked cancelled') }}>Cancel</button>}
+                    <MoreMenu label={`More for ${s.name}`} items={[
+                      { label: 'Edit', icon: 'review', onClick: () => setEdit({ sub: s }) },
+                      { label: 'Mark cancelled', icon: 'close', danger: true, hidden: s.status === 'cancelled', onClick: () => { update((d) => { const x = d.subscriptions.find((y) => y.id === s.id)!; x.status = 'cancelled'; x.cancelledAt = ref }); toast('Marked cancelled') } },
+                    ]} />
                   </span>
                 </li>
               )

@@ -1,7 +1,7 @@
 // Floating panel used by the app's own pickers and choice lists.
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Layer, useExitAnimation } from './ui'
+import { appZoom, Layer, LineIcon, useExitAnimation, type LineName } from './ui'
 
 export const isPhone = () => window.innerWidth < 600
 export const coarse = () => !!window.matchMedia?.('(pointer: coarse)').matches && isPhone()
@@ -31,15 +31,19 @@ export function Popover({ anchor, onClose, label, children, focusInside, classNa
     const place = () => {
       const a = anchor.current, p = ref.current
       if (!a || !p) return
+      // the panel carries the same CSS zoom as the app on very large screens (tokens.css):
+      // measure in screen px, then hand left/top back in the panel's own px
+      const z = appZoom()
       const r = a.getBoundingClientRect()
-      if (matchWidth) p.style.minWidth = `${Math.round(r.width)}px`
-      const w = Math.max(p.offsetWidth, 0), h = p.offsetHeight
+      if (matchWidth) p.style.minWidth = `${Math.round(r.width / z)}px`
+      const pr = p.getBoundingClientRect()
+      const w = Math.max(pr.width, 0), h = pr.height
       const vw = window.innerWidth, vh = window.innerHeight
       let left = Math.min(r.left, vw - w - 8)
       left = Math.max(8, left)
       const below = r.bottom + 6, above = r.top - 6 - h
       const top = below + h <= vh - 8 || above < 8 ? Math.max(8, Math.min(below, vh - h - 8)) : above
-      setPos({ left, top, ...(matchWidth ? { minWidth: Math.round(r.width) } : {}) })
+      setPos({ left: left / z, top: top / z, ...(matchWidth ? { minWidth: Math.round(r.width / z) } : {}) })
     }
     place()
     window.addEventListener('resize', place)
@@ -98,3 +102,38 @@ export function Popover({ anchor, onClose, label, children, focusInside, classNa
   )
 }
 
+
+// ---------- "more" menu (the row/toolbar ⋯ button) ----------
+
+export interface MoreItem { label: string; icon?: LineName; onClick: () => void; danger?: boolean; hidden?: boolean }
+
+/**
+ * A 40px round ⋯ button that opens a short menu of actions (a bottom sheet on phones).
+ * Clicks inside never reach the row underneath. Escape closes it and returns focus to the button.
+ */
+export function MoreMenu({ label, items, className = '' }: { label: string; items: MoreItem[]; className?: string }) {
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const shown = items.filter((x) => !x.hidden)
+  if (!shown.length) return null
+  return (
+    <>
+      <button ref={btn} type="button" className={`icon-btn more-btn ${className}`} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}>
+        <LineIcon name="dots" size={20} />
+      </button>
+      {open && (
+        <Popover anchor={btn} label={label} focusInside className="menu-pop" onClose={(refocus) => { setOpen(false); if (refocus) btn.current?.focus() }}>
+          <div className="menu" role="menu" aria-label={label} data-cols="1" onClick={(e) => e.stopPropagation()}>
+            {shown.map((x, i) => (
+              <button key={i} type="button" role="menuitem" className={x.danger ? 'menu-item danger' : 'menu-item'}
+                onClick={() => { setOpen(false); btn.current?.focus({ preventScroll: true }); x.onClick() }}>
+                {x.icon && <LineIcon name={x.icon} size={18} />}<span className="menu-l">{x.label}</span>
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+    </>
+  )
+}

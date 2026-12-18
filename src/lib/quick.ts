@@ -1,28 +1,33 @@
 // Plain-words entry: turns one sentence ("Pay rent 15k on 5th every month") into a bill, habit,
-// expense, income or task. Local and rule-based. Date, time and repeat reading is shared with the
+// expense, income, received money (Dad sent me 5000) or task. Local and rule-based. Date, time and repeat reading is shared with the
 // calendar quick-add (parseQuickAdd); amount reading is shared with parseAmountText.
 import { DAY_WORD, parseQuickAdd } from './calendar.js'
 import { addDays, addMonths, daysInMonth, fmt, parse, type Unit } from './dates.js'
 import { parseAmountText } from './inputs.js'
 import { matchArea } from './areas.js'
-import type { Priority, Recurrence, State } from './types.js'
+import type { Priority, ReceivedKind, Recurrence, State } from './types.js'
 
-export type Kind = 'bill' | 'habit' | 'expense' | 'income' | 'task'
+export type Kind = 'bill' | 'habit' | 'expense' | 'income' | 'received' | 'task'
 type Base = { confidence: 'high' | 'low'; alternatives?: Kind[] }
 export type Parsed = Base & (
   | { kind: 'bill'; title: string; amount: number; dueDate: string; recurrence?: Recurrence; categoryId?: string; times?: number; goalId?: string }
   | { kind: 'habit'; name: string; time?: string; days?: number[]; durationMin?: number; target: 1; goalId?: string; areaId?: string }
   | { kind: 'expense'; amount: number; date: string; categoryId?: string; note: string }
   | { kind: 'income'; amount: number; date: string; name: string }
+  /** money that came in but is not income: "Dad sent me 5000", "Refund from Amazon 1999" */
+  | { kind: 'received'; amount: number; date: string; type: ReceivedKind; from?: string; note: string }
   | { kind: 'task'; title: string; dueDate?: string; dueTime?: string; recurrence?: Recurrence; priority: Priority; categoryId?: string; amount?: number; goalId?: string; steps?: string[]; areaId?: string }
 )
 
-export const KIND_LABEL: Record<Kind, string> = { bill: 'Bill', habit: 'Habit', expense: 'Expense', income: 'Income', task: 'Task' }
+export const KIND_LABEL: Record<Kind, string> = { bill: 'Bill', habit: 'Habit', expense: 'Expense', income: 'Income', received: 'Received money', task: 'Task' }
 
 const BILL_WORDS = ['rent', 'emi', 'bill', 'premium', 'fees', 'fee', 'recharge', 'insurance', 'subscription', 'tuition']
 const HABIT_WORDS = ['gym', 'walk', 'run', 'jog', 'yoga', 'read', 'reading', 'meditate', 'water', 'workout', 'exercise', 'study', 'practice']
 const SPEND_WORDS = ['spent', 'paid', 'bought', 'gave']
 const INCOME_WORDS = ['got', 'received', 'salary', 'credited', 'income']
+const FAMILY_WORDS = ['dad', 'daddy', 'father', 'appa', 'amma', 'mom', 'mum', 'mummy', 'mother', 'brother', 'sister', 'anna', 'akka', 'thambi', 'thangachi', 'thangai',
+  'uncle', 'aunty', 'aunt', 'mama', 'mami', 'chithi', 'chithappa', 'periyappa', 'periyamma', 'thatha', 'paati', 'grandpa', 'grandma', 'grandfather', 'grandmother',
+  'son', 'daughter', 'wife', 'husband', 'family', 'parents']
 const LONG_HABITS = ['gym', 'workout', 'exercise', 'yoga', 'study']
 const UNIT_WORDS = new Set(['day', 'days', 'week', 'weeks', 'month', 'months', 'year', 'years', 'hour', 'hours', 'hr', 'hrs', 'min', 'mins', 'minute', 'minutes',
   'page', 'pages', 'time', 'times', 'people', 'glass', 'glasses', 'km', 'kms', 'kg', 'rounds', 'reps', 'sets', 'items', 'am', 'pm', 'cups', 'steps'])
@@ -203,10 +208,16 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
   const futureDate = !!date && date > ref
   const categoryId = q.category ?? guessCategory(original, rest, st)
 
+  // received money, not income: "Dad sent me 5000", "got 2000 from Amma", "refund 1999 from Amazon"
+  const family = lower.find((w) => FAMILY_WORDS.includes(w))
+  const recType: ReceivedKind | undefined = /\brefund/i.test(original) ? 'refund' : /\bcash\s*back/i.test(original) ? 'cashback' : /\breimburs/i.test(original) ? 'reimbursed'
+    : /\bgift/i.test(original) ? 'gift' : family && (incomeWord || /\b(sent|gave|given|transferred|gpay|gpayed)\b/i.test(original)) ? 'family'
+    : /\b(sent|gave|transferred)\s+me\b/i.test(original) ? 'other' : undefined
   let kind: Kind
   let confidence: 'high' | 'low' = 'high'
   let alternatives: Kind[] | undefined
   if (as) kind = as
+  else if (amount !== undefined && recType && !repeats) kind = 'received'
   else if (amount !== undefined && !spend && (repeats || times) ) kind = 'bill'
   else if (amount !== undefined && !spend && billWord) { kind = 'bill'; confidence = 'low'; alternatives = ['task', 'expense'] }
   else if (!amount && habitRep && rep) kind = 'habit'
@@ -251,6 +262,18 @@ export function parseEntry(text: string, ref: string, st: State, as?: Kind): Par
       let name = tidy(rest.replace(/\b(got|received|credited|income|in my account)\b/gi, ' ').replace(/\bfrom\b/gi, ' '))
       if (!name) name = 'Income'
       return { kind, ...base, amount: amount ?? 0, date: date && date <= ref ? date : ref, name }
+    }
+    case 'received': {
+      const type = recType ?? (family ? 'family' : 'other')
+      let from: string | undefined
+      const fm = rest.match(/\bfrom\s+([A-Za-z][\w.&'-]*(?:\s+[A-Z][\w.&'-]*)?)/)
+      if (fm && !FAMILY_WORDS.includes(fm[1].toLowerCase()) && !/^(my|the|a)$/i.test(fm[1])) from = fm[1]
+      if (family) from = family === 'dad' || family === 'mom' || family === 'mum' ? cap(family) : cap(original.match(new RegExp(`\\b${family}\\b`, 'i'))?.[0] ?? family)
+      else if (!from) { const sm = rest.match(/^([A-Za-z][\w.'-]*)\s+(?:sent|gave|transferred)\b/i); if (sm) from = cap(sm[1]) }
+      let note = ` ${rest} `
+      if (from) note = note.replace(new RegExp(`\\s(?:from\\s+)?(?:my\\s+)?${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), ' ')
+      note = note.replace(/\b(sent|gave|given|transferred|got|received|credited|me|my|from|money|rs|rupees|cash\s*back|cashback|refunded|refund|reimbursed|reimbursement|gifted|gift)\b/gi, ' ')
+      return { kind, ...base, amount: amount ?? 0, date: date && date <= ref ? date : ref, type, ...(from ? { from } : {}), note: tidy(note) }
     }
     default: {
       const rec = recurrence(dom ?? (date ? Number(date.slice(8)) : undefined))
@@ -297,6 +320,14 @@ export function summarize(p: Parsed): string {
   else if (p.kind === 'habit') parts.push(p.name, p.time ?? '', describeRepeat(undefined, p.days ?? [0, 1, 2, 3, 4, 5, 6]))
   else if (p.kind === 'expense') parts.push(p.note || 'Expense', rupees(p.amount), p.date)
   else if (p.kind === 'income') parts.push(p.name, rupees(p.amount), p.date)
+  else if (p.kind === 'received') parts.push(receivedName(p), rupees(p.amount), p.date)
   else parts.push(p.title, [p.dueDate, p.dueTime].filter(Boolean).join(' '), p.recurrence ? describeRepeat(p.recurrence) : '')
   return parts.filter(Boolean).join(' · ')
+}
+
+const RECEIVED_NAME: Record<ReceivedKind, string> = { gift: 'Gift', family: 'From family', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed', other: 'Received money' }
+/** "From Dad", "Refund from Amazon", "Gift". */
+export function receivedName(p: { type: ReceivedKind; from?: string }): string {
+  if (!p.from) return RECEIVED_NAME[p.type]
+  return p.type === 'family' || p.type === 'other' ? `From ${p.from}` : `${RECEIVED_NAME[p.type]} from ${p.from}`
 }

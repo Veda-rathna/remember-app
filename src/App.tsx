@@ -10,7 +10,7 @@ import { applyUploaded, dropAttachment, drain, hasAttachment, listQueued, remove
 import { FocusProvider } from './focusTimer'
 import { PENDING_URL_KEY, URL_ACTIONS } from './lib/urlActions'
 import { shouldShowGuide } from './lib/guide'
-import { AppCtx, Layer, LineIcon, useDialog, useExitAnimation, type PageAdd, type ShellModal, type Tab } from './ui'
+import { AppCtx, Layer, LineIcon, useDialog, useMedia, useExitAnimation, useScrollCue, type PageAdd, type ShellModal, type Tab } from './ui'
 import Home from './pages/Home'
 import { SideNav, SidePanel, TabBar, TABS } from './Shell'
 import { LazyQuickAdd, QuickModal } from './QuickLazy'
@@ -99,13 +99,29 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
     window.addEventListener('remember:guide', h)
     return () => window.removeEventListener('remember:guide', h)
   }, [])
-  const [panel, setPanelRaw] = useState(() => localStorage.getItem('remember.panel') !== '0')
+  // the right panel stays closed until asked for (the toggle and the saved choice stay)
+  const [panel, setPanelRaw] = useState(() => {
+    let s: string | null = null
+    try { s = localStorage.getItem('remember.panel') } catch { /* ignore */ }
+    return s ? s === '1' : false
+  })
   const setPanel = (v: boolean) => { setPanelRaw(v); try { localStorage.setItem('remember.panel', v ? '1' : '0') } catch { /* ignore */ } }
   const [calPanel, setCalPanel] = useState(false)
   const [panelView, setPanelView] = useState<'today' | 'focus'>('today')
   const [pageAdd, setPageAdd] = useState<PageAdd | null>(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  // the header sits above the scroller; it gets a hairline only once the page has scrolled under it
+  const colRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const col = colRef.current
+    const main = col?.querySelector<HTMLElement>('.app-main')
+    if (!col || !main) return
+    const on = () => { const v = main.scrollTop > 0; if ((col.dataset.scrolled === '1') !== v) { if (v) col.dataset.scrolled = '1'; else delete col.dataset.scrolled } }
+    on()
+    main.addEventListener('scroll', on, { passive: true })
+    return () => main.removeEventListener('scroll', on)
+  }, [ready, tab, focus])
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     const id = Date.now()
@@ -307,8 +323,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
       <FocusProvider>
         <div className={`app ${showPanel ? 'with-panel' : ''} tab-${tab}`}>
           <SideNav tab={tab} onPrefetch={(t) => { if (t !== 'home') void loaders[t]() }} />
-          <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
-            <header className="top">
+          <div className="app-col" ref={colRef}>
+            <header className="app-head">
               <h1 key={tab} className="title-anim">{TABS.find((t) => t.id === tab)!.label}</h1>
               <span className="top-tools">
                 {!bar && SYNC_LABEL[status] && <span className={`sync-chip sync-${status}`} role="status" title={status === 'offline' ? 'Changes are kept on this device and saved when you are back online' : undefined}>{SYNC_LABEL[status]}</span>}
@@ -318,7 +334,7 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                 </button>}
                 {wide && <button className={showPanel ? 'bell on' : 'bell'} aria-pressed={showPanel} aria-label="Today and focus panel" title="Today and focus panel"
                   onClick={() => (tab === 'calendar' ? setCalPanel(!calPanel) : setPanel(!panel))}><LineIcon name="sidePanel" /></button>}
-                {addLabel && <button className="btn primary sm add-btn" onClick={runAdd}><LineIcon name="plus" size={18} /> {addLabel}</button>}
+                {addLabel && <button className="btn primary sm add-btn" aria-label={addLabel} aria-haspopup={ownAdd && 'kind' in ownAdd && ownAdd.kind === 'menu' ? 'dialog' : undefined} onClick={runAdd}><LineIcon name="plus" size={18} /> <span className="add-text">{addLabel}</span></button>}
               </span>
             </header>
             {bar && (
@@ -328,13 +344,14 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
                   : 'All changes saved'}
               </div>
             )}
-            <div className="page-wrap" key={tab + (focus ?? '')}>
-              <Suspense fallback={<PageLoading />}><Page /></Suspense>
-            </div>
-          </main>
+            <main className={tab === 'calendar' ? 'app-main main-cal' : 'app-main'}>
+              <div className="page-wrap" key={tab + (focus ?? '')}>
+                <Suspense fallback={<PageLoading />}><Page /></Suspense>
+              </div>
+            </main>
+          </div>
           {showPanel && <SidePanel view={panelView} setView={setPanelView} onClose={() => (tab === 'calendar' ? setCalPanel(false) : setPanel(false))} />}
           <TabBar tab={tab} />
-          {addLabel && tab !== 'calendar' && <button className={`fab ${add === 'menu' ? 'open' : ''}`} onClick={runAdd}><LineIcon name="plus" size={22} /><span className="fab-text">{addLabel}</span></button>}
           {add === 'menu' && <AddMenu setAdd={setAdd} focusBox={!!quickStart} voice={quickStart?.voice} />}
           <Suspense fallback={null}>
             {add === 'task' && <TaskForm onClose={() => setAdd(null)} />}
@@ -374,23 +391,27 @@ function AddMenu({ setAdd, focusBox, voice }: { setAdd: (a: AddKind) => void; fo
   const back = useRef<HTMLDivElement>(null)
   useDialog(ref, () => setAdd(null))
   useExitAnimation(back)
+  const scroll = useRef<HTMLDivElement>(null)
+  useScrollCue(scroll)
   return (
     <Layer>
       <div className="backdrop" ref={back} onMouseDown={(e) => e.target === e.currentTarget && setAdd(null)}>
-        <div className="sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
-          <h2>Add new</h2>
-          <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
-          <div className="sheet-grid">
-            <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><b><LineIcon name="receipt" size={18} /> Expense</b><span>Groceries, fuel, shopping</span></button>
-            <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><b><LineIcon name="income" size={18} /> Income</b><span>Salary, rent, business</span></button>
+        <div className="sheet add-sheet" role="dialog" aria-modal="true" aria-label="Add new" ref={ref} tabIndex={-1}>
+          <div className="sheet-head"><h2>Add new</h2><button className="icon-btn" onClick={() => setAdd(null)} aria-label="Close"><LineIcon name="close" size={20} /></button></div>
+          <div className="sheet-scroll" ref={scroll}>
+            <LazyQuickAdd autoFocus={focusBox} voice={voice} onDone={() => setAdd(null)} />
+            <div className="sheet-list">
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 0 }} onClick={() => setAdd('expense')}><LineIcon name="receipt" size={20} /><span className="sb-t"><b>Expense</b><span>Groceries, fuel, shopping</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 1 }} onClick={() => setAdd('income')}><LineIcon name="income" size={20} /><span className="sb-t"><b>Income</b><span>Salary, rent, business</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('received')}><LineIcon name="gift" size={20} /><span className="sb-t"><b>Received money</b><span>Dad sent money, gift, refund. Not income</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><LineIcon name="tasks" size={20} /><span className="sb-t"><b>Task or bill</b><span>Rent, bills, chores</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><LineIcon name="assets" size={20} /><span className="sb-t"><b>Asset and maintenance</b><span>Service by km or date</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><LineIcon name="money" size={20} /><span className="sb-t"><b>Subscription</b><span>Streaming, mobile, gym</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><LineIcon name="scroll" size={20} /><span className="sb-t"><b>Import schedule (CSV / Excel)</b><span>CSV or Excel study plan</span></span></button>
+              <button className="sheet-btn enter" style={{ ['--i' as string]: 6 }} onClick={() => setAdd('template')}><LineIcon name="copy" size={20} /><span className="sb-t"><b>Task from template</b><span>Month-end bills, packing</span></span></button>
+            </div>
           </div>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('received')}><b><LineIcon name="gift" size={18} /> Received money</b><span>Gift, refund, cashback, from family. Not counted as income</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 2 }} onClick={() => setAdd('task')}><b><LineIcon name="tasks" size={18} /> Task or bill</b><span>One-time or repeating: rent, bills, chores, renewals</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 3 }} onClick={() => setAdd('asset')}><b><LineIcon name="assets" size={18} /> Asset and maintenance</b><span>Bike, car, AC, RO purifier, generator, with service by km or date</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 4 }} onClick={() => setAdd('sub')}><b><LineIcon name="money" size={18} /> Subscription</b><span>Streaming, mobile, broadband, gym, free trials</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 5 }} onClick={() => setAdd('import')}><b><LineIcon name="scroll" size={18} /> Import schedule (CSV / Excel)</b><span>A study or work plan from ChatGPT or Claude, e.g. DSA prep</span></button>
-          <button className="sheet-btn enter" style={{ ['--i' as string]: 6 }} onClick={() => setAdd('template')}><b><LineIcon name="copy" size={18} /> Task from template</b><span>Month-end bills, trip packing, or one you saved</span></button>
-          <button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button>
+          <div className="modal-foot"><button className="btn ghost" onClick={() => setAdd(null)}>Cancel</button></div>
         </div>
       </div>
     </Layer>
@@ -421,14 +442,4 @@ export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?
 }
 
 /** True on screens wide enough to keep the right panel open beside the page. */
-function useWide() {
-  const q = '(min-width: 1200px)'
-  const [wide, setWide] = useState(() => matchMedia(q).matches)
-  useEffect(() => {
-    const m = matchMedia(q)
-    const h = () => setWide(m.matches)
-    m.addEventListener('change', h)
-    return () => m.removeEventListener('change', h)
-  }, [])
-  return wide
-}
+const useWide = () => useMedia('(min-width: 1200px)')

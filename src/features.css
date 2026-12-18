@@ -5,17 +5,17 @@
 
 /* ---------- header tools ---------- */
 .top-tools { display: inline-flex; align-items: center; gap: 8px; }
-.top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--muted);
   font-family: var(--cond); font-weight: 600; font-size: 16px; letter-spacing: 0; font-variant-numeric: tabular-nums; border-radius: var(--radius); cursor: pointer; }
 .focus-chip.run { color: var(--brand); border-color: var(--brand); box-shadow: none; }
 .focus-chip.run.mode-short, .focus-chip.run.mode-long { color: var(--ok); border-color: var(--ok); }
-@media (max-width: 420px) { .top-tools { gap: 6px; } .top-tools .bell { width: 42px; height: 42px; } .top h1 { font-size: 21px; letter-spacing: 0; } .focus-chip { height: 36px; padding: 0 7px; font-size: 14px; } .focus-chip .line-icon { display: none; } }
+@media (max-width: 420px) { .top-tools { gap: 6px; } .top-tools .bell { width: 42px; height: 42px; } .app-head h1 { font-size: 21px; letter-spacing: 0; } .focus-chip { height: 36px; padding: 0 7px; font-size: 14px; } .focus-chip .line-icon { display: none; } }
 
 /* seven tabs fit a phone */
 @media (max-width: 899px) {
   .nav { left: 6px; right: 6px; padding: 4px; }
-  .nav-btn { font-size: 10px; letter-spacing: 0; gap: 4px; min-height: 54px; padding: 6px 0; }
+  .nav-btn { font-size: 12px; letter-spacing: 0; gap: 4px; min-height: 54px; padding: 6px 0; }
   .nav-btn .line-icon { width: 21px; height: 21px; }
 }
 
@@ -25,7 +25,7 @@
 @keyframes skel { to { background-position: -200% 0; } }
 
 small.up { color: var(--ok); } small.down { color: var(--bad); }
-.stat small { font-size: 12.5px; }
+.stat small { font-size: 13px; }
 .stat-n small { font-size: 16px; color: var(--muted); }
 .grid3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 620px) { .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -83,7 +83,7 @@ small.up { color: var(--ok); } small.down { color: var(--bad); }
 .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .setting-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .setting-text { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; min-width: 0; }
-.setting-text small { font-size: 13.5px; line-height: 1.45; }
+.setting-text small { font-size: 13px; line-height: 1.45; }
 .time-toggle { display: flex; align-items: center; gap: 10px; }
 .time-toggle input[type=time] { flex: 1; }
 .time-toggle input:disabled { opacity: .4; }
@@ -106,3 +106,85 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .bar-track.pair > span { height: 8px; }
 .bar-track.pair .prev { height: 4px; background: var(--line-2); }
 .bar-val small { font-weight: 500; margin-left: 4px; }
+
+/* ---- Add sheet: header, scrolling body, sticky footer (fits 390x500) ---- */
+.sheet.add-sheet { padding: 0; gap: 0; overflow: hidden; }
+.add-sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-3) var(--sp-2) var(--sp-4); flex: none; }
+.add-sheet .sheet-head h2 { margin: 0; }
+.add-sheet .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-1); }
+.add-sheet .modal-foot { flex: none; display: flex; background: var(--panel-2); }
+.add-sheet .modal-foot .btn { flex: 1; }
+@media (min-width: 600px) { .add-sheet .modal-foot .btn { flex: none; } }
+.sheet-list { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); }
+@media (min-width: 600px) { .sheet-list { grid-template-columns: 1fr 1fr; } }
+.sheet-list .sheet-btn { flex-direction: row; align-items: center; min-height: 56px; width: 100%; text-align: left; }
+.sheet-list .sheet-btn > .line-icon { flex: none; color: var(--muted); }
+.sheet-list .sb-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sheet-list .sb-t b { font-size: 15px; font-weight: 500; display: block; }
+.sheet-list .sb-t span { display: block; padding: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 359px) { .sheet-list .sb-t span { display: none; } }
+
+/* ---- Home ---- */
+.home-head .home-summary-link { display: inline-flex; margin-top: var(--sp-2); color: var(--ink); font-weight: 500; }
+.week-card { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-3); }
+.week-card .section-title { margin: 0 0 var(--sp-1); }
+.week-card .inb-home { border: none; margin: 0; padding: var(--sp-2) 0; min-height: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.home-more-title { margin: var(--sp-5) 0 var(--sp-2); }
+.home-more-btn { width: 100%; margin-top: var(--sp-3); }
+.home-list { display: flex; flex-direction: column; gap: 2px; }
+.home-li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: var(--sp-3); min-height: var(--row-min); padding: var(--sp-2) 0; text-align: left; color: var(--ink); background: none; border: none; border-bottom: 1px solid var(--line); width: 100%; cursor: pointer; }
+.home-li:last-child { border-bottom: none; }
+.hl-date { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; color: var(--muted); }
+.hl-date b { font-size: 18px; font-weight: 600; color: var(--ink); }
+.hl-date small { font-size: 12px; color: var(--muted); }
+.st-overdue .hl-date b { color: var(--bad); }
+.hl-main { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.hl-main b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-main span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-details { grid-column: 1 / -1; text-align: left; font-size: 13px; color: var(--muted); min-height: 40px; }
+.date-art b { font-size: 24px; }
+.pick .more-btn { margin-right: -4px; }
+
+/* ---- Settings ---- */
+.account-who .muted { font-size: 15px; overflow-wrap: anywhere; }
+.setting-text small, .setting-row .hint, .field .hint { font-size: 13px; }
+.account-actions .btn, .setting-row .btn.sm { min-height: var(--h-md); }
+@media (hover: none) { .setting-row .btn.sm, .toolbar .btn.sm { min-height: 40px; } }
+
+/* ---- Assets ---- */
+.asset-card { padding: var(--card-pad); }
+.asset-card .asset-foot { display: flex; align-items: center; gap: var(--sp-2); }
+.head-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.sheet-btn > .sb-t { padding-left: 0; }
+.inb-text { flex: 1; min-width: 0; }
+
+/* Round 2: narrow pages (settings, tasks, money lists) */
+.page.narrow { max-width: 720px; margin-inline: auto; }
+
+/* Round 2: Home header is one line, summary is a text link */
+.home-head .hh-line { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.home-head .hh-line .home-summary-link { display: inline; min-height: 0; margin: 0; padding: 0; font-size: 13px; font-weight: 500; color: var(--accent); background: none; border: 0; }
+.shelf-tools .muted-link { color: var(--muted); }
+.pick-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; }
+
+/* Round 2: neutral category bars, accent for the biggest only */
+.bars-neutral .progress > span, .bars-neutral .bar-track .cur { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.bars-neutral .bar-row.top .progress > span, .bars-neutral .bar-row.top .bar-track .cur { background: var(--accent); }
+.bars-neutral .bar-label .dot { display: none; }
+.page .card.stat .stat-label { font-size: 13px; }
+.page .card.stat .stat-n { font-size: 24px; }
+.hint.bills-hint { font-size: 13px; margin: 0 0 var(--sp-3); }
+
+/* Round 2: settings */
+.page .card .check { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.page .ara-row { max-width: 560px; }
+.page .ara-row .btn.sm, .page .ara-row .icon-btn { min-height: 40px; min-width: 40px; }
+.setting-text small, .small { font-size: 13px; }
+.account-actions { display: inline-flex; gap: 8px; }
+
+/* Round 2: assets and renewals use plain rows; red only for overdue text */
+.asset-card::before, .row.ren-row::before { background: transparent !important; }
+.row.ren-row.row-overdue .row-icon { background: none; color: var(--muted); }
+.due-bad { color: var(--bad); }
+@media (hover: hover) { .notif-row .more-btn { visibility: hidden; } .notif-row:hover .more-btn, .notif-row:focus-within .more-btn { visibility: visible; } }
+.notif-row .row-title { font-size: 15px; }

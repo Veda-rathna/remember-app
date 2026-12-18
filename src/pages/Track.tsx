@@ -1,5 +1,6 @@
 // Track: habits with streaks and a heatmap, the focus (Pomodoro) timer, and the weekly review.
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { rangeLabel } from './rangeLabel'
 import { addDays, nice, today } from '../lib/dates'
 import { completeTask, uid } from '../lib/engine'
 import { checkIn, countOn, doneOn, heatmap, plannedOn, streak } from '../lib/habits'
@@ -11,12 +12,15 @@ import type { Habit } from '../lib/types'
 import { moveTask } from '../lib/taskflow'
 import { offerAfterPush } from '../PushOffer'
 import { useFocus } from '../focusTimer'
-import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
-import { DateButton, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
+import { AnimatedNumber, Empty, Field, LineIcon, Modal, Ring, money, stagger, useApp, useMedia, usePageAdd, ask } from '../ui'
+import { MoreMenu, Popover } from '../popover'
+import { SubNav } from '../subnav'
+import { DateButton, DateInput, DurationInput, NumberInput, TimeInput, Select } from '../inputs'
 import { GoalChip, GoalField } from '../goalBits'
 import { AreaDot, AreaSelect } from '../AreaBits'
 import { StuckSection } from './StuckSection'
 import './Track.css'
+import './wp3.css'
 
 const Goals = lazy(() => import('./Goals'))
 const Balance = lazy(() => import('./Balance'))
@@ -70,10 +74,10 @@ export function HabitForm({ habit, onClose, initial }: { habit?: Habit; onClose:
   )
 }
 
-function Heat({ habits, refDate }: { habits: Habit[]; refDate: string }) {
-  const cols = useMemo(() => heatmap(habits, refDate, 18), [habits, refDate])
+function Heat({ habits, refDate, weeks }: { habits: Habit[]; refDate: string; weeks: number }) {
+  const cols = useMemo(() => heatmap(habits, refDate, weeks), [habits, refDate, weeks])
   return (
-    <div className="heat" role="img" aria-label="Habit heatmap for the last 18 weeks">
+    <div className="heat" role="img" aria-label={`Habit heatmap for the last ${weeks} weeks`}>
       <div className="heat-days">{['M', '', 'W', '', 'F', '', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
       {cols.map((c, w) => (
         <div key={w} className="heat-col">
@@ -85,7 +89,39 @@ function Heat({ habits, refDate }: { habits: Habit[]; refDate: string }) {
   )
 }
 
+/** Last 7 days of a habit: seven 40px buttons from 600px; on phones one strip that opens a sheet of 44px buttons. */
+function WeekStrip({ h, week, tap }: { h: Habit; week: string[]; tap: (h: Habit, d: string) => void }) {
+  const roomy = useMedia('(min-width: 600px)')
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const cls = (d: string) => `${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`
+  const day = (d: string, c: string) => (
+    <button key={d} className={`${c} ${cls(d)}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`} aria-pressed={doneOn(h, d)}
+      onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
+  )
+  if (roomy) return <span className="habit-week" role="group" aria-label="Last 7 days">{week.map((d) => day(d, 'hw'))}</span>
+  return (
+    <span className="habit-week">
+      <button ref={btn} type="button" className="hw-strip" aria-label="Edit last 7 days" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {week.map((d) => (
+          <span key={d} className={`hw-dot ${cls(d)}`}><i>{DAYS[new Date(d + 'T12:00').getDay()]}</i><b /></span>
+        ))}
+      </button>
+      {open && (
+        <Popover anchor={btn} label={`Last 7 days of ${h.name}`} focusInside className="hw-pop" onClose={(r) => { setOpen(false); if (r) btn.current?.focus() }}>
+          <div className="hw-sheet" role="group" aria-label={`Last 7 days of ${h.name}`}>
+            <h3 className="sub-title">{h.name}</h3>
+            <div className="hw-sheet-row" data-cols="7">{week.map((d) => day(d, 'hw hw-lg'))}</div>
+            <p className="muted small">Tap a day to check it in or take it back.</p>
+          </div>
+        </Popover>
+      )}
+    </span>
+  )
+}
+
 function Habits() {
+  const heatWeeks = useMedia('(min-width: 600px)') ? 18 : 12
   const { state, update, focus } = useApp()
   const ref = today()
   const [edit, setEdit] = useState<Habit | null | undefined>()
@@ -117,20 +153,19 @@ function Habits() {
             return (
               <li key={h.id} className={`habit enter ${done ? 'done' : ''} ${planned ? '' : 'rest'}`} style={{ ...stagger(k), ['--hc' as string]: h.color }}>
                 <button className="habit-check" aria-label={done ? `Undo ${h.name} today` : `Mark ${h.name} done today`} onClick={() => tap(h, ref)} disabled={!planned && !c}>
-                  {h.target > 1 ? <Ring pct={c / h.target} size={46} stroke={4}><b>{c}</b></Ring> : <span className="habit-box">{done && <LineIcon name="check" size={22} />}</span>}
+                  {h.target > 1 ? <Ring pct={c / h.target} size={40} stroke={4}><b>{c}</b></Ring> : <span className="habit-box">{done && <LineIcon name="check" size={22} />}</span>}
                 </button>
                 <button className="habit-main linklike" onClick={() => setEdit(h)}>
                   <b>{h.name}</b>
                   <small><AreaDot id={h.areaId} sep />{planned ? (h.target > 1 ? `${c} of ${h.target} today` : done ? 'Done today' : 'Not yet today') : 'Rest day'}{h.time ? ` · ${labelTime(toMin(h.time))}` : ''}{h.days?.length ? ` · ${h.days.map((d) => DAY_NAMES[d]).join(' ')}` : ''}{h.goalId ? <> · <GoalChip id={h.goalId} /></> : null}</small>
                 </button>
-                <span className="habit-week" aria-label="Last 7 days">
-                  {week.map((d) => (
-                    <button key={d} className={`hw ${doneOn(h, d) ? 'on' : countOn(h, d) ? 'part' : ''} ${plannedOn(h, d) ? '' : 'rest'}`} title={nice(d)} aria-label={`${nice(d)}: ${doneOn(h, d) ? 'done' : 'not done'}`}
-                      onClick={() => tap(h, d)}>{DAYS[new Date(d + 'T12:00').getDay()]}</button>
-                  ))}
-                </span>
                 <span className={`streak ${sk.current ? 'hot' : ''}`} title={`Best: ${sk.best} days`}><LineIcon name="flame" size={18} /><b>{sk.current}</b></span>
-                {h.target > 1 && planned && c > 0 && <button className="btn ghost sm minus" aria-label="One less" onClick={() => tap(h, ref, -1)}>−1</button>}
+                <MoreMenu className="habit-more" label={`More actions for ${h.name}`} items={[
+                  { label: 'One less', icon: 'minus', hidden: !(h.target > 1 && planned && c > 0), onClick: () => tap(h, ref, -1) },
+                  { label: 'Edit', icon: 'file', onClick: () => setEdit(h) },
+                  { label: h.archived ? 'Restore' : 'Archive', icon: 'box', onClick: () => update((x) => { const y = x.habits.find((z) => z.id === h.id); if (y) y.archived = !y.archived }) },
+                ]} />
+                <WeekStrip h={h} week={week} tap={tap} />
               </li>
             )
           })}
@@ -138,12 +173,12 @@ function Habits() {
       )}
       {habits.length > 0 && (
         <div className="card enter heat-card">
-          <div className="toolbar"><h3 className="sub-title">Last 18 weeks</h3><span className="spacer" />
+          <div className="toolbar"><h3 className="sub-title">Last {heatWeeks} weeks</h3><span className="spacer" />
             <Select value={pick ?? ''} onChange={(e) => setPick(e.target.value || undefined)} aria-label="Habit">
               <option value="">All habits</option>{habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </Select>
           </div>
-          <Heat habits={heatFor} refDate={ref} />
+          <Heat habits={heatFor} refDate={ref} weeks={heatWeeks} />
           <div className="heat-legend"><span>Less</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`heat-cell l${l}`} />)}<span>More</span>
             {pick && (() => { const h = habits.find((x) => x.id === pick); if (!h) return null; const s = streak(h, ref); return <span className="spacer-left">Current streak <b>{s.current}</b> · best <b>{s.best}</b></span> })()}
           </div>
@@ -234,31 +269,30 @@ function ReviewView() {
   const note = state.reviews?.find((x) => x.id === from)?.notes ?? ''
   const delta = Math.round((r.rate - r.prevRate) * 100)
   const maxCat = Math.max(1, ...r.byCategory.map((c) => c.focusMin + c.taskMin))
+  const compact = useMedia('(max-width: 599px)')
+  const [picking, setPicking] = useState<{ id: string; title: string } | null>(null)
   const move = (id: string, date: string) => { const cur = state.tasks.find((x) => x.id === id); if (!cur) return; const n = moveTask(cur, date, 'review'); update((d) => { const i = d.tasks.findIndex((x) => x.id === id); if (i >= 0) d.tasks[i] = n }); offerAfterPush(n, { update, go, toast }) }
   const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
-    <>
+    <div className="wk-review">
       <div className="period">
         <span className="period-nav">
           <button className="btn ghost sm" aria-label="Previous week" onClick={() => setFrom(addDays(from, -7))}><LineIcon name="chevLeft" size={18} /></button>
-          <b>{nice(from)} – {nice(addDays(from, 6), true)}</b>
+          <b className="period-range">{rangeLabel(from, addDays(from, 6), 'week')}</b>
           <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
         </span>
       </div>
       {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
-      <div className="cards">
-        <div className="card stat ring-stat enter" style={stagger(0)}>
-          <Ring pct={r.rate} size={64} stroke={7} tone={r.rate >= 0.8 ? 'ok' : r.rate >= 0.5 ? 'warn' : 'over'}><b>{Math.round(r.rate * 100)}%</b></Ring>
-          <span className="stat-label">Done of planned{r.prevRate || delta ? <small className={delta >= 0 ? 'up' : 'down'}> {delta >= 0 ? '+' : ''}{delta} vs last week</small> : null}</span>
-        </div>
-        <div className="card stat enter" style={stagger(1)}><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><small className="muted">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</small></div>
-        <div className="card stat enter" style={stagger(2)}><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><small className="muted">{r.sessions} session{r.sessions === 1 ? '' : 's'}</small></div>
-        <div className="card stat enter" style={stagger(3)}><span className="stat-label">Habits</span><span className="stat-n">{r.habits.planned ? Math.round((r.habits.done / r.habits.planned) * 100) : 0}%</span><small className="muted">{r.habits.done} of {r.habits.planned} check-ins</small></div>
+      <div className="stat-card enter" style={stagger(0)}>
+        <div className="stat"><span className="stat-label">Done of planned</span><span className="stat-n">{Math.round(r.rate * 100)}%</span>{r.prevRate || delta ? <span className={delta < 0 ? 'cap down' : 'cap'}>{delta >= 0 ? '+' : ''}{delta} vs last week</span> : <span className="cap">{r.done} of {r.planned}</span>}</div>
+        <div className="stat"><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><span className="cap">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</span></div>
+        <div className="stat"><span className="stat-label">Focus time</span><span className="stat-n">{fmtDuration(r.focusMin)}</span><span className="cap">{r.sessions} session{r.sessions === 1 ? '' : 's'}</span></div>
+        <div className="stat"><span className="stat-label">Habits</span><span className="stat-n">{r.habits.planned ? Math.round((r.habits.done / r.habits.planned) * 100) : 0}%</span><span className="cap">{r.habits.done} of {r.habits.planned} check-ins</span></div>
       </div>
       <div className="two-col">
         <div className="card enter" style={stagger(4)}>
           <h3 className="sub-title">Time by category</h3>
-          {r.byCategory.length === 0 ? <p className="muted small">Finish timed tasks or use the focus timer to see where your time goes.</p> : (
+          {r.byCategory.length === 0 ? <p className="muted empty-line">Finish timed tasks or use the focus timer to see your time here.</p> : (
             <div className="bars">{r.byCategory.map((c) => (
               <div key={c.id} className="bar-row">
                 <span className="bar-label"><span className="dot" style={{ background: c.color }} />{c.name}</span>
@@ -267,8 +301,8 @@ function ReviewView() {
               </div>
             ))}</div>
           )}
-          <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>
-          <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'up' : 'down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
+          {r.byCategory.length > 0 && <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>}
+          <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'cap' : 'cap down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
         </div>
         <div className="card enter" style={stagger(5)}>
           <div className="toolbar"><h3 className="sub-title">Missed <span className="count">{r.missed.length}</span></h3><span className="spacer" />
@@ -278,23 +312,34 @@ function ReviewView() {
               <li key={m.taskId}>
                 <span><b>{m.title}</b><small>was due {nice(m.date)}</small></span>
                 <span className="row-actions">
-                  <button className="btn ghost sm" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
+                  <button className="btn sm primary-ghost" onClick={() => { move(m.taskId, addDays(ref, 1)); toast('Moved to tomorrow') }}>Tomorrow</button>
+                  {compact ? <MoreMenu label={`More actions for ${m.title}`} items={[
+                    { label: 'Pick date', icon: 'calendar', onClick: () => setPicking({ id: m.taskId, title: m.title }) },
+                    { label: 'Someday', icon: 'clock', onClick: () => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') } },
+                    { label: 'Done', icon: 'check', onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') } },
+                  ]} /> : <>
                   <DateButton min={ref} label={`Move ${m.title} to`} onPick={(v) => { move(m.taskId, v); toast(`Moved to ${nice(v)}`) }}>Pick date</DateButton>
-                  <button className="btn ghost sm" onClick={() => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') }}>Someday</button>
-                  <button className="btn ghost sm" onClick={() => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') }}>Done</button>
+                  <MoreMenu label={`More actions for ${m.title}`} items={[
+                    { label: 'Someday', icon: 'clock', onClick: () => { update((d) => { const t = d.tasks.find((x) => x.id === m.taskId); if (t) t.someday = true }); toast('Moved to Someday') } },
+                    { label: 'Done', icon: 'check', onClick: () => { update((d) => { const i = d.tasks.findIndex((x) => x.id === m.taskId); d.tasks[i] = completeTask(d.tasks[i], ref) }); toast('Marked done') } },
+                  ]} /></>}
                 </span>
               </li>
             ))}</ul>
           )}
         </div>
       </div>
+      {picking && <Modal title={`Move to a new date`} onClose={() => setPicking(null)}>
+        <p className="muted">{picking.title}</p>
+        <DateInput min={ref} label={`Move ${picking.title} to`} onChange={(v) => { if (!v) return; move(picking.id, v); toast(`Moved to ${nice(v)}`); setPicking(null) }} />
+      </Modal>}
       <StuckSection />
       <div className="card enter" style={stagger(6)}>
         <h3 className="sub-title">Notes for this week</h3>
         <textarea rows={3} value={note} placeholder="What went well? What will you change next week?"
           onChange={(e) => update((d) => { d.reviews = (d.reviews ?? []).filter((x) => x.id !== from); if (e.target.value) d.reviews.push({ id: from, notes: e.target.value }) })} />
       </div>
-    </>
+    </div>
   )
 }
 
@@ -302,13 +347,10 @@ export default function Track() {
   const { focus, state } = useApp()
   const [view, setView] = useState<'habits' | 'focus' | 'review' | 'goals' | 'balance' | 'insights'>(focus === 'insights' ? 'insights' : focus === 'timer' ? 'focus' : focus === 'review' ? 'review' : focus === 'goals' || (focus && (state.goals ?? []).some((g) => g.id === focus)) ? 'goals' : 'habits')
   return (
-    <div className="page">
+    <div className="page narrow">
       <div className="toolbar">
-        <div className="tabs scroll-x" role="tablist">
-          {([['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance'], ['insights', 'Insights']] as const).map(([v, l]) => (
-            <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'tab on' : 'tab'} onClick={() => setView(v)}>{l}</button>
-          ))}
-        </div>
+        <SubNav label="Track sections" value={view} onChange={setView} show={{ phone: 3, tablet: 6, wide: 6 }}
+          items={[['habits', 'Habits'], ['goals', 'Goals'], ['focus', 'Focus'], ['review', 'Week review'], ['balance', 'Balance'], ['insights', 'Insights']] as const} />
       </div>
       <div key={view} className="fade-in">{view === 'habits' ? <Habits /> : view === 'goals' ? <Suspense fallback={null}><Goals /></Suspense> : view === 'focus' ? <FocusView /> : view === 'balance' ? <Suspense fallback={null}><Balance /></Suspense> : view === 'insights' ? <Suspense fallback={null}><Insights onBalance={() => setView('balance')} /></Suspense> : <ReviewView />}</div>
     </div>

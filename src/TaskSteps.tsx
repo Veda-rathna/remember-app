@@ -44,31 +44,23 @@ export function TaskSteps({ t, set }: { t: Task; set: (p: Partial<Task>) => void
   )
 }
 
-/** On a task card: "3/7" count with a thin bar; tap to expand and tick steps. */
-export function CardSteps({ t }: { t: Task }) {
+/** On a task card: the step list, shown inside the row once its "n/m steps" meta text is tapped. */
+export function CardSteps({ t, open }: { t: Task; open: boolean }) {
   const { update } = useApp()
-  const [open, setOpen] = useState(false)
-  const { done, total } = stepProgress(t)
-  if (!total) return null
+  const { total } = stepProgress(t)
+  if (!total || !open) return null
   return (
     <div className="stp-card">
-      <button type="button" className="stp-count linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{done}/{total} steps</span>
-        <span className="stp-bar"><span style={{ width: `${(done / total) * 100}%` }} /></span>
-        <LineIcon name="chevDown" size={16} />
-      </button>
-      {open && (
-        <ul className="stp-list">
-          {(t.steps ?? []).map((s) => (
-            <li key={s.id} className={s.done ? 'stp-item stp-done' : 'stp-item'}>
-              <label className="stp-check">
-                <input type="checkbox" checked={s.done} onChange={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); if (i >= 0) d.tasks[i] = toggleStep(d.tasks[i], s.id) })} />
-                <span className="stp-name">{s.title}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="stp-list">
+        {(t.steps ?? []).map((s) => (
+          <li key={s.id} className={s.done ? 'stp-item stp-done' : 'stp-item'}>
+            <label className="stp-check">
+              <input type="checkbox" checked={s.done} onChange={() => update((d) => { const i = d.tasks.findIndex((x) => x.id === t.id); if (i >= 0) d.tasks[i] = toggleStep(d.tasks[i], s.id) })} />
+              <span className="stp-name">{s.title}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
