@@ -1,13 +1,39 @@
 import './wp3.css'
+import './settings.css'
 // Settings: push notifications and the daily brief, Google Calendar, installing the app, planning hours.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { canInstall, disablePush, enablePush, install, isInstalled, isIOS, onInstallChange, pushState } from '../lib/device'
 import { api, type GooglePreview } from '../lib/sync'
-import { Field, LineIcon, Modal, useApp, ask, tell } from '../ui'
+import { LineIcon, Modal, useApp, ask, tell } from '../ui'
 import { ratioLine } from '../lib/estimates'
 import { NumberInput, Select, TimeInput } from '../inputs'
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** One settings row: label and an optional one-line description on the left, the control on the right.
+ *  `wide` marks a wide control (time, stepper, select, text box): on narrow phones it drops below the text. */
+export function SRow({ label, desc, children, wide, className = '' }: { label: ReactNode; desc?: ReactNode; children?: ReactNode; wide?: boolean; className?: string }) {
+  return (
+    <div className={`st-row${wide ? ' st-wide' : ''}${className ? ` ${className}` : ''}`}>
+      <div className="st-text"><span className="st-label">{label}</span>{desc && <span className="st-desc">{desc}</span>}</div>
+      {children != null && children !== false && <div className="st-ctl">{children}</div>}
+    </div>
+  )
+}
+
+/** An on/off setting: the whole row is one tap target, the switch sits on the right. */
+export function SwitchRow({ label, desc, checked, onChange }: { label: string; desc?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="st-row st-tap">
+      <span className="st-text"><span className="st-label">{label}</span>{desc && <span className="st-desc">{desc}</span>}</span>
+      <span className="st-ctl"><input type="checkbox" role="switch" className="st-switch" checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} /></span>
+    </label>
+  )
+}
+
+export function SHead({ children }: { children: ReactNode }) {
+  return <h2 className="st-h">{children}</h2>
+}
 
 export function NotifySettings() {
   const { state, update, toast } = useApp()
@@ -33,36 +59,34 @@ export function NotifySettings() {
   const turnOff = async () => { setPush('busy'); await disablePush(); setPush(await pushState()); toast('Notifications off for this device') }
   const test = async () => { if (!navigator.onLine) { toast('You are offline. Try again when you are back online.'); return }
     const r = await api.pushTest().catch(() => ({ sent: 0 })); toast(r.sent ? 'Test sent. It should arrive in a few seconds.' : 'Could not send. Turn notifications on first.') }
+  const morningOn = (s.briefMorning ?? '07:30') !== ''
   return (
     <>
-      <h3 className="sub-title">Notifications and daily brief</h3>
-      <div className="card">
-        <div className="setting-row">
-          <span className="setting-text"><b>Alerts on this device</b>
-            <small className="muted">{push === 'on' ? 'On, even when Remember is closed.' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add to Home Screen first, then turn this on.' : 'Not supported in this browser.') : 'Off.'}</small>
-          </span>
-          {push === 'on' ? <span className="toolbar"><button className="btn ghost sm" onClick={test}>Send test</button><button className="btn ghost sm" onClick={turnOff}>Turn off</button></span>
+      <SHead>Notifications</SHead>
+      <div className="card st-card">
+        <SRow label="Alerts on this device" className="st-btns"
+          desc={push === 'on' ? 'On, even when Remember is closed' : push === 'denied' ? 'Blocked in this browser' : push === 'unsupported' ? (isIOS() ? 'Add Remember to your Home Screen first' : 'Not supported in this browser') : 'Off'}>
+          {push === 'on' ? <><button className="btn ghost sm" onClick={test}>Send test</button><button className="btn ghost sm" onClick={turnOff}>Turn off</button></>
             : push === 'denied' ? <button className="btn ghost sm" onClick={() => void tell('Allow notifications', 'Open this site\'s settings in your browser (the icon beside the address), set Notifications to Allow, then come back and turn alerts on.')}>How to allow</button>
             : <button className="btn primary sm" disabled={push === 'busy' || push === 'unsupported'} onClick={turnOn}>Turn on</button>}
-        </div>
-        <div className="notify-grid">
-          <Field label="Morning brief">
-            <span className="time-toggle"><input type="checkbox" aria-label="Morning brief on" checked={(s.briefMorning ?? '07:30') !== ''} onChange={(e) => update((d) => { d.settings.briefMorning = e.target.checked ? '07:30' : '' })} />
-              <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} disabled={(s.briefMorning ?? '07:30') === ''} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} /></span>
-          </Field>
-          <Field label="Money in the summary">
-            <span className="time-toggle"><input type="checkbox" aria-label="Show money in the morning summary" checked={s.briefMoney !== false} onChange={(e) => update((d) => { d.settings.briefMoney = e.target.checked })} />
-              <span>Show money in the morning summary</span></span>
-          </Field>
-          <Field label="Evening nudge">
-            <span className="time-toggle"><input type="checkbox" aria-label="Evening nudge on" checked={!!s.briefEvening} onChange={(e) => update((d) => { d.settings.briefEvening = e.target.checked ? '20:30' : '' })} />
-              {!!s.briefEvening && <TimeInput label="Evening nudge time" value={s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} />}</span>
-          </Field>
-          <Field label="Finish tasks this many days before the deadline"><NumberInput min={0} max={30} unit="days" value={s.bufferDays ?? 2} onChange={(v) => update((d) => { d.settings.bufferDays = v ?? 0 })} /></Field>
-          <Field label="Timed tasks: alert before"><NumberInput min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} /></Field>
-        </div>
-        <p className="hint">Quiet from 10 PM to 7 AM ({s.timezone ?? 'detecting'}).</p>
+        </SRow>
+        <SwitchRow label="Morning brief" desc="Your day at a glance" checked={morningOn} onChange={(on) => update((d) => { d.settings.briefMorning = on ? '07:30' : '' })} />
+        {morningOn && <SRow label="Brief time" wide className="st-sub">
+          <TimeInput label="Morning brief time" value={s.briefMorning || '07:30'} onChange={(v) => v && update((d) => { d.settings.briefMorning = v })} />
+        </SRow>}
+        <SwitchRow label="Include money" desc="Spending and upcoming bills in the morning brief" checked={s.briefMoney !== false} onChange={(on) => update((d) => { d.settings.briefMoney = on })} />
+        <SwitchRow label="Evening nudge" desc="What is still left for today" checked={!!s.briefEvening} onChange={(on) => update((d) => { d.settings.briefEvening = on ? '20:30' : '' })} />
+        {!!s.briefEvening && <SRow label="Nudge time" wide className="st-sub">
+          <TimeInput label="Evening nudge time" value={s.briefEvening} onChange={(v) => v && update((d) => { d.settings.briefEvening = v })} />
+        </SRow>}
+        <SRow label="Finish early" desc="Days before a deadline to aim for" wide>
+          <NumberInput label="Days before the deadline" min={0} max={30} unit="days" value={s.bufferDays ?? 2} onChange={(v) => update((d) => { d.settings.bufferDays = v ?? 0 })} />
+        </SRow>
+        <SRow label="Alert before timed tasks" desc="How early the alert comes" wide>
+          <NumberInput label="Minutes before" min={0} max={240} step={5} unit="min" value={s.leadMin ?? 15} onChange={(v) => update((d) => { d.settings.leadMin = v ?? 0 })} />
+        </SRow>
       </div>
+      <p className="st-note">Quiet hours: no alerts from 10 PM to 7 AM ({s.timezone ?? 'your time zone'}).</p>
     </>
   )
 }
@@ -178,38 +202,34 @@ export function GoogleSettings() {
     : google.lastSync ? `Last synced ${when(google.lastSync)}.` : 'Not synced yet.'
   return (
     <>
-      <h3 className="sub-title">Google Calendar</h3>
-      <div className="card">
-        {!google ? <p className="muted small">Checking…</p> : !google.configured ? (
-          <p className="muted small">Not switched on for this website yet.</p>
+      <SHead>Google Calendar</SHead>
+      <div className="card st-card">
+        {!google ? <SRow label="Google Calendar" desc="Checking…" /> : !google.configured ? (
+          <SRow label="Not available yet" desc="Google Calendar is not set up for this website" />
         ) : google.connected ? (
-          <div className="gsync">
-            <div className="setting-row">
-              <span className="setting-text"><b>Connected{google.email ? ` as ${google.email}` : ''}</b>
-                <small className={google.lastError ? 'warn-text' : 'muted'}>{state}</small>
-                <small className="muted">Timed tasks go to a “{google.calendar ?? 'Remember'}” calendar in Google.</small>
-              </span>
-            </div>
+          <>
+            <SRow label={`Connected${google.email ? ` as ${google.email}` : ''}`}
+              desc={<><span className={google.lastError ? 'warn-text' : undefined}>{state}</span> Timed tasks go to a “{google.calendar ?? 'Remember'}” calendar in Google.</>} />
             {google.needsReconnect && (
-              <div className="setting-row">
-                <span className="setting-text"><b>One more permission needed</b><small className="muted">Connect again to use a separate calendar.</small></span>
+              <SRow label="One more permission needed" desc="Connect again to use a separate calendar" className="st-btns">
                 <a className="btn primary sm" href="/api/google/connect">Connect again</a>
-              </div>
+              </SRow>
             )}
-            <div className="toolbar gsync-actions">
-              {mode === 'on' ? <>
-                <button className="btn ghost sm" disabled={busy} onClick={sync}><LineIcon name="sync" size={16} /> {busy ? 'Working…' : 'Sync now'}</button>
-                <button className="btn ghost sm" disabled={busy} onClick={pause}><LineIcon name="pause" size={16} /> Pause</button>
-              </> : <button className="btn primary sm" disabled={busy || !!google.needsReconnect} onClick={() => setDialog('preview')}>{mode === 'review' ? 'Check and start sync' : 'Check and resume'}</button>}
-              {last && !last.undone && <button className="btn ghost sm" disabled={busy} onClick={undo}><LineIcon name="undo" size={16} /> Undo last sync</button>}
-              <button className="btn ghost sm" disabled={busy} onClick={() => setDialog('remove')}><LineIcon name="close" size={16} /> Remove from Google</button>
-              <button className="btn ghost sm" disabled={busy} onClick={disconnect}>Disconnect</button>
+            <div className="st-block">
+              <div className="st-actions">
+                {mode === 'on' ? <>
+                  <button className="btn ghost sm" disabled={busy} onClick={sync}><LineIcon name="sync" size={16} /> {busy ? 'Working…' : 'Sync now'}</button>
+                  <button className="btn ghost sm" disabled={busy} onClick={pause}><LineIcon name="pause" size={16} /> Pause</button>
+                </> : <button className="btn primary sm" disabled={busy || !!google.needsReconnect} onClick={() => setDialog('preview')}>{mode === 'review' ? 'Check and start sync' : 'Check and resume'}</button>}
+                {last && !last.undone && <button className="btn ghost sm" disabled={busy} onClick={undo}><LineIcon name="undo" size={16} /> Undo last sync</button>}
+                <button className="btn ghost sm" disabled={busy} onClick={() => setDialog('remove')}><LineIcon name="close" size={16} /> Remove from Google</button>
+                <button className="btn ghost sm" disabled={busy} onClick={disconnect}>Disconnect</button>
+              </div>
+              {last && !last.undone && <p className="st-desc">Last sync with changes, {when(last.at)}: {last.summary.pushed} sent, {last.summary.removed} removed in Google, {last.summary.pulled} changed in Remember.</p>}
             </div>
-            {last && !last.undone && <p className="hint">Last sync with changes, {when(last.at)}: {last.summary.pushed} sent, {last.summary.removed} removed in Google, {last.summary.pulled} changed in Remember.</p>}
-          </div>
+          </>
         ) : (
-          <div className="setting-row">
-            <span className="setting-text"><b>Not connected</b><small className="muted">See Google events here and your timed tasks there.</small></span>
+          <SRow label="Not connected" desc="See Google events here and your timed tasks there" className="st-btns">
             <button className="btn primary sm" onClick={async () => {
               if (await ask({
                 title: 'Connect Google Calendar',
@@ -219,8 +239,8 @@ export function GoogleSettings() {
                 </>,
                 ok: 'Go to Google',
               })) window.location.assign('/api/google/connect')
-            }}>Connect Google Calendar</button>
-          </div>
+            }}>Connect</button>
+          </SRow>
         )}
       </div>
       {dialog === 'preview' && <PreviewDialog onClose={() => setDialog('')} onStarted={() => { setDialog(''); void reload() }} />}
@@ -229,63 +249,64 @@ export function GoogleSettings() {
   )
 }
 
+export function PlanSettings() {
+  const { state, update } = useApp()
+  const s = state.settings
+  const days = s.workDays?.length ? s.workDays : [0, 1, 2, 3, 4, 5, 6]
+  const ratio = ratioLine(state)
+  return (
+    <>
+      <SHead>Planning</SHead>
+      <div className="card st-card">
+        <SRow label="Day starts" wide><TimeInput label="Day starts" value={s.workStart ?? '09:00'} onChange={(v) => v && update((d) => { d.settings.workStart = v })} /></SRow>
+        <SRow label="Day ends" wide><TimeInput label="Day ends" value={s.workEnd ?? '21:00'} onChange={(v) => v && update((d) => { d.settings.workEnd = v })} /></SRow>
+        <SRow label="Break between tasks" desc="Free time Auto-plan leaves after each task" wide>
+          <NumberInput label="Minutes between tasks" min={0} max={120} step={5} unit="min" value={s.gapMin ?? 10} onChange={(v) => update((d) => { d.settings.gapMin = v ?? 0 })} />
+        </SRow>
+        <SRow label="Planning days" desc="Days Auto-plan may fill" className="st-days">
+          <div className="day-pick" role="group" aria-label="Planning days">{WD.map((l, i) => (
+            <button key={i} type="button" aria-pressed={days.includes(i)} className={days.includes(i) ? 'day-btn on' : 'day-btn'}
+              onClick={() => { const n = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort(); if (n.length) update((d) => { d.settings.workDays = n.length === 7 ? undefined : n }) }}>{l}</button>
+          ))}</div>
+        </SRow>
+        <SwitchRow label="Use my real task lengths" desc={<>Auto-plan stretches estimates by how long tasks really take{ratio && <><br />{ratio}</>}</>}
+          checked={!!s.estimatePad} onChange={(on) => update((d) => { d.settings.estimatePad = on })} />
+      </div>
+    </>
+  )
+}
+
+/** App, voice and the extras: shown lower on the page. */
 export function AppSettings() {
   const { state, update } = useApp()
   const s = state.settings
   const [, force] = useState(0)
   useEffect(() => onInstallChange(() => force((n) => n + 1)), [])
-  const days = s.workDays?.length ? s.workDays : [0, 1, 2, 3, 4, 5, 6]
   return (
     <>
-      <h3 className="sub-title">App</h3>
-      <div className="card">
-        <div className="setting-row">
-          <span className="setting-text"><b>Quick guide</b><small className="muted">A short tour of what Remember can do.</small></span>
-          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('remember:guide')) }}>Show the guide again</button>
-        </div>
-        <div className="setting-row">
-          <span className="setting-text"><b>{isInstalled() ? 'Installed on this device' : 'Install Remember'}</b>
-            <small className="muted">{isInstalled() ? 'Installed. Works offline.'
-              : isIOS() ? 'In Safari tap Share, then Add to Home Screen.' : canInstall() ? 'Opens full screen and works offline.' : 'Use the browser menu: Install app or Add to Home screen.'}</small>
-          </span>
+      <SHead>App</SHead>
+      <div className="card st-card">
+        <SRow label="Quick guide" desc="A short tour of Remember" className="st-btns">
+          <button className="btn ghost sm" onClick={() => { update((d) => { d.settings.guideDone = false; d.settings.guideStep = 0 }); window.dispatchEvent(new CustomEvent('remember:guide')) }}>Show guide</button>
+        </SRow>
+        <SRow label={isInstalled() ? 'Installed on this device' : 'Install Remember'} className="st-btns"
+          desc={isInstalled() ? 'Works offline' : isIOS() ? 'In Safari, tap Share, then Add to Home Screen' : canInstall() ? 'Opens full screen and works offline' : 'In your browser menu, choose Install app or Add to Home Screen'}>
           {canInstall() && <button className="btn primary sm" onClick={async () => {
             if (await ask({ title: 'Install Remember on this device?', body: <p>It opens in its own window, works offline and gets a home screen icon. Next, your browser shows its own small box to confirm. Choose <b>Install</b>.</p>, ok: 'Continue', cancel: 'Not now' })) void install()
           }}><LineIcon name="download" size={16} /> Install</button>}
-        </div>
-      </div>
-      <h3 className="sub-title">Extras</h3>
-      <div className="card extras-card">
-        <label className="extras-row switch"><span>Estimate asset values as they age</span><input type="checkbox" aria-label="Estimate asset values as they age" checked={s.netWorthDepreciation !== false} onChange={(e) => update((d) => { d.settings.netWorthDepreciation = e.target.checked })} /></label>
-        <label className="extras-row switch"><span>Nudge me about neglected life areas</span><input type="checkbox" aria-label="Nudge me about neglected life areas" checked={s.areaNudge !== false} onChange={(e) => update((d) => { d.settings.areaNudge = e.target.checked })} /></label>
-        <label className="extras-row switch"><span>Send me a monthly review on the 1st</span><input type="checkbox" aria-label="Send me a monthly review on the 1st" checked={s.monthReport !== false} onChange={(e) => update((d) => { d.settings.monthReport = e.target.checked })} /></label>
-      </div>
-      <h3 className="sub-title">Auto-plan</h3>
-      <div className="card">
-        <label className="check"><input type="checkbox" checked={!!s.estimatePad} onChange={(e) => update((d) => { d.settings.estimatePad = e.target.checked })} /> Stretch Auto-plan lengths by how long tasks really take</label>
-        {ratioLine(state) && <small className="muted">{ratioLine(state)}</small>}
-      </div>
-      <h3 className="sub-title">Voice</h3>
-      <div className="card">
-        <Field label="Voice language" hint="Used by the mic when you add things by speaking. Tamil is typed in as a plain task.">
-          <Select value={s.voiceLang ?? 'en-IN'} onChange={(e) => update((d) => { d.settings.voiceLang = e.target.value })}>
+        </SRow>
+        <SRow label="Voice language" desc="For adding things with the mic. Tamil is saved as a plain task." wide>
+          <Select aria-label="Voice language" value={s.voiceLang ?? 'en-IN'} onChange={(e) => update((d) => { d.settings.voiceLang = e.target.value })}>
             <option value="en-IN">English (India)</option>
             <option value="ta-IN">Tamil</option>
           </Select>
-        </Field>
+        </SRow>
       </div>
-      <h3 className="sub-title">Planning</h3>
-      <div className="card">
-        <div className="grid3">
-          <Field label="Day starts"><TimeInput value={s.workStart ?? '09:00'} onChange={(v) => v && update((d) => { d.settings.workStart = v })} /></Field>
-          <Field label="Day ends"><TimeInput value={s.workEnd ?? '21:00'} onChange={(v) => v && update((d) => { d.settings.workEnd = v })} /></Field>
-          <Field label="Gap between tasks"><NumberInput min={0} max={120} step={5} unit="min" value={s.gapMin ?? 10} onChange={(v) => update((d) => { d.settings.gapMin = v ?? 0 })} /></Field>
-        </div>
-        <Field label="Days auto-plan may use">
-          <div className="day-pick">{WD.map((l, i) => (
-            <button key={i} type="button" aria-pressed={days.includes(i)} className={days.includes(i) ? 'day-btn on' : 'day-btn'}
-              onClick={() => { const n = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort(); if (n.length) update((d) => { d.settings.workDays = n.length === 7 ? undefined : n }) }}>{l}</button>
-          ))}</div>
-        </Field>
+      <SHead>Extras</SHead>
+      <div className="card st-card">
+        <SwitchRow label="Estimate asset values" desc="Lower values as assets get older" checked={s.netWorthDepreciation !== false} onChange={(on) => update((d) => { d.settings.netWorthDepreciation = on })} />
+        <SwitchRow label="Life area nudges" desc="A reminder when an area has been quiet for a while" checked={s.areaNudge !== false} onChange={(on) => update((d) => { d.settings.areaNudge = on })} />
+        <SwitchRow label="Monthly review" desc="A look back at last month, sent on the 1st" checked={s.monthReport !== false} onChange={(on) => update((d) => { d.settings.monthReport = on })} />
       </div>
     </>
   )
