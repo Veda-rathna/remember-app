@@ -310,11 +310,12 @@ export function CatDot({ id, sep }: { id?: string; sep?: boolean }) {
 }
 
 /** Comma separated day offsets, e.g. "30, 7, 1". */
-export function OffsetsInput({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+export function OffsetsInput({ value, onChange, label }: { value: number[]; onChange: (v: number[]) => void; label?: string }) {
   const [text, setText] = useState(value.join(', '))
   return (
     <input
       inputMode="numeric"
+      aria-label={label}
       value={text}
       onChange={(e) => {
         setText(e.target.value)
