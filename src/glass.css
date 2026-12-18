@@ -143,7 +143,8 @@ select option { background: var(--panel-2); }
 
 /* B8: inline text links get a real hit area on touch */
 @media (pointer: coarse) {
-  .more-link, .linklike, a.link { min-height: 40px; display: inline-flex; align-items: center; }
+  .more-link, .linklike, a.link { min-height: 40px; }
+  .more-link, .linklike:not(.pick-main):not(.row-main):not(.asset-card > .linklike), a.link { display: inline-flex; align-items: center; }
 }
 
 /* ---------- r3 shell pass ---------- */
