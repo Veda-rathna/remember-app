@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import {
-  buildEvents, fmtMin, hourRange, isTimed, isoWeek, KIND_COLOR, labelHour, labelTime, layoutDay, monthStart, moveTask, parseQuickAdd, stepView, viewRange,
+  buildEvents, fmtMin, hourRange, isTimed, isoWeek, KIND_COLOR, labelHour, labelTime, layoutDay, moveTask, parseQuickAdd, stepView, viewRange,
   type CalEvent, type CalKind, type CalView, type QuickAdd,
 } from '../lib/calendar'
 import { checkIn, countOn } from '../lib/habits'
@@ -14,7 +14,6 @@ import { offerAfterPush } from '../PushOffer'
 import { IconText, Layer, LineIcon, Modal, Pill, useApp, useDialog, useExitAnimation, useMedia, touchOnly, type LineName, ask, appZoom } from '../ui'
 import { MoreMenu } from '../popover'
 import { TaskForm } from './Tasks'
-import { WorkloadMeter } from '../WorkloadMeter'
 import { visibleAreas } from '../lib/areas'
 import { dropBlocker } from '../lib/blocking'
 import './Calendar.css'
@@ -108,13 +107,17 @@ const useWide = (px: number) => {
 
 function title(view: CalView, cursor: string, days: string[], short = false) {
   const [y, m] = parse(cursor)
+  const thisYear = y === new Date().getFullYear()
+  const mon = (d: string) => MONTHS[parse(d)[1] - 1].slice(0, 3)
   if (view === 'year') return String(y)
-  if (view === 'month') return `${short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]} ${y}`
-  if (view === 'day') return short ? `${wdName(cursor)} ${nice(cursor)}` : `${wdName(cursor)}, ${nice(cursor, true)}`
-  if (view === 'agenda') return short ? nice(cursor) : `From ${nice(cursor)}`
+  // phones get short titles that read in full at 320px: "Dec", "Fri 18", "14–20 Dec"
+  if (view === 'month') return short ? `${MONTHS[m - 1].slice(0, 3)}${thisYear ? '' : ' ' + y}` : `${MONTHS[m - 1]} ${y}`
+  if (view === 'day') return short ? `${wdName(cursor)} ${Number(cursor.slice(8))}` : `${wdName(cursor)}, ${nice(cursor, true)}`
+  if (view === 'agenda') return short ? `${Number(cursor.slice(8))} ${mon(cursor)}` : `From ${nice(cursor)}`
   const a = days[0], b = days[days.length - 1]
   if (!a || !b) return ''
-  return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${nice(b, !short)}` : `${nice(a)} – ${nice(b, !short)}`
+  if (short) return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${Number(b.slice(8))} ${mon(b)}` : `${Number(a.slice(8))} ${mon(a)}–${Number(b.slice(8))} ${mon(b)}`
+  return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${nice(b, true)}` : `${nice(a)} – ${nice(b, true)}`
 }
 
 interface Drag {
@@ -166,6 +169,8 @@ export default function CalendarPage() {
   const coarse = useMedia('(pointer: coarse)')
   const desk1200 = useWide(1200)
   const compactMonth = phone || (coarse && !desk1200)
+  // year view: phones, tablets and touch screens get one button per month card, in a list that scrolls
+  const touchYear = phone || coarse || !useWide(1100)
 
   const [view, setView] = useLocal<CalView>('remember.cal.view', phone ? 'day' : 'week')
   const [cursor, setCursor] = useState(ref)
@@ -411,7 +416,7 @@ export default function CalendarPage() {
   if (query.trim()) body = <SearchResults query={query} refDate={ref} visible={visible} onOpen={openEv} />
   else if (view === 'month') body = <MonthView days={range.days} cursor={cursor} refDate={ref} byDay={byDay} phone={phone} compact={compactMonth} selDay={selDay} setSelDay={setSelDay}
     calW={mainW} onPickDay={pickDay} onOpen={openEv} onNew={(d) => openNew({ dueDate: d })} onChipDown={(e, ev) => startEventDrag(e, ev)} dropDate={drag?.moved ? drag.target?.date : undefined} />
-  else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} />
+  else if (view === 'year') body = <YearView year={cursor.slice(0, 4)} refDate={ref} visible={visible} onPickDay={pickDay} phone={touchYear} />
   else if (view === 'agenda') body = <Agenda days={range.days} byDay={byDay} refDate={ref} onOpen={openEv} onMore={() => setCursor(addDays(cursor, 30))} />
   else if (phone && view === 'week') body = <PhoneWeek days={range.days} byDay={byDay} refDate={ref} selDay={selDay} setSelDay={setSelDay} onPickDay={pickDay} onOpen={openEv} onNew={(d) => openNew({ dueDate: d })} />
   else body = <TimeGrid phone={phone} days={range.days} byDay={byDay} refDate={ref} nowMin={nowMin} full={full} setFull={setFull} grid={grid} drag={drag}
@@ -420,7 +425,7 @@ export default function CalendarPage() {
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
       {phone && <h1 className="sr-only">Calendar</h1>}
-      {wide && <aside className="calx-side">{side}<WorkloadMeter /></aside>}
+      {wide && <aside className="calx-side">{side}</aside>}
       <section className="calx-main">
         <div className={`calx-bar ${phone ? 'calx-bar-phone' : ''}`}>
           {!(phone && searchOpen) && <>
@@ -589,9 +594,12 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
                     // one row "Title 6:30 AM" only when the title fits on it, or the block is too low for two lines
                     const short = h < 36 && (needLines <= 1 || h < 30)
                     // title lines that fit: 16px each above the time line, or 15px each in a block without one
-                    const lines = showTime ? clamp(Math.floor((h - 23) / 16), 1, 3) : clamp(Math.floor((h - 4) / 15), 1, 3)
+                    // narrow columns stop at two title lines; short blocks keep one line with an ellipsis
+                    const maxL = colW < 110 ? 2 : 3
+                    const snug = !short && !showTime && h >= 33 && h < 44 && needLines > 1
+                    const lines = snug ? 2 : h < 44 ? 1 : showTime ? clamp(Math.floor((h - 23) / 16), 1, maxL) : clamp(Math.floor((h - 4) / 16), 1, maxL)
                     return (
-                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${short ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${!short && !showTime ? 'notime' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
+                      <div key={ev.key} data-ev className={`ev ${ev.done ? 'done' : ''} ev-${ev.status} ${short ? 'short' : ''} ${h >= 64 ? 'tall' : ''} ${lines === 1 ? 'one' : ''} ${snug ? 'snug' : ''} ${!short && !showTime ? 'notime' : ''} ${extra ? 'has-n' : ''} ${dragging ? 'ghosted' : ''} ${movable(ev) ? 'movable' : ''}`}
                         style={{ top: (ev.start! - lo * 60) * ppm, height: h, minHeight: h, left: `calc(2px + ${col} * var(--lw) / ${cols})`, width: `calc(var(--lw) / ${cols} - 2px)`, ['--c' as string]: ev.color, ['--lc' as string]: lines } as CSSProperties}
                         onPointerDown={(e) => onEventDown(e, ev)} onClick={() => { if (drag?.moved) return; if (extra && days.length > 1) onPickDay(d); else onOpen(ev) }} role="button" tabIndex={0}
                         onKeyDown={(e) => e.key === 'Enter' && onOpen(ev)} aria-label={`${ev.title}, ${labelTime(ev.start!)}${extra ? `, and ${extra} more at this time` : ''}`}>
@@ -790,27 +798,59 @@ function PhoneWeek({ days, byDay, refDate, selDay, setSelDay, onPickDay, onOpen,
 /* =====================================================================
    Year
    ===================================================================== */
-function YearView({ year, refDate, visible, onPickDay }: { year: string; refDate: string; visible: (e: CalEvent) => boolean; onPickDay: (d: string) => void }) {
+function YearView({ year, refDate, visible, onPickDay, phone = false }: { year: string; refDate: string; visible: (e: CalEvent) => boolean; onPickDay: (d: string) => void; phone?: boolean }) {
   const { state } = useApp()
   const counts = useMemo(() => {
     const m = new Map<string, number>()
     for (const e of buildEvents(state, `${year}-01-01`, `${year}-12-31`, refDate, { habits: false })) if (visible(e)) m.set(e.date, (m.get(e.date) ?? 0) + 1)
     return m
   }, [state, year, refDate, visible])
+  const perMonth = useMemo(() => {
+    const t = new Array<number>(12).fill(0)
+    for (const [d, n] of counts) t[Number(d.slice(5, 7)) - 1] += n
+    return t
+  }, [counts])
+  // touch layout: bring the current month into view on open (the list scrolls inside .yv)
+  const yvRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = yvRef.current
+    if (!phone || !box) return
+    const cur = box.querySelector<HTMLElement>('.yv-month.cur')
+    if (!cur) { box.scrollTop = 0; return }
+    box.scrollTop += cur.getBoundingClientRect().top - box.getBoundingClientRect().top - 4
+  }, [phone, year])
   return (
-    <div className="yv">
+    <div className={`yv ${phone ? 'yv-touch' : ''}`} ref={yvRef}>
       {MONTHS.map((name, i) => {
         const first = `${year}-${String(i + 1).padStart(2, '0')}-01`
         const days = viewRange('month', first).days
+        const n = perMonth[i]
+        const count = <small className="yv-count">{n ? `${n} ${n === 1 ? 'event' : 'events'}` : ''}</small>
+        const heads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => <span key={k} className="yv-h">{d}</span>)
+        const cls = (d: string, out: boolean, c: number) => `yv-d ${out ? 'out' : ''} ${d === refDate ? 'today' : ''} ${!out && c ? `heat${Math.min(3, c)}` : ''}`
+        if (phone) {
+          return (
+            <button key={name} type="button" className={`yv-month ${refDate.slice(0, 7) === first.slice(0, 7) ? 'cur' : ''}`} onClick={() => onPickDay(first)} aria-label={`${name} ${year}, ${n} events`}>
+              <span className="yv-name"><span>{name.slice(0, 3)}</span>{count}</span>
+              <span className="yv-grid" aria-hidden>
+                {heads}
+                {days.map((d) => {
+                  const out = d.slice(0, 7) !== first.slice(0, 7)
+                  return <span key={d} className={cls(d, out, counts.get(d) ?? 0)}>{out ? '' : Number(d.slice(8))}</span>
+                })}
+              </span>
+            </button>
+          )
+        }
         return (
           <div key={name} className="yv-month">
-            <button className="yv-name" onClick={() => onPickDay(first)}>{name.slice(0, 3)}</button>
+            <div className="yv-name"><button type="button" className="yv-name-btn" onClick={() => onPickDay(first)}>{name.slice(0, 3)}</button>{count}</div>
             <div className="yv-grid">
-              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, k) => <span key={k} className="yv-h">{d}</span>)}
+              {heads}
               {days.map((d) => {
-                const n = counts.get(d) ?? 0
+                const c = counts.get(d) ?? 0
                 const out = d.slice(0, 7) !== first.slice(0, 7)
-                return <button key={d} className={`yv-d ${out ? 'out' : ''} ${d === refDate ? 'today' : ''} ${!out && n ? `heat${Math.min(3, n)}` : ''}`} onClick={() => !out && onPickDay(d)} tabIndex={out ? -1 : 0} aria-label={out ? undefined : `${nice(d, true)}, ${n} events`}>{out ? '' : Number(d.slice(8))}</button>
+                return <button key={d} className={cls(d, out, c)} onClick={() => !out && onPickDay(d)} tabIndex={out ? -1 : 0} aria-label={out ? undefined : `${nice(d, true)}, ${c} events`}>{out ? '' : Number(d.slice(8))}</button>
               })}
             </div>
           </div>
@@ -866,31 +906,12 @@ function SearchResults({ query, refDate, visible, onOpen }: { query: string; ref
 /* =====================================================================
    Sidebar: mini month, calendars, tasks
    ===================================================================== */
-function Sidebar({ cursor, refDate, range, onPick, onChipDown, onOpenTask, dropDate }: {
+function Sidebar({ refDate, onChipDown, onOpenTask }: {
   cursor: string; refDate: string; range: { from: string; to: string }; onPick: (d: string) => void
   onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void; dropDate?: string
 }) {
-  const { state } = useApp()
-  const [m, setM] = useState(monthStart(cursor))
-  useEffect(() => setM(monthStart(cursor)), [cursor])
-  const days = viewRange('month', m).days
-  const busy = useMemo(() => new Set(buildEvents(state, days[0], days[41], refDate, { habits: false }).map((e) => e.date)), [state, days, refDate])
   return (
     <div className="side-in">
-      <div className="mini">
-        <div className="mini-head">
-          <b>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</b><span className="spacer" />
-          <button className="icon-btn" aria-label="Previous month" onClick={() => setM(stepView('month', m, -1))}><LineIcon name="chevLeft" size={16} /></button>
-          <button className="icon-btn" aria-label="Next month" onClick={() => setM(stepView('month', m, 1))}><LineIcon name="chevRight" size={16} /></button>
-        </div>
-        <div className="mini-grid">
-          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="mini-h">{d}</span>)}
-          {days.map((d) => (
-            <button key={d} data-date={d} onClick={() => onPick(d)}
-              className={`mini-d ${d.slice(0, 7) !== m.slice(0, 7) ? 'out' : ''} ${d === refDate ? 'today' : ''} ${d >= range.from && d <= range.to ? 'inrange' : ''} ${busy.has(d) ? 'busy' : ''} ${dropDate === d ? 'drop' : ''}`}>{Number(d.slice(8))}</button>
-          ))}
-        </div>
-      </div>
       <TaskPanel refDate={refDate} onChipDown={onChipDown} onOpenTask={onOpenTask} />
     </div>
   )
@@ -941,7 +962,7 @@ function Popover({ label, icon, badge, open, setOpen, children }: { label: strin
 }
 
 function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChipDown: (e: RPointerEvent, t: Task, from?: string) => void; onOpenTask: (t: Task) => void }) {
-  const { state, update, toast, open } = useApp()
+  const { state, update, toast } = useApp()
   const [text, setText] = useState('')
   const active = state.tasks.filter((t) => t.status === 'active' && !t.someday)
   const wk = addDays(refDate, 7)
@@ -963,7 +984,7 @@ function TaskPanel({ refDate, onChipDown, onOpenTask }: { refDate: string; onChi
   return (
     <div className="tp">
       <div className="tp-head" title="Drag a task onto the calendar to plan it"><b>Tasks</b><span className="spacer" />
-        <button className="icon-btn tp-auto" onClick={() => open?.({ kind: 'autoplan' })} aria-label="Auto-plan" title="Auto-plan: place tasks without a time into free slots"><LineIcon name="wand" size={16} /></button></div>
+</div>
       <form className="tp-add" onSubmit={(e) => { e.preventDefault(); add() }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task" aria-label="Add a task" />
         <button className="btn ghost sm icon-only" aria-label="Add task" disabled={!text.trim()}><LineIcon name="plus" size={18} /></button>

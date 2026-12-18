@@ -309,4 +309,237 @@ body .calx .calx-today { flex: none; padding: 0 14px; min-width: 0; }
 }
 /* one-day view: full day name and a bit more room for it */
 body .calx .tg-single .tg-day span { font-size: 13px; font-weight: 500; }
-@media (max-width: 699px) { body .calx .yv-d { font-size: 10px; letter-spacing: -.02em; } body .calx .yv { gap: 14px 12px; } }
+
+/* ---------- design pass r1 ---------- */
+/* year view: 4 x 3 month cards on desktop, round day pills that never touch, one calm blue scale */
+body .calx .yv { gap: 12px; align-content: start; }
+@media (min-width: 900px) { body .calx .yv { grid-template-rows: repeat(3, minmax(0, 1fr)); } }
+body .calx .yv-month { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; background: var(--panel); border-radius: 16px; padding: 10px 12px 12px; }
+body .calx .yv-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font: 600 15px/1.2 var(--sans); color: var(--ink); }
+body .calx .yv-name-btn { border: none; background: none; padding: 0; min-height: 28px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+body .calx .yv-name-btn:hover { color: var(--muted); }
+body .calx .yv-count { font: 500 12px/1 var(--sans); color: var(--faint); white-space: nowrap; }
+body .calx .yv-grid { gap: 2px; grid-auto-rows: minmax(0, 1fr); }
+body .calx .yv-h { font: 500 11px/1 var(--sans); color: var(--faint); display: grid; place-items: center; }
+body .calx .yv-d { place-self: center; width: auto; height: min(24px, 100%); aspect-ratio: 1; min-height: 0; max-height: none; padding: 0; display: grid; place-items: center;
+  border: none; border-radius: 999px; outline: none; background: none; color: var(--muted); font: 400 12px/1 var(--sans); letter-spacing: 0;
+  font-variant-numeric: tabular-nums; transition: background .15s, color .15s; }
+@media (min-width: 1800px) { body .calx .yv-d { height: min(28px, 100%); font-size: 13px; } }
+body .calx .yv-d.out { visibility: hidden; }
+body .calx .yv-d.heat1 { background: rgba(122, 162, 255, .14); color: #d6e0ff; }
+body .calx .yv-d.heat2 { background: rgba(122, 162, 255, .26); color: #e8eeff; }
+body .calx .yv-d.heat3 { background: rgba(122, 162, 255, .42); color: #fff; font-weight: 600; }
+body .calx .yv-d.today { background: var(--ink); color: var(--bg); outline: none; font-weight: 700; }
+body .calx button.yv-d:not(.out):not(.today):hover { outline: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); }
+/* phones, tablets and touch screens: month cards that scroll, each card is one button */
+body .calx .yv.yv-touch { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max-content; overflow-y: auto; gap: 10px;
+  padding-bottom: calc(120px + env(safe-area-inset-bottom)); scroll-padding-top: 4px; overscroll-behavior: contain; }
+@media (min-width: 600px) { body .calx .yv.yv-touch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+@media (min-width: 1000px) { body .calx .yv.yv-touch { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+body .calx .yv-touch .yv-month { min-height: max-content; overflow: visible; text-align: left; border: none; color: inherit; font: inherit; cursor: pointer; padding: 12px 8px 12px; gap: 6px; }
+body .calx .yv-touch .yv-month.cur { box-shadow: inset 0 0 0 1px var(--line-2); }
+body .calx .yv-touch .yv-month:active { background: var(--panel-2); }
+body .calx .yv-touch .yv-name { padding: 0 4px; font-size: 16px; }
+body .calx .yv-touch .yv-grid { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 22px; gap: 2px; }
+body .calx .yv-touch .yv-h { font-size: 11px; }
+body .calx .yv-touch .yv-d { width: min(22px, 100%); height: auto; max-height: none; aspect-ratio: 1; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+body .calx .yv-touch .yv-d.heat1, body .calx .yv-touch .yv-d.heat2 { color: #e8eeff; }
+body .calx .yv-touch .yv-d.heat3, body .calx .yv-touch .yv-d.today { font-weight: 700; }
+body .calx .yv-touch .yv-d.today { color: var(--bg); background: var(--ink); }
+@media (min-width: 380px) { body .calx .yv-touch .yv-grid { grid-auto-rows: 24px; } body .calx .yv-touch .yv-d { width: min(24px, 100%); font-size: 13px; } }
+@media (min-width: 600px) { body .calx .yv-touch .yv-grid { grid-auto-rows: 28px; } body .calx .yv-touch .yv-d { width: min(26px, 100%); font-size: 14px; } body .calx .yv-touch .yv-h { font-size: 12px; } body .calx .yv-touch .yv-month { padding: 14px 12px; } }
+@media (max-width: 339px) { body .calx .yv-touch .yv-month { padding: 10px 6px; } body .calx .yv-touch .yv-d { font-size: 12px; } body .calx .yv-touch .yv-grid { grid-auto-rows: 20px; } }
+
+/* "Your day" card (Home and the right side panel): one row style for times, habits and bills */
+body .brief { display: flex; flex-direction: column; gap: 20px; }
+body .brief-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+body .brief-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+body .brief-kicker { font: 700 18px/1.25 var(--sans); color: var(--ink); }
+body .brief-meta { font-size: 13px; color: var(--muted); }
+body .brief-sec { display: flex; flex-direction: column; gap: 0; }
+body .brief-sub { margin: 0 0 4px; font: 600 13px/1.3 var(--sans); color: var(--muted); }
+body .brief-time { display: flex; flex-direction: column; gap: 0; }
+body .brief .br-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
+body .brief .brief-time > li:last-child, body .brief .br-row:last-child { border-bottom: none; }
+body .brief .br-lead { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+body .brief .br-trail { min-width: 40px; display: flex; justify-content: flex-end; align-items: center; }
+body .brief .bt-title { min-width: 0; font-size: 15px; display: flex; flex-direction: column; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body .brief .bt-title small { font-size: 12px; color: var(--faint); }
+body .brief .br-row.past .br-lead, body .brief .br-row.past .bt-title { color: var(--muted); }
+body .brief .br-row.done .bt-title { text-decoration: line-through; color: var(--muted); }
+body .brief .br-trail .icon-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; color: var(--muted); }
+body .brief .br-trail .icon-btn:hover { color: var(--ink); }
+body .brief .br-amt { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body .brief .br-more { border-bottom: none; min-height: 0; }
+body .brief .br-more .linklike { min-height: 40px; padding: 0 0 0 82px; font-size: 13px; color: var(--muted); text-decoration: none; }
+body .brief .br-more .linklike:hover { color: var(--ink); }
+body .brief-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+body .brief-chips .bchip { height: 36px; min-height: 36px; border-radius: 999px; background: var(--panel-2); border: none; color: var(--ink); font: 500 14px/1 var(--sans); padding: 0 14px; gap: 6px; }
+body .brief-chips .bchip .line-icon { color: inherit; }
+body .brief-chips .bchip.bad { background: var(--panel-2); color: var(--bad); }
+body .brief .brief-more { align-self: flex-start; gap: 4px; }
+body .brief-empty { margin: 0; }
+
+/* right side panel */
+body .app.with-panel { grid-template-columns: auto minmax(0, 1fr) clamp(300px, 24vw, 360px); }
+body .sp-head { padding: 14px 16px 6px; gap: 8px; }
+body .sp-body { padding: 8px 20px 20px; }
+
+/* month (desktop): one chip style, a colour dot and the title */
+body .calx .mv-list .chip-ev.compact { background: none; border-left: none; height: 22px; min-height: 22px; padding: 0 6px; gap: 6px; font-size: 13px; border-radius: 6px; color: var(--ink); }
+body .calx .mv-list .chip-ev.compact::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+body .calx .mv-list .chip-ev.compact.ev-overdue::before { background: var(--bad); }
+body .calx .mv-list .chip-ev.compact.ev-overdue span::before { content: none; }
+body .calx .mv-list .chip-ev.compact:hover { background: var(--panel-2); }
+body .calx .mv-list .chip-ev.compact time { display: none; }
+body .calx .mv-list .more-link { font-size: 13px; color: var(--faint); padding-left: 18px; }
+body .calx .mv-list .more-link:hover { color: var(--ink); }
+body .calx .mv:not(.mv-compact) .mv-cell { padding: 6px 6px 4px; gap: 2px; }
+body .calx .mv:not(.mv-compact) .mv-num { align-self: flex-start; display: grid; place-items: center; min-width: 26px; height: 26px; min-height: 26px; padding: 0 6px; border-radius: 999px; }
+body .calx .mv-cell.out { background: transparent; }
+body .calx .mv-cell.out .mv-num { color: var(--faint); }
+/* one today marker: a filled white circle; selected is a soft fill, no rings */
+body .calx .mv-cell.today, body .calx .mv-compact .mv-cell.today { background: none; box-shadow: none; }
+body .calx .mv:not(.mv-compact) .mv-cell.today { border-radius: 0; }
+body .calx .mv-cell.today .mv-num, body .calx .mv-compact .mv-cell.today .mv-num, body .calx .pw-day.today .pw-num { background: var(--ink); color: var(--bg); font-weight: 700; }
+body .calx .pw-day.today .pw-wd { color: var(--ink); }
+body .calx .mv-cell.sel, body .calx .mv-compact .mv-cell.sel, body .calx .mv-phone .mv-cell.sel, body .calx .pw-day.sel { background: var(--panel-2); box-shadow: none; outline: none; }
+body .calx .mv-num:hover { color: var(--ink); }
+
+/* list view */
+body .calx .ag { max-width: 920px; }
+body .calx .ag-row { border-left: none; background: var(--panel); padding: 12px 16px; grid-template-columns: 92px minmax(0, 1fr) auto; column-gap: 12px; }
+body .calx .ag-row time { position: relative; padding-left: 16px; }
+body .calx .ag-row time::before { content: ""; position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+body .calx .ag-main b .line-icon { display: none; }
+body .calx .ag-day h3 { padding-top: 12px; }
+body .calx .ag-day h3.today b, body .calx .ag-day h3.today span { color: var(--ink); }
+@media (max-width: 599px) { body .calx .ag-row { padding: 12px; grid-template-columns: 80px minmax(0, 1fr); } }
+
+/* toolbar on mid-width screens: view tabs at their natural size, left aligned */
+@container calx (min-width: 700px) and (max-width: 980px) {
+  body .calx-bar .calx-views { flex: 0 1 auto; justify-content: flex-start; }
+  body .calx-bar .calx-views .seg { flex: none; padding: 0 12px; }
+}
+
+/* Home: life-area nudge and workload buttons share one pill style */
+body .bal-nudge { background: var(--panel); border: none; border-radius: 16px; padding: 10px 12px 10px 16px; }
+body .app-main .bal-nudge .btn.sm, body .app-main .wl .btn.sm { min-height: 40px; height: 40px; border-radius: 999px; padding: 0 14px; gap: 6px;
+  background: var(--gc); border: 1px solid var(--gc-rim); color: var(--ink); font: 500 14px/1 var(--sans);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+body .app-main .bal-nudge .btn.sm:hover, body .app-main .wl .btn.sm:hover { background: var(--gc-on); }
+body .bal-nudge .icon-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+
+/* very wide screens */
+@media (min-width: 1800px) {
+  body .calx .tg-hours span { font-size: 14px; }
+  body .calx .ev b { font-size: 14px; }
+}
+
+/* ---------- design pass r2 ---------- */
+/* phone toolbar: compact controls so the short title ("Fri 18", "14–20 Dec") reads in full at 320px */
+@media (max-width: 699px) {
+  body .calx .calx-bar-phone { gap: 2px; }
+  body .calx .calx-bar-phone .calx-nav { gap: 0; flex: none; }
+  body .calx .calx-bar-phone .calx-nav .btn.icon-only { width: 40px; min-width: 40px; height: 40px; padding: 0; background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body .calx .calx-bar-phone .calx-title { flex: 1 1 auto; min-width: 0; padding-left: 2px; font-size: 17px; }
+  body .calx .calx-bar-phone .calx-title-btn { text-overflow: clip; }
+  body .calx .calx-bar-phone .calx-today { min-height: 40px; height: 40px; padding: 0 12px; font-size: 14px; }
+  body .calx .calx-bar-phone .more-btn.calx-more { flex: none; width: 40px; min-width: 40px; height: 40px; }
+  body .calx .calx-bar-phone .calx-new { width: 40px; min-width: 40px; height: 40px; margin-left: 2px; }
+}
+@media (max-width: 359px) {
+  body .calx .calx-bar-phone { gap: 0; }
+  body .calx .calx-bar-phone .calx-title { font-size: 14.5px; letter-spacing: -.2px; padding: 0 4px 0 4px; }
+  body .calx .calx-bar-phone .calx-today { padding: 0 7px; font-size: 13px; }
+  body .calx .calx-bar-phone .calx-new { margin-left: 0; }
+}
+
+/* desktop toolbar: every icon button is a 40px target */
+@media (min-width: 700px) {
+  body .calx .calx-bar .btn.icon-only, body .calx .calx-bar .calpop > .btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; }
+  body .calx .calx-bar .calx-today, body .calx .calx-bar .calx-new, body .calx .calx-views .seg { min-height: 40px; height: 40px; }
+}
+body .sp-tabs button { min-height: 40px; padding: 0 16px; }
+
+/* time grid blocks: 13px titles; short blocks keep one line with an ellipsis */
+body .calx .ev b { font-size: 13px; line-height: 16px; word-break: normal; overflow-wrap: anywhere; hyphens: manual; }
+body .calx .ev.one b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; line-clamp: none; }
+body .calx .ev.one .ev-row { min-width: 0; }
+body .calx .ev.snug { padding-top: 2px; padding-bottom: 2px; }
+body .calx .ev.snug b { font-size: 12.5px; line-height: 14.5px; }
+body .calx .ev.one .ev-row b { flex: 0 1 auto; }
+body .calx .tg-slim .ev b { font-size: 12.5px; }
+@media (min-width: 1800px) { body .calx .ev b { font-size: 14px; line-height: 18px; } body .calx .ev .ev-time { font-size: 13px; } }
+/* one-day view: the day name sits at the left, like the page title */
+body .calx .tg-single .tg-day { align-items: flex-start; padding-left: 12px; flex-direction: row; align-items: center; gap: 10px; }
+body .calx .tg-single .tg-day span { order: 2; font-size: 15px; color: var(--ink); }
+
+/* month (desktop): larger chips with an ellipsis, a comfortable row height */
+body .calx .mv-list .chip-ev.compact { height: 24px; min-height: 24px; font-size: 13px; font-weight: 500; }
+body .calx .mv-list .chip-ev.compact span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body .calx .mv-list .more-link { min-height: 22px; font-size: 12.5px; }
+@media (min-width: 1800px) { body .calx .mv-list .chip-ev.compact { height: 28px; min-height: 28px; font-size: 14px; } body .calx .mv-list .more-link { font-size: 13px; } }
+
+/* "Your day" panel: a 64px lead column, titles wrap to two lines, task counts use the same row */
+body .brief .br-row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; }
+body .brief .bt-title { white-space: normal; overflow: visible; gap: 2px; line-height: 1.3; }
+body .brief .bt-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+body .brief .br-more .linklike { padding-left: 72px; }
+body .brief .brief-rows > li:has(> .br-link) { border-bottom: 1px solid var(--line); }
+body .brief .brief-rows > li:has(> .br-link):last-child { border-bottom: none; }
+body .brief .br-link { width: 100%; border: none; border-bottom: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+body .brief .br-link:hover { background: var(--panel-2); }
+body .brief .br-link .br-lead { color: var(--muted); }
+body .brief .br-link .br-trail { color: var(--faint); padding-right: 10px; }
+body .brief .br-link.bad .br-lead, body .brief .br-link.bad .bt-text { color: var(--bad); }
+@media (min-width: 1800px) {
+  body .app.with-panel { grid-template-columns: auto minmax(0, 1fr) clamp(360px, 21vw, 440px); }
+  body .brief .bt-title { font-size: 16px; }
+  body .brief .br-lead, body .brief .brief-meta, body .brief .brief-sub { font-size: 14px; }
+  body .brief .br-row { grid-template-columns: 72px minmax(0, 1fr) auto; min-height: 48px; }
+  body .brief .br-more .linklike { padding-left: 80px; font-size: 14px; }
+  body .brief-kicker { font-size: 20px; }
+}
+
+/* list view: a sensible width and larger text on very wide screens */
+@media (min-width: 1800px) {
+  body .calx .ag { max-width: 1040px; }
+  body .calx .ag-row { padding: 14px 20px; grid-template-columns: 110px minmax(0, 1fr) auto; }
+  body .calx .ag-main b { font-size: 16px; }
+  body .calx .ag-row time { font-size: 14px; }
+}
+
+/* Home: "Today's summary" is a proper 40px pill under the greeting line */
+body .home-head .hh-line .home-summary-link.linklike { display: flex; width: max-content; align-items: center; min-height: 40px; height: 40px; margin: 10px 0 0; padding: 0 16px;
+  margin-bottom: 6px; border-radius: 999px; background: var(--panel-2); color: var(--ink); font: 500 14px/1 var(--sans); text-decoration: none; }
+body .home-head .hh-line .home-summary-link.linklike:hover { background: var(--panel-3, #303035); }
+
+/* left Tasks panel and month day numbers: larger text on very wide screens */
+@media (min-width: 1800px) {
+  body .calx .tp-open span { font-size: 15px; }
+  body .calx .tp-open small { font-size: 13px; }
+  body .calx .tp-head b { font-size: 15px; }
+  body .calx .mv-num { font-size: 14px; }
+}
+/* r3: on phones and tablets busy days get a small blue dot under the number instead of a filled pill (nothing can touch) */
+@media (pointer: coarse), (max-width: 1099px) {
+  body .calx .yv-touch .yv-grid { grid-auto-rows: 26px; column-gap: 0; }
+  body .calx .yv-touch .yv-d { position: relative; width: 100%; aspect-ratio: auto; height: 100%; font-size: 12.5px; }
+  body .calx .yv-touch .yv-d.heat1, body .calx .yv-touch .yv-d.heat2, body .calx .yv-touch .yv-d.heat3 { background: none; color: var(--ink); }
+  body .calx .yv-touch .yv-d:is(.heat1, .heat2, .heat3)::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 999px; background: rgba(122, 162, 255, .55); }
+  body .calx .yv-touch .yv-d.heat3::after { background: rgb(122, 162, 255); }
+  body .calx .yv-touch .yv-d.today { width: 22px; height: 22px; place-self: center; background: var(--ink); color: var(--bg); }
+  body .calx .yv-touch .yv-d.today::after { display: none; }
+  body .calx .yv-touch .yv-h { font-size: 12px; }
+}
+@media (max-width: 479px) {
+  body .calx .yv.yv-touch { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  body .calx .yv-touch .yv-month { padding: 14px 14px 12px; }
+  body .calx .yv-touch .yv-grid { grid-auto-rows: 34px; }
+  body .calx .yv-touch .yv-d { font-size: 15px; }
+  body .calx .yv-touch .yv-d.today { width: 30px; height: 30px; }
+  body .calx .yv-touch .yv-h { font-size: 13px; }
+}
+body .calx .yv-count { font-size: 13px; color: var(--faint); font-weight: 500; }
+@media (pointer: coarse) { body .calx .tg-full { height: 40px; min-height: 40px; min-width: 44px; } }
