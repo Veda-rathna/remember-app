@@ -70,7 +70,7 @@ export function Settings() {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `remember-backup-${today()}.json`
+    a.download = `lifora-backup-${today()}.json`
     a.click()
     URL.revokeObjectURL(a.href)
     update((d) => { d.settings.lastBackup = today(); d.settings.lastExport = today() })
@@ -172,7 +172,7 @@ export function Settings() {
       </div>
       {exp === 'excel' && <ExcelModal onClose={() => setExp(null)} />}
       {exp === 'pdf' && <PdfModal onClose={() => setExp(null)} />}
-      <p className="st-foot"><span>Remember · signed in as&nbsp;</span><span className="st-ellipsis">{user?.email}</span><span>&nbsp;· {addDays(today(), 0)}</span></p>
+      <p className="st-foot"><span>Lifora · signed in as&nbsp;</span><span className="st-ellipsis">{user?.email}</span><span>&nbsp;· {addDays(today(), 0)}</span></p>
     </section>
   )
 }

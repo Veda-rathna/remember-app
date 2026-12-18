@@ -55,7 +55,7 @@ export async function downloadExcel(st: State, range?: Range): Promise<void> {
   const { default: writeXlsxFile } = await import('write-excel-file/universal-single-thread')
   // the library's sheet types are strict about cell shapes; the data above follows them
   const blob = await writeXlsxFile(excelSheets(list, st.settings.currency) as never).toBlob()
-  saveBlob(blob, `remember-${today()}.xlsx`)
+  saveBlob(blob, `lifora-${today()}.xlsx`)
 }
 
 /* ---------- PDF ---------- */
@@ -110,11 +110,11 @@ export async function buildPdf(st: State, kind: PdfKind, opts: PdfOptions = {}):
     y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 10) + 6
   }
 
-  let file = `remember-${kind}-${ref}.pdf`
+  let file = `lifora-${kind}-${ref}.pdf`
   if (kind === 'month') {
     const month = opts.month ?? ref.slice(0, 7)
     const r = monthReport(st, month, ref)
-    file = `remember-month-${month}.pdf`
+    file = `lifora-month-${month}.pdf`
     title(`Month report: ${monthName(month)}`, `Made on ${nice(ref, true)}`)
     table(['Summary', 'Amount'], [
       ['Income', fmt(r.income)], ['Spent', fmt(r.spent)], ['Saved', fmt(r.income - r.spent)],
@@ -146,7 +146,7 @@ export async function buildPdf(st: State, kind: PdfKind, opts: PdfOptions = {}):
     const before = insights(st, pr.from, pr.to, ref)
     const d = compare(cur, before)
     const cmp = before.tasks.done > 0 || before.focusMin > 0 || before.habits.planned > 0
-    file = `remember-review-${key}.pdf`
+    file = `lifora-review-${key}.pdf`
     title(`Your ${range.label} in review`, `Made on ${nice(ref, true)}`)
     const hrs = (min: number) => `${Math.round(min / 6) / 10} h`
     const sg = (n: number, u = '') => (n === 0 ? 'Same as before' : `${n > 0 ? '+' : '-'}${Math.abs(n)}${u} vs before`)
@@ -222,7 +222,7 @@ export async function buildPdf(st: State, kind: PdfKind, opts: PdfOptions = {}):
   const pages = doc.getNumberOfPages()
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i); font('normal', 8); doc.setTextColor(110)
-    doc.text(`Remember · ${nice(ref, true)}`, M, 290)
+    doc.text(`Lifora · ${nice(ref, true)}`, M, 290)
     doc.text(`Page ${i} of ${pages}`, W - M, 290, { align: 'right' })
   }
   return { blob: doc.output('blob'), file }

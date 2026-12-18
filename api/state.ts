@@ -1,4 +1,4 @@
-// One JSON document per user holding all their Remember data, with a revision number
+// One JSON document per user holding all their Lifora data, with a revision number
 // so two devices editing at once never silently overwrite each other.
 import { db } from './_lib/db.js'
 import { requireUser } from './_lib/auth.js'

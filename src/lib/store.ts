@@ -6,6 +6,8 @@ import { ApiError, api, mergeStates, type User } from './sync.js'
 import { bumpPending, pendingAfterPush, shouldAdoptSw } from './offline.js'
 import { clearMirror, mirror, readMirror, requestBackgroundPush } from './swsync.js'
 
+// Storage names (localStorage, IndexedDB, the session cookie, the Google event tag) keep the app's
+// first name, Remember, on purpose: renaming them would lose people's saved data and sign them out.
 const KEY = 'remember.v1'
 
 export { DEFAULT_CATEGORIES, emptyState, normalize } from './state.js'
@@ -226,7 +228,7 @@ export function useCloudStore(user: User, opts: { onSignedOut: () => void; onNot
 export function validateImport(data: unknown): State {
   const s = data as State
   if (!s || typeof s !== 'object' || !Array.isArray(s.tasks) || !Array.isArray(s.assets) || !Array.isArray(s.subscriptions))
-    throw new Error('This file is not a Remember backup.')
+    throw new Error('This file is not a Lifora backup.')
   return normalize(s)
 }
 

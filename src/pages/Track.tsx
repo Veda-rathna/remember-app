@@ -305,7 +305,7 @@ function ReviewView() {
           <button className="btn ghost sm" aria-label="Next week" disabled={from >= weekStart(ref)} onClick={() => setFrom(addDays(from, 7))}><LineIcon name="chevRight" size={18} /></button>
         </span>
       </div>
-      {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} />}
+      {nothingYet && <Empty place="track-review" action={{ onClick: () => window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'task' })) }} />}
       <div className="stat-card enter" style={stagger(0)}>
         <div className="stat"><span className="stat-label">Done of planned</span><span className="stat-n">{Math.round(r.rate * 100)}%</span>{r.prevRate || delta ? <span className={delta < 0 ? 'cap down' : 'cap'}>{delta >= 0 ? '+' : ''}{delta} vs last week</span> : <span className="cap">{r.done} of {r.planned}</span>}</div>
         <div className="stat"><span className="stat-label">Done</span><span className="stat-n">{r.done}<small> / {r.planned}</small></span><span className="cap">{r.onTime} on time{r.skipped ? ` · ${r.skipped} skipped` : ''}</span></div>

@@ -6,10 +6,10 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 async function useLocalDb() {
-  if (process.env.DATABASE_URL || globalThis.__rememberQuery) return
+  if (process.env.DATABASE_URL || globalThis.__liforaQuery) return
   const { PGlite } = await import('@electric-sql/pglite')
   const pg = new PGlite(path.resolve('.local-db'))
-  globalThis.__rememberQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
+  globalThis.__liforaQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
   console.log('[api] using local PGlite database in .local-db/ (set DATABASE_URL to use Neon)')
 }
 
@@ -30,12 +30,12 @@ async function send(res: ServerResponse, r: Response) {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __rememberQuery: ((text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) | undefined
+  var __liforaQuery: ((text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) | undefined
 }
 
 export default function apiPlugin(): Plugin {
   return {
-    name: 'remember-api',
+    name: 'lifora-api',
     apply: 'serve',
     configureServer(server: ViteDevServer) {
       server.middlewares.use(async (req, res, next) => {

@@ -1,7 +1,7 @@
 // Two-way Google Calendar sync for one user.
 //  - Pull: events in a window (yesterday .. +60 days) become tasks (source 'google'); changes in
-//    Google update those tasks unless the task was also changed in Remember (then Remember wins).
-//  - Push: timed tasks from Remember become events (repeating tasks as repeating events); edits
+//    Google update those tasks unless the task was also changed in Lifora (then Lifora wins).
+//  - Push: timed tasks from Lifora become events (repeating tasks as repeating events); edits
 //    are patched, deleted or archived tasks remove their event.
 // Links (task <-> event, with a hash of what was last synced) live in gcal_links, not in the
 // user's data, so the app's data document stays small.
@@ -13,19 +13,22 @@ import type { State, Task } from '../../src/lib/types.js'
 import { localNow } from './notify.js'
 
 const API = 'https://www.googleapis.com/calendar/v3'
-// calendar.events: read the main calendar and change events Remember made there.
-// calendar.app.created: make and fill the separate "Remember" calendar.
+// calendar.events: read the main calendar and change events Lifora made there.
+// calendar.app.created: make and fill the separate "Lifora" calendar.
 export const APP_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
 export const SCOPES = `openid email https://www.googleapis.com/auth/calendar.events ${APP_SCOPE}`
-export const APP_CALENDAR = 'Remember'
+export const APP_CALENDAR = 'Lifora'
+const APP_CALENDAR_DESC = 'Tasks from the Lifora app. Delete this calendar to remove them all from Google.'
+/** Names the app calendar had before (the app was called Remember). Such a calendar is renamed once it is used again. */
+const OLD_APP_CALENDARS = ['Remember']
 /** More new events than this in one sync pauses sync and asks the person first. */
 export const BULK_LIMIT = 20
 
 declare global {
   // eslint-disable-next-line no-var
-  var __rememberFetch: typeof fetch | undefined
+  var __liforaFetch: typeof fetch | undefined
 }
-const http = (...a: Parameters<typeof fetch>) => (globalThis.__rememberFetch ?? fetch)(...a)
+const http = (...a: Parameters<typeof fetch>) => (globalThis.__liforaFetch ?? fetch)(...a)
 
 export function googleConfig() {
   const id = process.env.GOOGLE_CLIENT_ID, secret = process.env.GOOGLE_CLIENT_SECRET
@@ -142,15 +145,22 @@ async function listEvents(token: string, cal: string, from: Date, to: Date, sing
 
 export const hasAppScope = (a: Pick<Acct, 'scope'>) => a.scope.split(/\s+/).includes(APP_SCOPE)
 
-/** The separate "Remember" calendar: reuse it, or make it (needs the app-calendar permission). */
+/** The separate "Lifora" calendar: reuse it, or make it (needs the app-calendar permission). */
 async function appCalendar(q: Query, a: Acct, token: string, create: boolean): Promise<string> {
   if (a.app_calendar) {
-    try { await gcall(token, 'GET', `/calendars/${enc(a.app_calendar)}`); return a.app_calendar } catch (e) { if (!gone(e)) throw e }
+    try {
+      const cal = await gcall<{ summary?: string }>(token, 'GET', `/calendars/${enc(a.app_calendar)}`)
+      // made under the old app name: give it the new one (a name the person chose themselves is left alone).
+      // Not in a preview, which writes nothing.
+      if (create && cal.summary && OLD_APP_CALENDARS.includes(cal.summary))
+        await gcall(token, 'PATCH', `/calendars/${enc(a.app_calendar)}`, { summary: APP_CALENDAR, description: APP_CALENDAR_DESC }).catch(() => {})
+      return a.app_calendar
+    } catch (e) { if (!gone(e)) throw e }
   }
   if (!create) return ''
-  if (!hasAppScope(a)) throw new GoogleError(403, 'Connect Google Calendar again to allow the separate Remember calendar.')
+  if (!hasAppScope(a)) throw new GoogleError(403, 'Connect Google Calendar again to allow the separate Lifora calendar.')
   const tz = 'Asia/Kolkata'
-  const c = await gcall<{ id: string }>(token, 'POST', '/calendars', { summary: APP_CALENDAR, description: 'Tasks from the Remember app. Delete this calendar to remove them all from Google.', timeZone: tz })
+  const c = await gcall<{ id: string }>(token, 'POST', '/calendars', { summary: APP_CALENDAR, description: APP_CALENDAR_DESC, timeZone: tz })
   a.app_calendar = c.id
   await q(`update google_accounts set app_calendar = $2 where user_id = $1`, [a.user_id, c.id])
   return c.id
@@ -178,7 +188,7 @@ export function applyPull(st: State, events: GEvent[], links: Link[], tz: string
   let pulled = 0
   for (const e of events) {
     const cal = e.cal ?? mainCal
-    if (e.recurringEventId && byEvent.has(e.recurringEventId)) continue // an instance of a series Remember created
+    if (e.recurringEventId && byEvent.has(e.recurringEventId)) continue // an instance of a series Lifora created
     const mine = e.extendedProperties?.private?.rememberTask
     let link = byEvent.get(e.id)
     if (!link && mine) {
@@ -256,13 +266,13 @@ export function planPush(st: State, links: Link[], tz: string, today: string, ap
     }
     const body = toEvent(t, tz, dflt)
     if (link?.origin === 'google') delete body.recurrence
-    // events Remember made in the main calendar (before the separate calendar existed) move over
+    // events Lifora made in the main calendar (before the separate calendar existed) move over
     if (link && link.origin === 'app' && appCal && link.cal !== appCal) { ops.push({ k: 'move', task: t, link, body }); continue }
     const h = taskHash(t)
     if (link && link.hash === h) continue
     ops.push(link ? { k: 'patch', task: t, link, body } : { k: 'create', task: t, body })
   }
-  // tasks deleted in Remember: delete their events
+  // tasks deleted in Lifora: delete their events
   for (const l of byTask.values()) ops.push({ k: 'delete', link: l, title: '', archive: false })
   return ops
 }
@@ -405,7 +415,7 @@ export async function lastJournal(q: Query, userId: string) {
   return r[0] ? { id: Number(r[0].id), at: r[0].at as string, summary: r[0].summary as SyncResult, undone: !!r[0].undone } : null
 }
 
-/** Take back the newest sync that changed something, in Google and in Remember, then pause sync. */
+/** Take back the newest sync that changed something, in Google and in Lifora, then pause sync. */
 export async function undoLast(q: Query, userId: string) {
   const a = await loadAccount(q, userId)
   const rows = await q(`select id, ops from gcal_journal where user_id = $1 and not undone order by id desc limit 1`, [userId])
@@ -442,7 +452,7 @@ export async function undoLast(q: Query, userId: string) {
   return { google, local }
 }
 
-/** Remove every event Remember put in Google, wherever it is; optionally drop the Google copies from Remember too. */
+/** Remove every event Lifora put in Google, wherever it is; optionally drop the Google copies from Lifora too. */
 export async function removeAll(q: Query, userId: string, opts: { tasks?: boolean } = {}, now = new Date()) {
   const a = await loadAccount(q, userId)
   await q(`update google_accounts set mode = 'review' where user_id = $1`, [userId])
@@ -451,7 +461,7 @@ export async function removeAll(q: Query, userId: string, opts: { tasks?: boolea
   const del = async (cal: string, id: string) => { try { await gcall(token, 'DELETE', evPath(cal, id)); removed++ } catch (e) { if (!gone(e)) throw e } }
   const links = await linkRows(q, userId)
   for (const l of links) if (l.origin === 'app') await del(l.cal, l.event_id)
-  // also find strays (e.g. from an earlier connection): every event Remember makes carries a private tag
+  // also find strays (e.g. from an earlier connection): every event Lifora makes carries a private tag
   const from = new Date(now.getTime() - 400 * 86_400_000), to = new Date(now.getTime() + 800 * 86_400_000)
   const seen = new Set(links.map((l) => l.event_id))
   for (const e of await listEvents(token, a.calendar_id, from, to, false)) {

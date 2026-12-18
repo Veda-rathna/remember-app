@@ -8,7 +8,7 @@ type Sender = (sub: SubRow, payload: string, opts: webpush.RequestOptions) => Pr
 
 declare global {
   // eslint-disable-next-line no-var
-  var __rememberPushSend: Sender | undefined
+  var __liforaPushSend: Sender | undefined
 }
 
 let cached: { publicKey: string; privateKey: string } | undefined
@@ -26,7 +26,7 @@ export async function pushToUser(q: Query, userId: string, p: PushPayload): Prom
   const subs = await q(`select endpoint, keys from push_subs where user_id = $1`, [userId]) as unknown as SubRow[]
   if (!subs.length) return 0
   const { publicKey, privateKey } = await vapidKeys(q)
-  const send: Sender = globalThis.__rememberPushSend ?? ((s, body, opts) => webpush.sendNotification(s, body, opts))
+  const send: Sender = globalThis.__liforaPushSend ?? ((s, body, opts) => webpush.sendNotification(s, body, opts))
   const opts = { TTL: 6 * 3600, urgency: 'high' as const, vapidDetails: { subject: process.env.PUSH_SUBJECT || 'https://remember-life-app.vercel.app', publicKey, privateKey } }
   let ok = 0
   await Promise.all(subs.map(async (s) => {

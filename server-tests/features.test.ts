@@ -17,8 +17,8 @@ import type { State, Task } from '../src/lib/types'
 const sentPushes: { endpoint: string; body: { title: string; body: string } }[] = []
 beforeAll(async () => {
   const pg = new PGlite()
-  globalThis.__rememberQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
-  globalThis.__rememberPushSend = async (s, body) => {
+  globalThis.__liforaQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
+  globalThis.__liforaPushSend = async (s, body) => {
     if (s.endpoint.includes('gone')) throw Object.assign(new Error('gone'), { statusCode: 410 })
     sentPushes.push({ endpoint: s.endpoint, body: JSON.parse(body) })
     return { statusCode: 201 }
@@ -157,7 +157,7 @@ describe('google calendar mapping', () => {
     const p = applyPull(s, events, links, 'Asia/Kolkata', '2026-12-15')
     const by = new Map(p.tasks.map((t) => [t.title, t]))
     expect(by.get('New name')).toMatchObject({ id: 'g1', dueTime: '12:00', durationMin: 60 })
-    expect(by.get('Edited here')).toBeTruthy() // changed in Remember too: Remember wins
+    expect(by.get('Edited here')).toBeTruthy() // changed in Lifora too: Lifora wins
     expect(by.get('Will be deleted')?.status).toBe('archived')
     expect(by.get('Dentist')).toMatchObject({ source: 'google', dueDate: '2026-12-19', dueTime: '10:30' })
     expect(by.has('Yesterday')).toBe(false)
@@ -166,7 +166,7 @@ describe('google calendar mapping', () => {
     expect(p.added).toHaveLength(1)
     expect(p.before.map((t) => t.id).sort()).toEqual(['g1', 'g3'])
   })
-  it('never plans sample tasks for Google and moves old main-calendar events to the Remember calendar', () => {
+  it('never plans sample tasks for Google and moves old main-calendar events to the Lifora calendar', () => {
     const s = emptyState()
     const a = task({ id: 'a', title: 'Real', dueDate: '2026-12-16', dueTime: '09:00' })
     const smp = task({ id: 's', title: 'Sample', dueDate: '2026-12-16', dueTime: '10:00', sample: true })
@@ -197,17 +197,23 @@ describe('google calendar mapping', () => {
       ['stray', { id: 'stray', etag: 's1', summary: 'Pushed long ago', start: { dateTime: `${tomorrow}T03:30:00Z` }, end: { dateTime: `${tomorrow}T04:30:00Z` }, extendedProperties: { private: { rememberTask: 'gone-task' } } }],
     ])]])
     const summaries = (cal: string) => [...(cals.get(cal)?.values() ?? [])].map((e) => e.summary).sort()
+    const names = new Map<string, string>() // calendar id -> its name in Google
+    let failRename = false
     let n = 0
-    globalThis.__rememberFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    globalThis.__liforaFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input))
       const m = init?.method ?? 'GET'
       if (url.host === 'oauth2.googleapis.com') return Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600, scope: 'openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.app.created', id_token: 'x.' + Buffer.from(JSON.stringify({ email: 'me@gmail.com' })).toString('base64url') + '.y' })
       const parts = url.pathname.replace('/calendar/v3/calendars', '').split('/').filter(Boolean).map(decodeURIComponent)
       const [cal, kind, id] = parts
-      if (!cal && m === 'POST') { const c = 'remcal' + ++n; cals.set(c, new Map()); return Response.json({ id: c }) }
+      if (!cal && m === 'POST') { const c = 'remcal' + ++n; cals.set(c, new Map()); names.set(c, JSON.parse(String(init!.body)).summary); return Response.json({ id: c }) }
       const store = cals.get(cal)
       if (!store) return Response.json({ error: { message: 'Not found' } }, { status: 404 })
-      if (!kind) { if (m === 'DELETE') cals.delete(cal); return m === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ id: cal }) }
+      if (!kind && m === 'PATCH') {
+        if (failRename) return Response.json({ error: { message: 'Backend error' } }, { status: 500 })
+        names.set(cal, JSON.parse(String(init!.body)).summary); return Response.json({ id: cal, summary: names.get(cal) })
+      }
+      if (!kind) { if (m === 'DELETE') cals.delete(cal); return m === 'DELETE' ? new Response(null, { status: 204 }) : Response.json({ id: cal, summary: names.get(cal) }) }
       if (m === 'GET') return Response.json({ items: [...store.values()] })
       if (m === 'POST') { const e = { ...JSON.parse(String(init!.body)), id: 'ev' + ++n, etag: 'e' + n }; store.set(e.id, e); return Response.json(e) }
       if (!store.has(id)) return Response.json({ error: { message: 'Not found' } }, { status: 404 })
@@ -236,7 +242,7 @@ describe('google calendar mapping', () => {
     expect(await status()).toMatchObject({ connected: true, mode: 'review', needsReconnect: false })
     expect((await post('/api/google/sync')).status).toBe(423)
     const pv = await (await post('/api/google/preview')).json()
-    expect(pv).toMatchObject({ toGoogle: { create: 1, titles: ['Site visit'] }, fromGoogle: { add: 1, titles: ['Team lunch'] }, calendar: 'Remember' })
+    expect(pv).toMatchObject({ toGoogle: { create: 1, titles: ['Site visit'] }, fromGoogle: { add: 1, titles: ['Team lunch'] }, calendar: 'Lifora' })
     expect(cals.size).toBe(1) // preview changed nothing
 
     const r1 = await (await post('/api/google/start', { allow: pv.toGoogle.create })).json()
@@ -247,6 +253,22 @@ describe('google calendar mapping', () => {
     let data = (await (await state.GET(req('GET', '/api/state', undefined, me))).json()).data as State
     expect(data.tasks.find((t) => t.title === 'Team lunch')).toMatchObject({ source: 'google', dueTime: '13:00' })
     expect((await (await post('/api/google/sync')).json())).toMatchObject({ pulled: 0, pushed: 0, removed: 0 })
+
+    // the app calendar is named Lifora; one made under the old name (Remember) is renamed, one the person renamed is left alone
+    expect(names.get(rem)).toBe('Lifora')
+    names.set(rem, 'Remember')
+    await post('/api/google/preview')
+    expect(names.get(rem)).toBe('Remember') // a preview writes nothing
+    failRename = true
+    expect((await (await post('/api/google/sync')).json())).toMatchObject({ pulled: 0, pushed: 0, removed: 0 }) // a failed rename does not stop sync
+    expect(names.get(rem)).toBe('Remember')
+    failRename = false
+    expect((await (await post('/api/google/sync')).json())).toMatchObject({ pulled: 0, pushed: 0, removed: 0 })
+    expect(names.get(rem)).toBe('Lifora')
+    names.set(rem, 'My tasks')
+    await post('/api/google/sync')
+    expect(names.get(rem)).toBe('My tasks')
+    names.set(rem, 'Lifora')
 
     // undo: takes the edit back in Google and pauses
     data.tasks = data.tasks.map((t) => (t.id === 'app1' ? { ...t, title: 'Site visit moved', dueTime: '15:00' } : t))
@@ -276,7 +298,7 @@ describe('google calendar mapping', () => {
     await (await post('/api/google/start', { allow: 26 })).json()
     expect(summaries(rem)).toHaveLength(26)
 
-    // remove everything Remember added, including the stray from an old connection
+    // remove everything Lifora added, including the stray from an old connection
     const rm = await (await post('/api/google/remove', { tasks: true })).json()
     expect(rm.removed).toBeGreaterThanOrEqual(27)
     expect(cals.has(rem)).toBe(false)
@@ -286,7 +308,7 @@ describe('google calendar mapping', () => {
     expect(await status()).toMatchObject({ mode: 'review', hasCalendar: false })
 
     expect((await (await post('/api/google/disconnect')).json()).ok).toBe(true)
-    globalThis.__rememberFetch = undefined
+    globalThis.__liforaFetch = undefined
     expect(userId).toBeTruthy()
   })
 })

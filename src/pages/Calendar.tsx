@@ -477,7 +477,7 @@ export default function CalendarPage() {
           </div>
           <div className="modal-foot qa-foot">
             <button className="btn ghost lg" onClick={() => { setQuickOpen(false); openNew({ dueDate: view === 'day' ? cursor : ref }) }}>Full form</button>
-            <button className="btn ghost lg" onClick={() => { setQuickOpen(false); window.dispatchEvent(new CustomEvent('remember:add', { detail: 'menu' })) }}>Expense, bill or asset</button>
+            <button className="btn ghost lg" onClick={() => { setQuickOpen(false); window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'menu' })) }}>Expense, bill or asset</button>
           </div>
         </Sheet>, document.body
       )}

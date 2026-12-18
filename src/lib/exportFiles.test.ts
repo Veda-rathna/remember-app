@@ -39,7 +39,7 @@ describe('pdf', () => {
       const bytes = new Uint8Array(await blob.arrayBuffer())
       expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
       expect(bytes.length).toBeGreaterThan(20_000)
-      expect(file).toBe(`remember-review-${key}.pdf`)
+      expect(file).toBe(`lifora-review-${key}.pdf`)
     })
   }
 })

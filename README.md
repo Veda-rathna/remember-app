@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="public/icon-192.png" alt="Remember logo" width="88" height="88">
+<img src="public/icon-192.png" alt="Lifora logo" width="88" height="88">
 
-# Remember
+# Lifora
 
 **Your tasks, plans, calendar, habits, goals, money and belongings in one calm, fast app.**
 
@@ -12,13 +12,13 @@
 [![Vercel](https://img.shields.io/badge/Hosted%20on-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
 [![Neon](https://img.shields.io/badge/Database-Neon%20Postgres-00E599?logo=postgresql&logoColor=white)](https://neon.tech/)
 [![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)](#installable-and-fast)
-[![Tests](https://img.shields.io/badge/tests-367%20passing-2EA44F?logo=vitest&logoColor=white)](#testing)
+[![Tests](https://img.shields.io/badge/tests-482%20passing-2EA44F?logo=vitest&logoColor=white)](#testing)
 
 [Features](#features) &nbsp;·&nbsp; [Screenshots](#screenshots) &nbsp;·&nbsp; [Getting started](#getting-started) &nbsp;·&nbsp; [Architecture](#architecture) &nbsp;·&nbsp; [Deploying](#deploying) &nbsp;·&nbsp; [Version history](#version-history)
 
 <br>
 
-<img src="docs/screenshots/desktop/home.png" alt="Remember home screen on desktop" width="100%">
+<img src="docs/screenshots/desktop/home.png" alt="Lifora home screen on desktop" width="100%">
 
 </div>
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-Remember is an installable web app (PWA) that keeps track of what you need to do, what you spend, who owes you, and when the things you own need attention. Type or say things in plain words ("Petrol 500", "Gym 6am daily") and Remember files them in the right place. It opens instantly, works offline, syncs to your account when you are back online, and sends push reminders before things are due.
+Lifora is an installable web app (PWA) that keeps track of what you need to do, what you spend, who owes you, and when the things you own need attention. Type or say things in plain words ("Petrol 500", "Gym 6am daily") and Lifora files them in the right place. It opens instantly, works offline, syncs to your account when you are back online, and sends push reminders before things are due.
 
 <table>
 <tr>
@@ -108,9 +108,9 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 <details>
 <summary><b>Plain words and voice</b></summary>
 
-- One box on Home, in the Add menu and in Search. Type a sentence and Remember works out what it is:
+- One box on Home, in the Add menu and in Search. Type a sentence and Lifora works out what it is:
 
-  | You type | Remember makes |
+  | You type | Lifora makes |
   | :--- | :--- |
   | `Pay rent 15k on 5th every month` | A monthly bill of 15,000 due on the 5th |
   | `Gym 6am daily` | A daily habit at 6:00 AM |
@@ -151,13 +151,13 @@ Income, budgets, bills, net worth, money owed, trip groups, savings, trades, ren
 - **Steps:** type `Pack for trip: passport, charger, cash` in quick add to make a task with steps. Tick them off as you go. With "Mark the task done when all steps are ticked" on, the last tick finishes the task.
 - **Inbox:** a task added with no date (and not repeating) lands in the Inbox. Sort it by picking a date, moving it to Someday, or choosing "Done sorting" to leave it as it is.
 - **Tabs:** Inbox, Active, Waiting, Someday, Done and Archived. Active leaves out anything in the Inbox, Waiting or Someday.
-- **Waiting for:** note who you are waiting on. The follow-up date is 3 days ahead by default, and Remember reminds you once it is within 7 days.
+- **Waiting for:** note who you are waiting on. The follow-up date is 3 days ahead by default, and Lifora reminds you once it is within 7 days.
 - **Buffer:** a task with a deadline aims to finish a few days before it (see [Settings](#settings)). Past the aim date but before the deadline, the task shows "Buffer used". After the deadline, it is late.
-- **Pushed N times:** a task that has moved two or more times shows how often. After the third push, Remember offers a few ways to get unstuck, at most once a day.
+- **Pushed N times:** a task that has moved two or more times shows how often. After the third push, Lifora offers a few ways to get unstuck, at most once a day.
 - **Critical tasks:** each active task gets a score from its priority, how close its deadline and due date are, how often it was pushed, how many tasks wait on it, and a goal date that is near. The top three tasks scoring 30 or more are marked critical, with the main reason. Sort the Active list by Importance to use the score. Auto-plan also places the highest-scoring tasks first.
 - **Starts after:** a task can wait for other tasks. It shows "Starts after: X" until they are done, and finishing one says "Now you can start: X". Loops between tasks are not allowed.
 - **Templates:** five starters (Month-end bills, Trip packing, Car service, Site visit and New month money check). Choose **Save as template** on any task to keep its steps, notes, area and tags, and use **Template** from the Add menu to start a task from one. You can delete starters you do not want.
-- **Estimate vs actual:** when you mark a task with a length as done, Remember asks how long it really took, starting from the focus time logged on it. Insights compares the two. If Auto-plan stretching is on, Auto-plan lengthens tasks by your usual ratio (up to twice the estimate), once you have five tasks to learn from.
+- **Estimate vs actual:** when you mark a task with a length as done, Lifora asks how long it really took, starting from the focus time logged on it. Insights compares the two. If Auto-plan stretching is on, Auto-plan lengthens tasks by your usual ratio (up to twice the estimate), once you have five tasks to learn from.
 
 </details>
 
@@ -264,9 +264,9 @@ Money has twelve tabs:
 - Two-level merge, so items added on two phones at the same time both survive.
 - Data from the older browser-only version is moved into the account on first sign-in. A backup copy stays in the browser.
 - **Google Calendar**, made safe:
-  - Remember writes only to its own "Remember" calendar, never to your main one.
+  - Lifora writes only to its own "Lifora" calendar, never to your main one.
   - Starts in review mode: you see a preview of what would change before anything is sent.
-  - Pause at any time, undo the last sync, or remove everything Remember added.
+  - Pause at any time, undo the last sync, or remove everything Lifora added.
 
 > [!IMPORTANT]
 > Google Calendar sync needs a Google OAuth client set up by the app owner. See [Environment variables](#environment-variables).
@@ -602,7 +602,7 @@ The app is hosted on Vercel with the Vite preset (build command `npm run build`,
 npm test
 ```
 
-There are **367 tests** in 22 files:
+There are **482 tests** in 40 files:
 
 | Suite | Covers |
 | :--- | :--- |
@@ -684,6 +684,7 @@ The git history follows the app's real releases. Up to Minimal each version is o
 | 2026-12-15 | **People and trading** (#15, #16) | Money tabs Owed, Groups (with "Just me" groups), Savings and Trading. |
 | 2026-12-16 | **Eleven features** (#17) | Plain words, voice, morning summary, shortcuts, smarter budgets, net worth, renewals, goals, offline bar, Excel and PDF export, first-run guide. |
 | 2026-12-16 | **Mobile pass** (#18) | Phone tab bar with More, fitting stats, fading tab rows, matching button labels, fixes at all screen sizes. |
+| 2026-12-18 | **Lifora** | The app was called Remember until now. It is now Lifora, with a new logo: four petals (tasks, time, money and habits) joined at one centre. Saved data, sign-ins and the Google calendar carry over. |
 
 The `pixel-theme` branch keeps an experimental pixel-art design that was never released.
 

@@ -96,8 +96,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
   const [guideHidden, setGuideHidden] = useState(false)
   useEffect(() => {
     const h = () => { setGuideHidden(false); setGuideAsked(true) }
-    window.addEventListener('remember:guide', h)
-    return () => window.removeEventListener('remember:guide', h)
+    window.addEventListener('lifora:guide', h)
+    return () => window.removeEventListener('lifora:guide', h)
   }, [])
   // the right panel stays closed until asked for (the toggle and the saved choice stay)
   const [panel, setPanelRaw] = useState(() => {
@@ -133,8 +133,8 @@ export default function App({ user, onSignedOut, signOut }: { user: User; onSign
 
   useEffect(() => {
     const h = (e: Event) => setAdd((e as CustomEvent).detail)
-    window.addEventListener('remember:add', h)
-    return () => window.removeEventListener('remember:add', h)
+    window.addEventListener('lifora:add', h)
+    return () => window.removeEventListener('lifora:add', h)
   }, [])
 
   // Service worker: offline cache and push. Registered after the first paint so it never slows the start.
@@ -426,7 +426,7 @@ export function Splash({ error, onRetry, onSignOut }: { error?: string; onRetry?
   return (
     <div className="auth-wrap">
       <div className="auth-card splash">
-        <div className="auth-brand"><LineIcon name="logo" size={34} /> Remember</div>
+        <div className="auth-brand"><LineIcon name="logo" size={34} /> Lifora</div>
         {error ? (
           <>
             <p className="auth-error" role="alert">{error}</p>

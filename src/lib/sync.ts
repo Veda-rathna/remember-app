@@ -1,4 +1,4 @@
-// Talking to the Remember server (Neon database behind Vercel API routes) and merging
+// Talking to the Lifora server (Neon database behind Vercel API routes) and merging
 // edits made on two devices at the same time.
 import type { Attachment, State } from './types.js'
 

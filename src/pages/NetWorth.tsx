@@ -96,7 +96,7 @@ function OlderFigure({ onClose }: { onClose: () => void }) {
       footer={<><span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={amt === undefined || id >= now.slice(0, 7)} onClick={async () => {
           const have = state.netWorthSnaps.find((s) => s.id === id)
-          if (have && !have.manual && !(await ask({ title: `Replace ${FULL[m - 1]} ${y}?`, body: 'Remember saved a figure for that month on its own.', ok: 'Replace' }))) return
+          if (have && !have.manual && !(await ask({ title: `Replace ${FULL[m - 1]} ${y}?`, body: 'Lifora saved a figure for that month on its own.', ok: 'Replace' }))) return
           const v = amt ?? 0
           update((d) => {
             const snap = { id, date: `${id}-01`, total: v, assets: Math.max(0, v), liabilities: Math.max(0, -v), parts: {}, manual: true }
@@ -203,7 +203,7 @@ export default function NetWorthView({ adding, setAdding }: { adding: boolean; s
         {prev && <span className="small muted">{diff >= 0 ? '+' : '−'}{f(Math.abs(diff))} since {monthName(prev.month)}</span>}
         {series.length >= 2
           ? <Chart points={series} cur={cur} />
-          : <p className="muted small">Your history starts this month. Remember saves your net worth at the start of each month.</p>}
+          : <p className="muted small">Your history starts this month. Lifora saves your net worth at the start of each month.</p>}
         <button className="linklike small" onClick={() => setOlder(true)}>Add an older figure</button>
       </div>
 
@@ -213,7 +213,7 @@ export default function NetWorthView({ adding, setAdding }: { adding: boolean; s
       {loanRows.length > 0 && <><h2 className="sub-title">Loans and cards</h2><ul className="nw-list card">{loanRows.map(accountRow)}</ul></>}
 
       {(other('savings') || other('trading') || other('owedToYou') || other('youOwe')) && <>
-        <h2 className="sub-title">From the rest of Remember</h2>
+        <h2 className="sub-title">From the rest of Lifora</h2>
         <ul className="nw-list card">
           {plainRow(other('savings'), 'Savings goals not kept in an account')}
           {plainRow(other('trading'), 'Open trades at the last price')}

@@ -8,7 +8,7 @@ import * as state from '../api/state'
 
 beforeAll(async () => {
   const pg = new PGlite()
-  globalThis.__rememberQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
+  globalThis.__liforaQuery = async (text, params = []) => (await pg.query(text, params)).rows as Record<string, unknown>[]
 })
 
 const post = (body: unknown, cookie = '') =>

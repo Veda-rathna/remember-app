@@ -57,7 +57,7 @@ export async function pushState(): Promise<'unsupported' | 'denied' | 'on' | 'of
 
 /** Ask permission, subscribe this device and register it with the server. */
 export async function enablePush(): Promise<string | null> {
-  if (!pushSupported()) return 'This browser cannot receive notifications. On iPhone, first add Remember to the Home Screen.'
+  if (!pushSupported()) return 'This browser cannot receive notifications. On iPhone, first add Lifora to the Home Screen.'
   const perm = await Notification.requestPermission()
   if (perm !== 'granted') return 'Notifications are blocked. Allow them for this site in the browser settings.'
   const r = await registerSW()

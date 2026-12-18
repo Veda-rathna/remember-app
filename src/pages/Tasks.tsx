@@ -227,7 +227,7 @@ export default function Tasks() {
   const gotIt = useGotIt()
   const ref = today()
   usePageAdd(tab === 'plans' ? 'Import schedule' : 'New task',
-    () => (tab === 'plans' ? setImporting(true) : window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' }))))
+    () => (tab === 'plans' ? setImporting(true) : window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'task' }))))
 
   useEffect(() => {
     const t = focus && state.tasks.find((x) => x.id === focus)
@@ -321,7 +321,7 @@ export default function Tasks() {
       {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
       {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : tab === 'archived' ? 'tasks-archived' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : tab === 'archived' ? 'tasks-archived' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('lifora:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)

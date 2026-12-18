@@ -25,7 +25,7 @@ export async function explain(): Promise<boolean> {
   try { if (localStorage.getItem(FLAG)) return true } catch { /* ignore */ }
   const ok = await ask({
     title: 'Use the microphone?',
-    body: <p>Your phone will ask to use the microphone. Remember turns your words into text; on Chrome the browser&apos;s speech service (Google) does this.</p>,
+    body: <p>Your phone will ask to use the microphone. Lifora turns your words into text; on Chrome the browser&apos;s speech service (Google) does this.</p>,
     ok: 'Continue', cancel: 'Not now',
   })
   if (ok) try { localStorage.setItem(FLAG, '1') } catch { /* ignore */ }
