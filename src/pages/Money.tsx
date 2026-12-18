@@ -475,7 +475,7 @@ export default function Money() {
             <h2 className="sub-title">Cash flow, last 6 months</h2>
             {maxFlow <= 1 ? <p className="muted">No income or spending in the last 6 months yet.</p> : <><div className="flow">
               {flow.map((f) => (
-                <div key={f.label} className="flow-col" title={`${f.label}: in ${fmtM(f.inc)}, out ${fmtM(f.out)}`}>
+                <div key={f.label} className={`flow-col${f.inc || f.out ? '' : ' empty'}`} title={`${f.label}: in ${fmtM(f.inc)}, out ${fmtM(f.out)}`}>
                   <div className="flow-bars">
                     <span className="fb in" style={{ height: `${(f.inc / maxFlow) * 100}%` }} />
                     <span className="fb out" style={{ height: `${(f.out / maxFlow) * 100}%` }} />

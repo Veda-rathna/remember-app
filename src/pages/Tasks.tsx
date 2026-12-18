@@ -310,7 +310,7 @@ export default function Tasks() {
       {areaOpen && area && <AreaPage areaId={area} onBack={() => setAreaOpen(false)} />}
       {fromTpl && <TemplatePicker onClose={() => setFromTpl(false)} />}
       {importing && <ImportPlan onClose={() => setImporting(false)} />}
-      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
+      {areaOpen && area ? null : tab === 'plans' ? <PlansSection onImport={() => setImporting(true)} /> : list.length === 0 ? <Empty place={tab === 'done' ? 'tasks-done' : tab === 'inbox' ? 'tasks-inbox' : tab === 'archived' ? 'tasks-archived' : 'tasks-active'} action={{ onClick: () => window.dispatchEvent(new CustomEvent('remember:add', { detail: 'task' })) }} /> : (
         <ul className="list">
           {list.map((t, k) => {
             const st = taskStatus(t, ref)

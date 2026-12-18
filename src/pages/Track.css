@@ -30,7 +30,7 @@
 .hw.hw-lg.on { border-color: transparent; }
 .hw.hw-lg.part { border-color: var(--ink); }
 .streak { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-family: var(--cond); font-size: 20px; min-width: 46px; justify-content: flex-end; }
-.streak.hot { color: var(--warn); }
+.streak.hot { color: var(--ink); }
 .streak.hot .line-icon { filter: none; }
 @media (max-width: 380px) { .hw-sheet-row .hw.hw-lg { width: 40px; height: 44px; } }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 48px; }

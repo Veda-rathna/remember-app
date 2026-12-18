@@ -94,7 +94,7 @@ export function ReportView() {
           <b className="period-range">{label}</b>
           <button className="btn ghost sm" aria-label="Newer month" disabled={i <= 0} onClick={() => setM(months[i - 1])}><LineIcon name="chevRight" size={18} /></button>
         </span>
-        <button className="btn ghost icon-btn rep-export" aria-label="Export" title="Export" onClick={() => setExp(true)}><LineIcon name="download" size={20} /></button>
+        <button className="btn ghost rep-export" aria-label="Export" title="Export" onClick={() => setExp(true)}><LineIcon name="download" size={18} /> <span>Export</span></button>
       </div>
       {exp && <ExcelModal initial="month" onClose={() => setExp(false)} />}
       <div className="stat-card enter" style={stagger(0)}>

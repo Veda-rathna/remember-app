@@ -48,6 +48,42 @@ html, body, .app { background: var(--bg); }
   .tabbar .tb.on:not(.tb-more) { background: var(--gc-on); box-shadow: inset 0 1px 0 var(--gc-hi); }
   .tabbar .tb.on > *, .tabbar .tb.on::before, .tabbar .tb.on::after { background: none; box-shadow: none; }
 }
+
+/* ---------- r0 shell pass ---------- */
+:root { --fs-xs: 12.5px; }
+@media (min-width: 1440px) { :root { --fs-xs: 13px; } }
+.pill { font-size: 12px; }
+/* a disabled primary button still reads as the main action, just switched off */
+.btn.primary:disabled, .btn.primary[aria-disabled="true"] { opacity: 1; filter: none; cursor: not-allowed;
+  background: color-mix(in srgb, var(--accent) 20%, var(--panel-2)); color: color-mix(in srgb, var(--ink) 62%, transparent);
+  border-color: transparent; box-shadow: none; }
+/* "..." buttons in rows: a 40px target, no glass */
+.more-btn { min-width: 40px; min-height: 40px; }
+@media (pointer: coarse) { .day-pick .day-btn { min-height: 40px; } }
+.field-label, .fld-label, label > span.field-label { font-size: 13px; }
+
+@media (max-width: 899px) {
+  .app-main { scroll-padding-bottom: 110px; }
+  /* tablets use the phone bar too: four main tabs plus the round More button */
+  .tabbar .tb.tb-extra { display: none; }
+  .tabbar .tb.tb-more { display: flex; }
+  .tabbar .tb { font-size: 12px; }
+  .tabbar .tb > span { white-space: nowrap; }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  /* keep the capsule a sensible width on tablets, centred */
+  .tabbar { left: 50%; right: auto; width: min(560px, calc(100% - 28px)); transform: translateX(-50%); }
+}
+@media (max-width: 359px) {
+  .tabbar { left: 10px; right: 10px; gap: 6px; }
+  .tabbar::before { right: 62px; }
+  .tabbar .tb { padding: 0; font-size: 11px; letter-spacing: -.01em; }
+  .tabbar .tb > span { overflow: visible; text-overflow: clip; max-width: none; }
+  .tabbar .tb:first-child { margin-left: 3px; }
+  .tabbar .tb:nth-last-child(2) { margin-right: 3px; }
+  .tabbar .tb.tb-more { width: 56px; height: 56px; min-height: 56px; margin-left: 6px; align-self: center; }
+  .tabbar .tb.tb-more > span { font-size: 10.5px; }
+}
 @media (prefers-reduced-transparency: reduce) {
   :root { --gc: #3a3a40; --gc-bar: #2e2e33; }
 }

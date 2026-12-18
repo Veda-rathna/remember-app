@@ -1,5 +1,5 @@
-.goal-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
-.goal-card { border-left: 3px solid var(--gc); display: grid; gap: 12px; min-width: 0; }
+.goal-list { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-bottom: 16px; }
+.goal-card { border-left: 0; display: grid; gap: 12px; min-width: 0; }
 .goal-card.on { outline: 1px solid var(--gc); }
 .goal-card.done { opacity: .7; }
 .goal-card-head { display: flex; align-items: center; gap: 14px; text-align: left; min-height: 64px; min-width: 0; }
