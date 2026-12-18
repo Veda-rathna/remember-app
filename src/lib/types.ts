@@ -251,6 +251,19 @@ export interface IncomeSource {
   createdAt: string
 }
 
+/** One-time money that came in from anyone and does not repeat (not a salary): kept apart from income. */
+export type ReceivedKind = 'onetime' | 'gift' | 'refund' | 'cashback' | 'reimbursed'
+export interface ReceivedMoney {
+  id: string
+  date: string
+  amount: number
+  kind: ReceivedKind
+  /** who it came from, e.g. Amma, Amazon, office */
+  from?: string
+  note?: string
+  createdAt: string
+}
+
 export interface ManualExpense {
   id: string
   date: string
@@ -483,6 +496,7 @@ export interface State {
   subscriptions: Subscription[]
   incomes: IncomeSource[]
   manualExpenses: ManualExpense[]
+  received: ReceivedMoney[]
   budgets: Budget[]
   plans: Plan[]
   habits: Habit[]

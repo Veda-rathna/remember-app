@@ -26,6 +26,7 @@ export function emptyState(): State {
     subscriptions: [],
     incomes: [],
     manualExpenses: [],
+    received: [],
     budgets: [],
     plans: [],
     habits: [],
@@ -46,7 +47,7 @@ export function emptyState(): State {
   }
 }
 
-const LISTS = ['categories', 'tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'notifications', 'renewals', 'accounts', 'netWorthSnaps', 'goals', 'lifeAreas', 'templates'] as const
+const LISTS = ['categories', 'tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'received', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'notifications', 'renewals', 'accounts', 'netWorthSnaps', 'goals', 'lifeAreas', 'templates'] as const
 
 export function normalize(s: Partial<State> | null | undefined): State {
   if (!s) return emptyState()

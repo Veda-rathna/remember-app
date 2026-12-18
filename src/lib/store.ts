@@ -344,6 +344,10 @@ export function sampleState(): State {
     [-6, 1840, 'bills', 'Electricity bill'], [-8, 450, 'entertainment', 'Movie'], [-31, 5200, 'food', 'Groceries'], [-33, 900, 'transport', 'Petrol'],
     [-40, 3200, 'shopping', 'Clothes'], [-45, 1200, 'health', 'Medicines'], [-62, 4800, 'food', 'Groceries'], [-70, 2500, 'education', 'School books'],
   ]
+  s.received = [
+    { id: uid(), date: addDays(t, -4), amount: 1999, kind: 'refund', from: 'Shoe shop', note: 'Returned shoes', createdAt: t },
+    { id: uid(), date: addDays(t, -12), amount: 5000, kind: 'gift', from: 'Uncle', note: 'Birthday', createdAt: t },
+  ]
   s.manualExpenses = exp.map(([d, amount, categoryId, note]) => ({ id: uid(), date: addDays(t, d), amount, categoryId, note }))
   s.budgets = [
     { id: uid(), name: 'Monthly spending', amount: 40000, period: 'month', createdAt: t },

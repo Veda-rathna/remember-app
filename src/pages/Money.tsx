@@ -4,7 +4,7 @@ import { MoreMenu, Popover } from '../popover'
 import { rangeLabel } from './rangeLabel'
 import { addDays, addMonths, nice, relative, today, unitLabel, type Unit } from '../lib/dates'
 import { anchorDayOf, monthlyEquivalent, renewSub, subDue, subStatus, uid, upcomingObligations } from '../lib/engine'
-import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
+import { budgetHint, budgetInfo, expectedIncome, incomeIn, monthlyIncome, monthsBack, paceOver, periodRange, receiveIncome, receivedIn, shiftRange, spentIn, suggestBudgets, type Range } from '../lib/finance'
 import { BillsView, GoalsView, ReportView } from './MoneyMore'
 import { MicButton } from '../MicButton'
 import { GroupsView, OwedView } from './MoneyPeople'
@@ -13,7 +13,7 @@ import { netWorth } from '../lib/networth'
 import { goalInfo } from '../lib/bills'
 import { peopleTotals, tradeStats } from '../lib/ledger'
 import { AmountInput, DateInput, NumberInput, Select } from '../inputs'
-import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, SubStatus, Subscription } from '../lib/types'
+import type { Budget, BudgetPeriod, IncomeSource, IncomeType, ManualExpense, ReceivedKind, ReceivedMoney, SubStatus, Subscription } from '../lib/types'
 const NetWorthView = lazy(() => import('./NetWorth'))
 import { AnimatedNumber, CatDot, CategorySelect, Empty, Field, IconText, LineIcon, type LineName, Modal, OffsetsInput, Pill, Progress, Ring, money, stagger, useApp, usePageAdd, ask } from '../ui'
 import { SubNav } from '../subnav'
@@ -132,6 +132,51 @@ export function IncomeForm({ income, onClose, initial }: { income?: IncomeSource
 
 const INCOME_LABEL: Record<IncomeType, string> = { salary: 'Salary', business: 'Business', freelance: 'Freelance', rent: 'Rent', interest: 'Interest', other: 'Other income' }
 const INCOME_ICON: Record<IncomeType, LineName> = { salary: 'income', business: 'store', freelance: 'code', rent: 'building', interest: 'bank', other: 'plus' }
+
+/* ---------- Received money (not income) ---------- */
+
+export const RECEIVED_LABEL: Record<ReceivedKind, string> = { onetime: 'One-time', gift: 'Gift', refund: 'Refund', cashback: 'Cashback', reimbursed: 'Reimbursed' }
+const RECEIVED_ICON: Record<ReceivedKind, LineName> = { onetime: 'income', gift: 'gift', refund: 'undo', cashback: 'card', reimbursed: 'receipt' }
+const RECEIVED_FROM_HINT: Record<ReceivedKind, string> = { onetime: 'Anyone, e.g. Dad, a friend, a client', gift: 'e.g. Uncle, friends', refund: 'e.g. Amazon, IRCTC', cashback: 'e.g. Credit card, Paytm', reimbursed: 'e.g. Office' }
+
+/** "Gift from Uncle", "From Amma", "Refund from Amazon", or just the kind. */
+export const receivedTitle = (r: ReceivedMoney) => (!r.from ? (r.kind === 'onetime' ? 'One-time money' : RECEIVED_LABEL[r.kind] ?? 'Received money') : r.kind === 'onetime' || !RECEIVED_LABEL[r.kind] ? `From ${r.from}` : `${RECEIVED_LABEL[r.kind]} from ${r.from}`)
+
+export function ReceivedForm({ item, onClose, initial }: { item?: ReceivedMoney; onClose: () => void; initial?: Partial<ReceivedMoney> }) {
+  const { state, update, toast } = useApp()
+  const [r, setR] = useState<ReceivedMoney>(item ?? { id: uid(), date: today(), amount: 0, kind: 'onetime', createdAt: today(), ...initial })
+  const set = (p: Partial<ReceivedMoney>) => setR((x) => ({ ...x, ...p }))
+  return (
+    <Modal title={item ? 'Edit received money' : 'Add received money'} onClose={onClose}
+      footer={<>
+        {item && <button className="btn danger ghost" onClick={() => {
+          const old = item
+          update((d) => { d.received = (d.received ?? []).filter((x) => x.id !== r.id) })
+          toast('Received money deleted', () => update((d) => { d.received = [old, ...(d.received ?? [])] })); onClose()
+        }}>Delete</button>}
+        <span className="spacer" /><button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={!(r.amount > 0)} onClick={() => {
+          const out: ReceivedMoney = { ...r, from: r.from?.trim() || undefined, note: r.note?.trim() || undefined }
+          update((d) => { d.received ??= []; const k = d.received.findIndex((x) => x.id === out.id); if (k >= 0) d.received[k] = out; else d.received.unshift(out) })
+          toast(item ? 'Saved' : 'Received money added'); onClose()
+        }}>Save</button></>}>
+      <p className="muted small">For money you got one time, from anyone, that does not repeat. It is kept apart from your regular income and does not change your savings rate.</p>
+      <Field label="Amount"><AmountInput big currency={state.settings.currency} value={r.amount || undefined} onChange={(v) => set({ amount: v ?? 0 })} /></Field>
+      <Field label="Type (optional)">
+        <div className="seg">
+          {(Object.keys(RECEIVED_LABEL) as ReceivedKind[]).map((k) => (
+            <button key={k} aria-pressed={r.kind === k} className={r.kind === k ? 'seg-btn on' : 'seg-btn'} onClick={() => set({ kind: k })}><IconText name={RECEIVED_ICON[k]} size={16}>{RECEIVED_LABEL[k]}</IconText></button>
+          ))}
+        </div>
+      </Field>
+      <div className="grid2">
+        <Field label="From"><input value={r.from ?? ''} onChange={(e) => set({ from: e.target.value })} placeholder={RECEIVED_FROM_HINT[r.kind]} /></Field>
+        <Field label="Date"><DateInput past value={r.date} onChange={(v) => v && set({ date: v })} /></Field>
+      </div>
+      <Field label="Note"><input value={r.note ?? ''} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. For college fees, sold old bike" /></Field>
+    </Modal>
+  )
+}
 
 /* ---------- Expenses ---------- */
 
@@ -307,8 +352,8 @@ function SuggestBudgets({ onClose }: { onClose: () => void }) {
 
 /* ---------- Page ---------- */
 
-type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'expenses' | 'subs'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['expenses', 'Expenses'], ['budgets', 'Budgets'], ['bills', 'Bills'], ['subs', 'Subscriptions'], ['income', 'Income'], ['goals', 'Savings'], ['networth', 'Net worth'], ['report', 'Report'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading']]
+type View = 'overview' | 'report' | 'bills' | 'budgets' | 'goals' | 'owed' | 'groups' | 'trading' | 'networth' | 'income' | 'received' | 'expenses' | 'subs'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['expenses', 'Expenses'], ['budgets', 'Budgets'], ['bills', 'Bills'], ['subs', 'Subscriptions'], ['income', 'Income'], ['received', 'Received'], ['goals', 'Savings'], ['networth', 'Net worth'], ['report', 'Report'], ['owed', 'Owed'], ['groups', 'Groups'], ['trading', 'Trading']]
 
 function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPeriod; setPeriod: (p: BudgetPeriod) => void; range: Range; setRange: (r: Range) => void }) {
   return (
@@ -339,7 +384,7 @@ function PeriodPicker({ period, setPeriod, range, setRange }: { period: BudgetPe
 export default function Money() {
   const { state, update, toast, focus } = useApp()
   const [view, setView] = useState<View>('overview')
-  const [edit, setEdit] = useState<null | { sub?: Subscription } | { income?: IncomeSource } | { expense?: ManualExpense } | { budget?: Budget }>(null)
+  const [edit, setEdit] = useState<null | { sub?: Subscription } | { income?: IncomeSource } | { expense?: ManualExpense } | { budget?: Budget } | { received?: ReceivedMoney }>(null)
   const [period, setPeriod] = useState<BudgetPeriod>('month')
   const [suggesting, setSuggesting] = useState(false)
   const [range, setRange] = useState<Range>(periodRange('month'))
@@ -353,6 +398,8 @@ export default function Money() {
     if (s) { setView('subs'); setEdit({ sub: s }); return }
     const inc = state.incomes.find((x) => x.id === focus)
     if (inc) { setView('income'); return }
+    const rc = state.received?.find((x) => x.id === focus)
+    if (rc) { setView('received'); setEdit({ received: rc }); return }
     if (state.budgets.some((x) => x.id === focus)) setView('budgets')
     if (state.savingsGoals?.some((x) => x.id === focus)) setView('goals')
     if (state.people?.some((x) => x.id === focus)) setView('owed')
@@ -361,7 +408,7 @@ export default function Money() {
     if (gx) { setView('groups'); setGroupId(gx.id) }
     if (state.trades?.some((x) => x.id === focus)) setView('trading')
     if (state.accounts?.some((x) => x.id === focus)) setView('networth')
-    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals' || focus === 'networth') setView(focus)
+    if (focus === 'bills' || focus === 'budgets' || focus === 'report' || focus === 'owed' || focus === 'groups' || focus === 'trading' || focus === 'goals' || focus === 'networth' || focus === 'received') setView(focus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus])
 
@@ -370,6 +417,8 @@ export default function Money() {
   const earned = useMemo(() => incomeIn(state, range), [state, range])
   const totalSpent = spent.reduce((t, e) => t + e.amount, 0)
   const totalIn = earned.reduce((t, e) => t + e.amount, 0)
+  const got = useMemo(() => receivedIn(state, range), [state, range])
+  const totalGot = got.reduce((t, e) => t + e.amount, 0)
   const saved = totalIn - totalSpent
   const rate = totalIn > 0 ? saved / totalIn : 0
   const byCat = Object.entries(spent.reduce<Record<string, number>>((m, e) => { const k = e.categoryId ?? 'other'; m[k] = (m[k] ?? 0) + e.amount; return m }, {}))
@@ -399,9 +448,9 @@ export default function Money() {
   const trading = useMemo(() => tradeStats(state.trades ?? []), [state.trades])
   // the header add button follows the open view
   const addLabel = view === 'goals' ? 'New savings goal' : view === 'owed' ? 'Add money owed' : view === 'groups' ? (groupId && state.groups?.some((g) => g.id === groupId) ? null : 'New group') : view === 'trading' ? 'New trade' : view === 'networth' ? 'New account'
-    : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
+    : view === 'budgets' ? 'New budget' : view === 'income' ? 'Add income' : view === 'received' ? 'Add received money' : view === 'subs' || view === 'bills' ? 'New subscription' : 'Add expense'
   const add = () => (view === 'goals' ? setAddingGoal(true) : view === 'networth' ? setAddingAccount(true) : view === 'owed' || view === 'groups' || view === 'trading' ? setAdding(view)
-    : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
+    : setEdit(view === 'budgets' ? { budget: undefined } : view === 'income' ? { income: undefined } : view === 'received' ? { received: undefined } : view === 'subs' || view === 'bills' ? { sub: undefined } : { expense: undefined }))
   usePageAdd(addLabel, add)
 
   return (
@@ -461,6 +510,7 @@ export default function Money() {
             <h2 className="sub-title">Beyond spending</h2>
             <ul className="mini-list two rows-nav">
               <li><button className="row-link" onClick={() => setView('networth')}><span>Net worth</span><b>{fmtM(worth)}</b><LineIcon name="chevRight" size={16} /></button></li>
+              <li><button className="row-link" onClick={() => setView('received')}><span>Received, not income</span><b>{totalGot ? '+' : ''}{fmtM(totalGot)}</b><LineIcon name="chevRight" size={16} /></button></li>
               <li><button className="row-link" onClick={() => setView('owed')}><span>People owe you</span><b >{fmtM(totals.owedToMe)}</b><LineIcon name="chevRight" size={16} /></button></li>
               <li><button className="row-link" onClick={() => setView('owed')}><span>You owe</span><b className={totals.iOwe ? 'down' : ''}>{fmtM(totals.iOwe)}</b><LineIcon name="chevRight" size={16} /></button></li>
               <li><button className="row-link" onClick={() => setView('goals')}><span>In savings goals</span><b>{fmtM(inSavings)}</b><LineIcon name="chevRight" size={16} /></button></li>
@@ -509,6 +559,39 @@ export default function Money() {
           <h2 className="sub-title">Received {nice(range.from)} – {nice(range.to)}</h2>
           <ul className="history">{earned.map((e) => <li key={e.id}>{nice(e.date, true)} · {e.name} · {money(e.amount, cur)}</li>)}</ul>
         </>}
+      </>}
+
+      {view === 'received' && <>
+        <PeriodPicker period={period} setPeriod={setPeriod} range={range} setRange={setRange} />
+        <div className="cards">
+          <div className="card stat enter tint-ok" style={stagger(0)}><span className="stat-label">Received in period</span><span className="stat-n"><AnimatedNumber value={totalGot} format={fmtM} /></span></div>
+          <div className="card stat enter" style={stagger(1)}><span className="stat-label">Entries</span><span className="stat-n">{got.length}</span></div>
+          <div className="card stat enter" style={stagger(2)}><span className="stat-label">All time</span><span className="stat-n"><AnimatedNumber value={(state.received ?? []).reduce((t, e) => t + e.amount, 0)} format={fmtM} /></span></div>
+        </div>
+        {got.length > 0 && (() => {
+          const by = (Object.keys(RECEIVED_LABEL) as ReceivedKind[]).map((k) => ({ k, v: got.filter((x) => x.kind === k).reduce((t, x) => t + x.amount, 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v)
+          const max = Math.max(1, ...by.map((x) => x.v))
+          return by.length > 1 && <div className="card enter" style={stagger(3)}>
+            <h2 className="sub-title">By kind</h2>
+            <div className="bars">{by.map((x) => (
+              <div key={x.k} className="bar-row"><span className="bar-label"><LineIcon name={RECEIVED_ICON[x.k]} size={16} /> {RECEIVED_LABEL[x.k]}</span><Progress pct={x.v / max} tone="ok" /><span className="bar-val">{fmtM(x.v)}</span></div>
+            ))}</div>
+          </div>
+        })()}
+        {got.length === 0 ? <Empty place="money-received" action={{ onClick: add }} /> : (
+          <ul className="list">
+            {got.map((e, k) => (
+              <li key={e.id} className="row row-ok enter" style={stagger(k)}>
+                <span className="row-icon" aria-hidden><LineIcon name={RECEIVED_ICON[e.kind]} size={20} /></span>
+                <button className="row-main linklike" onClick={() => setEdit({ received: e })}>
+                  <span className="row-title">{receivedTitle(e)}</span>
+                  <span className="row-sub">{nice(e.date)}{e.note ? ` · ${e.note}` : ''}</span>
+                </button>
+                <b className="amount up">+{money(e.amount, cur)}</b>
+              </li>
+            ))}
+          </ul>
+        )}
       </>}
 
       {view === 'expenses' && <>
@@ -582,6 +665,7 @@ export default function Money() {
 
       {edit && 'sub' in edit && <SubscriptionForm sub={edit.sub} onClose={() => setEdit(null)} />}
       {edit && 'income' in edit && <IncomeForm income={edit.income} onClose={() => setEdit(null)} />}
+      {edit && 'received' in edit && <ReceivedForm item={edit.received} onClose={() => setEdit(null)} />}
       {edit && 'expense' in edit && <ExpenseForm expense={edit.expense} onClose={() => setEdit(null)} />}
       {suggesting && <SuggestBudgets onClose={() => setSuggesting(false)} />}
       {edit && 'budget' in edit && <BudgetForm budget={edit.budget} onClose={() => setEdit(null)} />}
