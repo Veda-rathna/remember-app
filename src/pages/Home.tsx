@@ -47,7 +47,7 @@ export function HealthCard() {
   const h = open === 'day' ? day : week
   return (
     <section className="card health enter" style={stagger(5)}>
-      <div className="health-head"><h2 className="section-title">Schedule health</h2><span className="muted small">A thin line with a marker. It moves right as things overlap or pile up.</span></div>
+      <div className="health-head"><h2 className="section-title">Schedule health</h2><span className="muted small">How packed your plans are. The marker moves right as things overlap or pile up. Tap a row to see why.</span></div>
       <div className="meters">
         <Meter label="Today" h={day} onOpen={() => setOpen('day')} />
         <Meter label="This week" h={week} onOpen={() => setOpen('week')} />

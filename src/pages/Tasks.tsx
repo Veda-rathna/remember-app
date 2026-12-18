@@ -329,11 +329,12 @@ export default function Tasks() {
             return (
               <li key={t.id} className={`row task-row row-${st} enter${openBlockers(t, state.tasks).length ? ' blk-blocked' : ''}`} style={stagger(k)}>
                 {t.status === 'active' && tab !== 'inbox'
-                  ? <button className="row-check" aria-label={`Mark ${t.title} done`} onClick={() => askDone(t)}>{t.recurrence ? <span className="rc-repeat"><LineIcon name="repeat" size={16} /></span> : null}<span className="rc-tick"><LineIcon name="check" size={18} /></span></button>
-                  : <span className="row-icon" aria-hidden><LineIcon name={t.recurrence ? 'repeat' : 'check'} size={20} /></span>}
+                  ? <button className="row-check" aria-label={`Mark ${t.title} done`} onClick={() => askDone(t)}><span className="rc-tick"><LineIcon name="check" size={18} /></span></button>
+                  : <span className="row-icon" aria-hidden><LineIcon name="check" size={20} /></span>}
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
                   <span className="row-title">{t.title}{(t.priority === 'urgent' || t.priority === 'high') && !crit.has(t.id) ? <span className="prio" aria-label="High priority"> !</span> : null}{crit.has(t.id) && <CritMark reason={crit.get(t.id) === "High" ? undefined : crit.get(t.id)} />}</span>
                   <span className="row-sub">
+                    {t.recurrence && <span className="row-rep" title="Repeats"><LineIcon name="repeat" size={13} /></span>}
                     {tab === 'waiting' && t.waiting ? waitingLine(t.waiting, (d) => nice(d)) : t.dueDate ? <span className={st === 'overdue' ? 'due-bad' : ''}>{st === 'overdue' ? 'Overdue · ' : ''}{st === 'overdue' ? relative(t.dueDate, ref) : `${nice(t.dueDate)}${t.dueTime ? ' ' + niceTime(t.dueTime) : ''}${st === 'due' ? ' · today' : ''}`}</span> : 'No date'}
                     {areaLabel(t) ? ` · ${areaLabel(t)}` : ''}
                     {stepProgress(t).total > 0 && <> · <span role="button" tabIndex={0} className="stp-meta" aria-expanded={stepsOpen.has(t.id)} aria-label={`${stepProgress(t).done} of ${stepProgress(t).total} steps, show or hide`}

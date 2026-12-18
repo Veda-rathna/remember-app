@@ -293,21 +293,32 @@ function AssetDetail({ asset, onBack }: { asset: Asset; onBack: () => void }) {
 
       <h2 className="section-title">Service history</h2>
       {records.length === 0 ? <p className="muted">No services recorded yet.</p> : (
-        <table className="table">
-          <thead><tr><th>Date</th><th>Service</th><th>Reading</th><th>Cost</th><th>Provider</th></tr></thead>
-          <tbody>{records.map((r) => <tr key={r.id}><td>{nice(r.date, true)}</td><td>{r.title}{r.notes ? <span className="muted"> · {r.notes}</span> : null}</td><td>{r.reading?.toLocaleString('en-IN') ?? '—'}</td><td>{money(r.cost, cur)}</td><td>{r.provider ?? '—'}</td></tr>)}</tbody>
-        </table>
+        <ul className="list hist-list">{records.map((r) => (
+          <li key={r.id} className="row hist-row">
+            <span className="row-icon" aria-hidden><LineIcon name="wrench" size={18} /></span>
+            <span className="row-main">
+              <span className="row-title">{r.title}</span>
+              <span className="row-sub">{[nice(r.date, true), r.reading != null ? `${r.reading.toLocaleString('en-IN')}${asset.meterUnit ? ' ' + asset.meterUnit : ''}` : '', r.provider ?? '', r.notes ?? ''].filter(Boolean).join(' · ')}</span>
+            </span>
+            {r.cost != null && <span className="hist-amt">{money(r.cost, cur)}</span>}
+          </li>
+        ))}</ul>
       )}
 
       {asset.meterUnit && asset.readings.length > 0 && <>
         <h2 className="section-title">Readings</h2>
-        <table className="table">
-          <thead><tr><th>Date</th><th>Reading ({asset.meterUnit})</th><th></th></tr></thead>
-          <tbody>{[...asset.readings].sort((a, b) => (a.date < b.date ? 1 : -1)).map((r) => (
-            <tr key={r.id}><td>{nice(r.date, true)}</td><td>{r.value.toLocaleString('en-IN')}{r.reset ? ' (meter reset)' : ''}</td>
-              <td><button className="btn ghost sm" onClick={() => update((d) => { const a = d.assets.find((x) => x.id === asset.id)!; a.readings = a.readings.filter((x) => x.id !== r.id) })}>Remove</button></td></tr>
-          ))}</tbody>
-        </table>
+        <ul className="list hist-list">{[...asset.readings].sort((a, b) => (a.date < b.date ? 1 : -1)).map((r) => (
+          <li key={r.id} className="row hist-row">
+            <span className="row-icon" aria-hidden><LineIcon name="trend" size={18} /></span>
+            <span className="row-main">
+              <span className="row-title">{r.value.toLocaleString('en-IN')} {asset.meterUnit}{r.reset ? ' (meter reset)' : ''}</span>
+              <span className="row-sub">{nice(r.date, true)}</span>
+            </span>
+            <MoreMenu className="row-more" label={`More actions for reading of ${nice(r.date, true)}`} items={[
+              { label: 'Remove', icon: 'close', onClick: () => update((d) => { const a = d.assets.find((x) => x.id === asset.id)!; a.readings = a.readings.filter((x) => x.id !== r.id) }) },
+            ]} />
+          </li>
+        ))}</ul>
       </>}
 
       {modal === 'edit' && <AssetForm asset={asset} onClose={() => setModal(null)} />}

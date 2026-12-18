@@ -148,7 +148,7 @@ select option { background: var(--panel-2); }
 /* B8: inline text links get a real hit area on touch */
 @media (pointer: coarse) {
   .more-link, .linklike, a.link { min-height: 40px; }
-  .more-link, .linklike:not(.pick-main):not(.row-main):not(.asset-card > .linklike), a.link { display: inline-flex; align-items: center; }
+  .more-link, .linklike:not(.pick-main):not(.row-main):not(.meter):not(.asset-card > .linklike), a.link { display: inline-flex; align-items: center; }
 }
 
 /* ---------- r3 shell pass ---------- */
@@ -228,3 +228,63 @@ select option { background: var(--panel-2); }
 .fld-sheet .tp-clock .tpc-dial { width: min(280px, 76vw); }
 @media (max-width: 340px) { .tpc-part { min-width: 66px; height: 56px; font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { .tpc-face, .tpc-hand, .tpc-part, .tpc-ampm button { animation: none; transition: none; } }
+
+/* ---------- consistency pass (2026-12-18, from the user's phone screenshots) ---------- */
+/* planning / habit days: seven separate round chips, never touching */
+body .day-pick { background: none; border: none; padding: 0; gap: 6px; }
+body .day-pick .day-btn { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--muted); border-radius: 999px; font-size: 13px; font-weight: 500; }
+body .day-pick .day-btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+@media (max-width: 899px) { .day-pick { gap: 4px; } .day-pick .day-btn { padding: 0; } }
+@media (max-width: 359px) { .day-pick .day-btn { font-size: 12px; } }
+body .settings-page .st-days .day-pick { gap: 6px; }
+
+/* schedule health: two clean rows, label left, state right, a full-width line with a marker */
+body .health .meters { gap: 8px; }
+body .app-main .meter.linklike { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 10px; width: 100%;
+  padding: 14px 16px; border-radius: 14px; background: var(--panel-2); color: var(--ink); text-decoration: none; min-height: 0; }
+body .meter .meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15px; }
+body .meter .meter-top b { font-weight: 600; }
+body .meter .meter-top span { font-size: 13px; color: var(--muted); font-weight: 500; }
+body .meter .meter-bar { position: relative; display: block; height: 4px; border-radius: 999px; background: var(--line-2); }
+body .meter .meter-bar .meter-fill { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, .35); opacity: 1; }
+body .meter .meter-pin { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 3px solid var(--panel-2); transform: translate(-50%, -50%); box-shadow: none; animation: none; }
+body .meter-busy .meter-top span { color: var(--warn, #e8b04b); }
+body .meter-bad .meter-top span { color: var(--bad); }
+body .meter .meter-sub { font-size: 13px; color: var(--faint); }
+
+/* auto-plan rows match the app's cards; footer buttons never wrap */
+body .plan-row { border: none; border-radius: 12px; background: var(--panel-2); padding: 12px 14px; }
+body .plan-time { color: var(--ink); font-family: var(--sans); font-variant-numeric: tabular-nums; width: 74px; }
+body .plan-main { flex: 1 1 auto; }
+body .plan-main b { font-weight: 600; overflow-wrap: anywhere; }
+body .modal-foot .btn { white-space: nowrap; }
+@media (max-width: 599px) {
+  body .modal-foot { flex-wrap: wrap; }
+  body .modal-foot > .muted.small { flex: 1 0 100%; text-align: center; }
+  body .modal-foot > .muted.small + .spacer { display: none; }
+}
+
+/* task rows: the round button is always an empty circle; a repeat shows as a small icon in the line below */
+body .row-rep { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--faint); }
+
+/* section heading with its own small action on the right (asset renewals) */
+body .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 0 12px; }
+body .sec-head .section-title { margin: 0; }
+body .sec-head .btn { flex: none; gap: 6px; }
+
+/* asset service history and readings as rows, so nothing runs off a phone screen */
+body .hist-row { flex-wrap: nowrap; align-items: center; }
+body .hist-row .row-main { flex: 1 1 0; min-width: 0; width: auto; }
+body .hist-amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* calendar day / week grid on phones */
+body .calx-nav { gap: 6px; }
+body .tg-full { min-height: 30px; min-width: 40px; height: 30px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--gc-rim); background: var(--gc);
+  color: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 600; align-self: center; justify-self: center; }
+body .tg-head > .tg-gutter { display: grid; place-items: center; }
+body .tg-day b { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 999px; line-height: 1; font-variant-numeric: tabular-nums; }
+body .tg-day.today b { background: var(--ink); color: var(--bg); padding: 0 4px; border-radius: 999px; }
+body .tg-day.today span { color: var(--ink); font-weight: 600; }
+body .tg-day { gap: 2px; }
+body .tg-hours .tg-now { right: 4px; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font-family: var(--sans); font-size: 11px; font-weight: 700; line-height: 16px; }
+@media (pointer: coarse) { .tg-full { min-height: 32px; height: 32px; } }

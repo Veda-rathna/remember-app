@@ -559,7 +559,7 @@ function TimeGrid({ phone = false, days, byDay, refDate, nowMin, full, setFull, 
       <div className={`tg-scroll ${totalH > size.h + 2 ? 'scrolls' : ''}`} ref={scrollRef}>
         <div className="tg-body" style={{ height: totalH }}>
           <div className="tg-hours">
-            {Array.from({ length: hi - lo }, (_, i) => lo + i).map((h) => <span key={h} style={{ top: (h - lo) * 60 * ppm }}>{h === lo || (sparse && (h - lo) % 2 === 1) || (showNow && Math.abs(h * 60 - nowMin) * ppm < 12) ? '' : labelHour(h)}</span>)}
+            {Array.from({ length: hi - lo }, (_, i) => lo + i).map((h) => <span key={h} style={{ top: (h - lo) * 60 * ppm }}>{h === lo || (sparse && (h - lo) % 2 === 1) || (showNow && Math.abs(h * 60 - nowMin) * ppm < 20) ? '' : labelHour(h)}</span>)}
             {showNow && <span className="tg-now" style={{ top: (nowMin - lo * 60) * ppm }}>{labelTime(nowMin).replace(/\s?[AP]M$/i, '')}</span>}
           </div>
           <div className="tg-cols">

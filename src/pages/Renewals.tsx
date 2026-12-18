@@ -185,9 +185,9 @@ export function AssetRenewals({ assetId }: { assetId: string }) {
   const [renewing, setRenewing] = useState<Renewal | null>(null)
   return (
     <>
-      <h2 className="section-title">Renewals</h2>
+      <div className="sec-head"><h2 className="section-title">Renewals</h2>
+        <button className="btn ghost sm" onClick={() => setForm('new')}><LineIcon name="plus" size={16} /> Add renewal</button></div>
       {list.length === 0 ? <p className="muted">No insurance, PUC or warranty added yet.</p> : <RenewalList list={list} onRenew={setRenewing} onEdit={setForm} />}
-      <p><button className="btn ghost" onClick={() => setForm('new')}>Add renewal</button></p>
       {form && <RenewalForm renewal={form === 'new' ? undefined : form} presetAssetId={assetId} onClose={() => setForm(null)} />}
       {renewing && <RenewDialog renewal={state.renewals.find((x) => x.id === renewing.id) ?? renewing} onClose={() => setRenewing(null)} />}
     </>
