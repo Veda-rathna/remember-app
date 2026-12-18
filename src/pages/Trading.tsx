@@ -161,9 +161,9 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
   )
   return (
     <>
-      <div className="stat-card enter" style={stagger(0)}>
+      <div className="stat-card trade-stats enter" style={stagger(0)}>
         <div className="stat"><span className="stat-label">Booked profit</span><span className={`stat-n ${s.realized < 0 ? 'neg' : ''}`}><AnimatedNumber value={s.realized} format={(n) => signed(n, cur)} /></span><span className="cap wrap">{s.closedCount} closed trade{s.closedCount === 1 ? '' : 's'}</span></div>
-        <div className="stat"><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><span className="cap wrap">{s.openCount} open, {money(s.openInvested, cur)} in{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</span></div>
+        <div className="stat"><span className="stat-label">On paper</span><span className={`stat-n ${tone(s.unrealized)}`}>{signed(s.unrealized, cur)}</span><span className="cap wrap">{s.openCount} open · {money(s.openInvested, cur)} invested{s.unpriced ? ` · ${s.unpriced} without a price` : ''}</span></div>
         <div className="stat"><span className="stat-label">Win rate</span><span className="stat-n">{s.closedCount ? `${Math.round(s.winRate * 100)}%` : '—'}</span><span className="cap wrap">{s.wins} won, {s.losses} lost</span></div>
         <div className="stat"><span className="stat-label">Charges paid</span><span className="stat-n">{money(s.fees, cur)}</span></div>
       </div>
@@ -176,13 +176,13 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
             const open = isOpen(t)
             const pnl = tradePnl(t)
             return (
-              <li key={t.id} className={`row trade-row ${pnl === undefined ? '' : pnl > 0 ? 'row-ok' : pnl < 0 ? 'row-overdue' : ''} enter`} style={stagger(k)}>
+              <li key={t.id} className={`row trade-row enter`} style={stagger(k)}>
                 <button className="row-main linklike" onClick={() => setEdit(t)}>
-                  <span className="row-title">{t.symbol} <span className={`side-tag ${t.side}`}>{t.side === 'long' ? 'Buy' : 'Sell'}</span>{open && <span className="side-tag open">Open</span>}</span>
+                  <span className="row-title">{t.symbol} <span className="trade-side">{t.side === 'long' ? 'Buy' : 'Sell'}</span>{open && filter === 'all' && <span className="side-tag open">Open</span>}</span>
                   <span className="row-sub">{MARKET_LABEL[t.market]} · {qtyText(t.qty)} at {money(t.entryPrice, cur)} on {nice(t.entryDate)}{open ? (t.lastPrice ? ` · now ${money(t.lastPrice, cur)}` : '') : ` · out at ${money(t.exitPrice, cur)} on ${nice(t.exitDate)}`}{t.strategy ? ` · ${t.strategy}` : ''}</span>
                 </button>
                 <span className="trade-pnl">
-                  <b className={tone(pnl)}>{pnl === undefined ? money(invested(t), cur) : signed(pnl, cur)}</b>
+                  <b className={`pnl-n ${tone(pnl)}`}>{pnl === undefined ? money(invested(t), cur) : signed(pnl, cur)}</b>
                   <span className="cap muted">{pnl === undefined ? 'invested' : pctText(tradeReturn(t))}</span>
                 </span>
                 {open && <span className="row-actions">
@@ -195,7 +195,7 @@ export function TradingView({ adding, setAdding }: { adding: boolean; setAdding:
         </ul>
       )}
       {s.closedCount > 0 && (
-        <div className="two-col">
+        <div className="two-col trade-insights">
           <div className="card enter" style={stagger(4)}>
             <h3 className="sub-title">Booked profit by month</h3>
             <MonthBars data={s.byMonth} cur={cur} />

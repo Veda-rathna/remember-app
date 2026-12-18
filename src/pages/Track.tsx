@@ -274,7 +274,7 @@ function ReviewView() {
   const move = (id: string, date: string) => { const cur = state.tasks.find((x) => x.id === id); if (!cur) return; const n = moveTask(cur, date, 'review'); update((d) => { const i = d.tasks.findIndex((x) => x.id === id); if (i >= 0) d.tasks[i] = n }); offerAfterPush(n, { update, go, toast }) }
   const nothingYet = r.planned === 0 && r.sessions === 0 && r.spent === 0 && r.habits.planned === 0
   return (
-    <>
+    <div className="wk-review">
       <div className="period">
         <span className="period-nav">
           <button className="btn ghost sm" aria-label="Previous week" onClick={() => setFrom(addDays(from, -7))}><LineIcon name="chevLeft" size={18} /></button>
@@ -292,7 +292,7 @@ function ReviewView() {
       <div className="two-col">
         <div className="card enter" style={stagger(4)}>
           <h3 className="sub-title">Time by category</h3>
-          {r.byCategory.length === 0 ? <p className="muted small">Finish timed tasks or use the focus timer to see where your time goes.</p> : (
+          {r.byCategory.length === 0 ? <p className="muted empty-line">Finish timed tasks or use the focus timer to see your time here.</p> : (
             <div className="bars">{r.byCategory.map((c) => (
               <div key={c.id} className="bar-row">
                 <span className="bar-label"><span className="dot" style={{ background: c.color }} />{c.name}</span>
@@ -301,7 +301,7 @@ function ReviewView() {
               </div>
             ))}</div>
           )}
-          <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>
+          {r.byCategory.length > 0 && <p className="hint">Solid: focus timer. Faded: scheduled tasks you finished.</p>}
           <div className="spend-line"><span>Spent this week</span><b>{money(r.spent, cur)}</b><small className={r.spent <= r.prevSpent ? 'cap' : 'cap down'}>{r.prevSpent ? `${r.spent <= r.prevSpent ? '' : '+'}${Math.round(((r.spent - r.prevSpent) / r.prevSpent) * 100)}% vs last week` : ''}</small></div>
         </div>
         <div className="card enter" style={stagger(5)}>
@@ -339,7 +339,7 @@ function ReviewView() {
         <textarea rows={3} value={note} placeholder="What went well? What will you change next week?"
           onChange={(e) => update((d) => { d.reviews = (d.reviews ?? []).filter((x) => x.id !== from); if (e.target.value) d.reviews.push({ id: from, notes: e.target.value }) })} />
       </div>
-    </>
+    </div>
   )
 }
 

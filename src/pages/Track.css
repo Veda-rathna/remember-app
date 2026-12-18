@@ -107,3 +107,18 @@ details.card > summary.sub-title { min-height: 40px; display: flex; align-items:
   .stk .stk-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .stk .stk-actions .btn { min-height: 40px; }
 }
+
+/* r7 WP-B: week review */
+.wk-review .empty-line { font-size: 14px; margin: 4px 0 8px; }
+.wk-review .cap, .wk-review small, .wk-review .hint { font-size: 13px; }
+.wk-review .spend-line span { font-size: 14px; }
+.wk-review .period-nav .btn[disabled] { visibility: hidden; }
+.wk-review .stk-row { flex-wrap: nowrap; }
+.wk-review .stk-text { flex: 1 1 auto; }
+.wk-review .stk-actions { flex-wrap: nowrap; flex: none; align-items: center; gap: 6px; }
+@media (max-width: 479px) { .wk-review .stat-card > .stat { padding: 12px; } }
+@media (min-width: 1600px) {
+  .wk-review { max-width: 1100px; margin-inline: auto; font-size: 15px; }
+  .wk-review .two-col { align-items: start; }
+  .wk-review .cap, .wk-review small, .wk-review .hint { font-size: 14px; }
+}

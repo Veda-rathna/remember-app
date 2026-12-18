@@ -135,3 +135,19 @@
 .extras-row input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border: none; border-radius: 999px; background: var(--muted); transform: none; transition: transform .2s; }
 .extras-row input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
 .extras-row input[type=checkbox]:checked::after { background: #0b0b0d; transform: translateX(18px); }
+
+/* r7 WP-B: bills phones */
+@media (max-width: 599px) {
+  li.row.bill-row { grid-template-columns: 40px minmax(0, 1fr); }
+  li.row.bill-row > .row-main { grid-column: 2; grid-row: 1; }
+  li.row.bill-row > .switch { grid-column: 2; grid-row: 2; justify-self: start; }
+  li.row.bill-row > .row-actions { grid-column: 2; grid-row: 2; justify-self: end; }
+  li.row.bill-row .row-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; }
+}
+@media (max-width: 399px) {
+  li.row.bill-row { grid-template-columns: minmax(0, 1fr) auto; }
+  li.row.bill-row > .row-icon { display: none; }
+  li.row.bill-row > .row-main { grid-column: 1 / -1; }
+  li.row.bill-row > .switch { grid-column: 1; }
+  li.row.bill-row > .row-actions { grid-column: 2; }
+}
