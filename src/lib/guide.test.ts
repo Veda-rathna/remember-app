@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { shouldShowGuide } from './guide.js'
 import { emptyState } from './state.js'
-import { sampleState } from './store.js'
+import { sampleState } from './sample.js'
+import { today } from './dates.js'
 import { TIPS } from '../tips.js'
 import type { State } from './types.js'
 
@@ -32,13 +33,43 @@ describe('shouldShowGuide', () => {
 describe('sample data for the newer features', () => {
   it('has accounts, renewals, a savings goal and a linked goal', () => {
     const s = sampleState()
-    expect(s.accounts.map((a) => a.liability)).toEqual([false, true])
-    expect(s.renewals.map((r) => r.kind)).toEqual(['insurance', 'puc'])
-    const g = s.goals[0]
+    expect(s.accounts.filter((a) => a.liability).map((a) => a.kind)).toEqual(['loan', 'card'])
+    expect(s.renewals.map((r) => r.kind)).toContain('puc')
+    const g = s.goals.find((x) => x.name === 'Japan 2027')!
     expect(s.savingsGoals.find((x) => x.id === g.savingsGoalId)?.deposits).toHaveLength(3)
-    expect(s.tasks.filter((t) => t.goalId === g.id).map((t) => t.title)).toEqual(['Apply for passport renewal'])
+    expect(s.tasks.filter((t) => t.goalId === g.id).map((t) => t.title)).toContain('Apply for passport renewal')
     expect(s.tasks.every((t) => t.sample)).toBe(true)
     expect(s.assets[0].purchasePrice).toBe(82000)
+  })
+
+  it('fills every list so each page has something to show', () => {
+    const s = sampleState()
+    for (const k of ['tasks', 'assets', 'schedules', 'subscriptions', 'incomes', 'manualExpenses', 'received', 'budgets', 'plans', 'habits', 'focusSessions', 'savingsGoals', 'people', 'groups', 'trades', 'reviews', 'renewals', 'accounts', 'netWorthSnaps', 'goals', 'templates'] as const) {
+      expect(s[k].length, k).toBeGreaterThan(0)
+    }
+  })
+
+  it('shows the task features: steps, inbox, waiting, blocked, someday, plan, bills', () => {
+    const s = sampleState()
+    const ids = new Set(s.tasks.map((t) => t.id))
+    expect(s.tasks.some((t) => t.steps?.length)).toBe(true)
+    expect(s.tasks.some((t) => t.inbox)).toBe(true)
+    expect(s.tasks.some((t) => t.waiting)).toBe(true)
+    expect(s.tasks.some((t) => t.someday)).toBe(true)
+    expect(s.tasks.some((t) => t.deadline)).toBe(true)
+    expect(s.tasks.some((t) => t.amount && t.autopay)).toBe(true)
+    expect(s.tasks.filter((t) => t.blockedBy).every((t) => t.blockedBy!.every((id) => ids.has(id)))).toBe(true)
+    expect(s.tasks.filter((t) => t.planId === s.plans[0].id).length).toBeGreaterThan(3)
+    expect(s.tasks.some((t) => t.history.some((c) => c.actualMin))).toBe(true)
+    // every goal, habit and focus link points at something real
+    const goals = new Set(s.goals.map((g) => g.id))
+    expect([...s.tasks, ...s.habits].filter((x) => x.goalId).every((x) => goals.has(x.goalId!))).toBe(true)
+    expect(s.focusSessions.filter((f) => f.taskId).every((f) => ids.has(f.taskId!))).toBe(true)
+    // nothing dated in the future that should only be in the past
+    const t = today()
+    expect(s.manualExpenses.every((e) => e.date <= t)).toBe(true)
+    expect(s.received.every((e) => e.date <= t)).toBe(true)
+    expect(s.habits.every((h) => Object.keys(h.log).every((d) => d < t))).toBe(true)
   })
 })
 

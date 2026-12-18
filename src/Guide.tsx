@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AREAS, isEmptyAccount } from './lib/guide'
 import { canInstall, enablePush, install, isAndroid, isInstalled, isIOS, onInstallChange, pushState, pushSupported } from './lib/device'
-import { sampleState } from './lib/store'
+import { sampleState } from './lib/sample'
 import { LazyQuickAdd } from './QuickLazy'
 import { Layer, LineIcon, ask, useApp, useDialog, useExitAnimation } from './ui'
 import './Guide.css'
