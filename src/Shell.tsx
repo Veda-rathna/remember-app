@@ -1,6 +1,6 @@
 // App shell pieces for the minimal layout: left sidebar, right "Today / Focus" panel,
 // and the bottom "now and next" bar with the focus timer controls.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fmtClock, lengthMs } from './lib/focus'
 import { useFocus } from './focusTimer'
 import BriefCard from './pages/Brief'
@@ -97,15 +97,24 @@ export function TabBar({ tab }: { tab: Tab }) {
   const extra = TABS.filter((t) => t.nav !== false && !PHONE_MAIN.includes(t.id))
   const cur = extra.find((t) => t.id === tab)
   const inMore = !!cur
+  // right after the tab changes, the current tab shows its name for a moment, then shrinks back to an icon
+  const [say, setSay] = useState<Tab | null>(null)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    setSay(tab)
+    const t = setTimeout(() => setSay(null), 1600)
+    return () => clearTimeout(t)
+  }, [tab])
   return (
     <>
       <nav className="tabbar" aria-label="Main">
         {TABS.filter((t) => t.nav !== false).map((t) => (
-          <button key={t.id} className={`tb${tab === t.id ? ' on' : ''}${PHONE_MAIN.includes(t.id) ? '' : ' tb-extra'}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+          <button key={t.id} className={`tb${tab === t.id ? ' on' : ''}${say === t.id ? ' say' : ''}${PHONE_MAIN.includes(t.id) ? '' : ' tb-extra'}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
             <LineIcon name={t.icon} size={22} /><span>{t.label}</span>
           </button>
         ))}
-        <button className={inMore ? 'tb tb-more on' : 'tb tb-more'} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} aria-label={cur ? `${cur.label}, more pages` : 'More'} onClick={() => setMore(true)}>
+        <button className={`tb tb-more${inMore ? ' on' : ''}${inMore && say === tab ? ' say' : ''}`} aria-haspopup="dialog" aria-expanded={more} aria-current={inMore ? 'page' : undefined} aria-label={cur ? `${cur.label}, more pages` : 'More'} onClick={() => setMore(true)}>
           {cur ? <><LineIcon name={cur.icon} size={22} /><span>{cur.label}</span></> : <><LineIcon name="more" size={22} /><span>More</span></>}
         </button>
       </nav>

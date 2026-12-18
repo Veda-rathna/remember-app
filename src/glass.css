@@ -34,19 +34,6 @@ html, body, .app { background: var(--bg); }
   .app-col, .app .app-head { background: var(--bg); }
   .app-head .bell, .app-head .icon-btn, .app-head .add-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .app-main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
-  /* floating bar: a glass capsule for the main tabs and a separate glass circle for More */
-  .tabbar { position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 50;
-    background: none; border: none; padding: 0; gap: 10px; isolation: isolate; }
-  .tabbar::before { content: ""; position: absolute; z-index: -1; left: 0; top: 0; bottom: 0; right: 74px; border-radius: var(--r-pill);
-    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
-    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
-  .tabbar .tb { min-height: 62px; border-radius: var(--r-pill); margin: 4px 0; }
-  .tabbar .tb:first-child { margin-left: 5px; }
-  .tabbar .tb.tb-more { flex: none; width: 64px; height: 64px; min-height: 64px; margin: 0 0 0 12px;
-    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
-    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), var(--gc-shadow); }
-  .tabbar .tb.on:not(.tb-more) { background: var(--gc-on); box-shadow: inset 0 1px 0 var(--gc-hi); }
-  .tabbar .tb.on > *, .tabbar .tb.on::before, .tabbar .tb.on::after { background: none; box-shadow: none; }
 }
 
 /* ---------- r0 shell pass ---------- */
@@ -63,25 +50,42 @@ html, body, .app { background: var(--bg); }
 
 @media (max-width: 899px) {
   .app-main { scroll-padding-bottom: 110px; }
-  /* tablets use the phone bar too: four main tabs plus the round More button */
+}
+/* ---------- phone and tablet tab bar (picked 2026-12-18: mix of samples 2 and 3) ----------
+   At rest: a compact glass pill of icons, the current tab a white circle.
+   Right after a tab is tapped it grows to show its name (.say, set for a moment by TabBar in Shell.tsx), then shrinks back. */
+@media (max-width: 899px) {
+  .tabbar { position: fixed; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50;
+    display: flex; gap: 6px; width: max-content; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--r-pill);
+    background: var(--gc-bar); -webkit-backdrop-filter: var(--gc-blur); backdrop-filter: var(--gc-blur);
+    border: 1px solid var(--gc-rim); box-shadow: inset 0 1px 0 var(--gc-hi), inset 0 -1px 0 var(--gc-lo), 0 10px 30px -10px rgba(0, 0, 0, .8); }
+  .tabbar::before { content: none; }
   .tabbar .tb.tb-extra { display: none; }
-  .tabbar .tb.tb-more { display: flex; }
-  .tabbar .tb { font-size: 12px; }
-  .tabbar .tb > span { white-space: nowrap; }
+  .tabbar .tb, .tabbar .tb.tb-more { flex: none; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+    width: auto; min-width: 52px; height: 52px; min-height: 52px; margin: 0; padding: 0 15px; border: none; border-radius: var(--r-pill);
+    background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--muted);
+    transition: background-color .25s ease, color .25s ease, padding .35s var(--ease); }
+  .tabbar .tb::before, .tabbar .tb::after { display: none; }
+  .tabbar .tb .line-icon { flex: none; transform: none; }
+  /* the name is in the button for screen readers, but takes no room until the tab is tapped */
+  .tabbar .tb > span { display: block; max-width: 0; margin-left: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    font: 600 14px/1 var(--sans); letter-spacing: 0; color: inherit;
+    transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s ease; }
+  .tabbar .tb.on { background: var(--ink); color: var(--bg); }
+  .tabbar .tb.on > span { color: var(--bg); }
+  .tabbar .tb.say { padding: 0 18px 0 16px; }
+  .tabbar .tb.say > span { max-width: 130px; margin-left: 8px; opacity: 1; }
 }
-@media (min-width: 600px) and (max-width: 899px) {
-  /* keep the capsule a sensible width on tablets, centred */
-  .tabbar { left: 50%; right: auto; width: min(560px, calc(100% - 28px)); transform: translateX(-50%); }
-}
+/* the smallest phones: tighter icons, and while a name shows the other icons step in so More never falls off */
 @media (max-width: 359px) {
-  .tabbar { left: 10px; right: 10px; gap: 6px; }
-  .tabbar::before { right: 62px; }
-  .tabbar .tb { padding: 0; font-size: 12px; letter-spacing: -.02em; }
-  .tabbar .tb > span { overflow: visible; text-overflow: clip; max-width: none; }
-  .tabbar .tb:first-child { margin-left: 3px; }
-  .tabbar .tb:nth-last-child(2) { margin-right: 3px; }
-  .tabbar .tb.tb-more { width: 56px; height: 56px; min-height: 56px; margin-left: 6px; align-self: center; }
-  .tabbar .tb.tb-more > span { font-size: 12px; }
+  .tabbar { gap: 2px; padding: 5px; }
+  .tabbar .tb, .tabbar .tb.tb-more { min-width: 46px; padding: 0 12px; }
+  .tabbar:has(.say) .tb:not(.say) { min-width: 40px; padding: 0 9px; }
+  .tabbar .tb.say { padding: 0 14px 0 12px; }
+  .tabbar .tb.say > span { margin-left: 6px; font-size: 13px; }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
+  .tabbar .tb, .tabbar .tb > span { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --gc: #3a3a40; --gc-bar: #2e2e33; }
