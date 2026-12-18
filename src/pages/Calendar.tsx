@@ -389,7 +389,6 @@ export default function CalendarPage() {
   }
   const todayBtn = <button className="btn ghost sm calx-today" onClick={goToday}>Today</button>
   const openSearch = () => { setSearchOpen(true); setTimeout(() => document.querySelector<HTMLInputElement>('.cal-search')?.focus(), 0) }
-  const panelBtn = <button className="btn ghost sm icon-only" aria-label="Tasks and calendars" title="Tasks and calendars" onClick={() => setDrawer(true)}><LineIcon name="panel" size={18} /></button>
   const closeSearch = () => { setQuery(''); setSearchOpen(false) }
   const search = searchOpen || query ? (
     <label className="cal-search-wrap"><LineIcon name="search" size={16} /><input className="cal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events" aria-label="Search events"
@@ -425,7 +424,7 @@ export default function CalendarPage() {
   return (
     <div className={`calx ${drag?.moved ? 'dragging' : ''}`}>
       {phone && <h1 className="sr-only">Calendar</h1>}
-      {wide && <aside className="calx-side">{side}</aside>}
+      
       <section className="calx-main">
         <div className={`calx-bar ${phone ? 'calx-bar-phone' : ''}`}>
           {!(phone && searchOpen) && <>
@@ -443,7 +442,6 @@ export default function CalendarPage() {
           {(phone ? searchOpen : !foldSearch) && search}
           {!phone && <Popover label={foldSearch ? 'Search and show or hide calendars' : 'Show or hide calendars'} icon="filter" badge={hidden.length + (showDone ? 1 : 0) + (foldSearch && query.trim() ? 1 : 0)}
             open={popOpen} setOpen={setPopOpen}>{foldSearch && popSearch}<b className="calpop-title">Calendars</b>{filters}</Popover>}
-          {!phone && !wide && panelBtn}
           {phone && !searchOpen && todayBtn}
           {phone && !searchOpen && <MoreMenu label="More calendar options" className="calx-more" items={[
             { label: 'Search events', icon: 'search', onClick: openSearch },
